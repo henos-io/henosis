@@ -1,0 +1,101 @@
+type: EntityType
+name: Field
+extends: Location
+description: A producing field within a basin.
+identity:
+  code: { type: string, required: true, unique: true, description: "Short unique field code." }
+  name: { type: string, required: true, description: "Full field name." }
+  discovery_year: { type: integer, description: "Year the field was discovered." }
+  primary_product:
+    type: enum
+    values: [oil, gas, condensate, gas_condensate]
+    description: >
+      The field's dominant produced hydrocarbon — oil, dry gas, condensate
+      (light liquid), or gas-condensate (gas with associated condensate).
+spatial: { geometry: polygon }
+relationships:
+  basin:
+    target: Basin
+    cardinality: one
+    temporal: false
+    description: The sedimentary basin this field sits within.
+  contains:
+    target: Well
+    cardinality: many
+    temporal: false
+    inverse: field
+    description: The wells located in this field (reverse of Well.field).
+    pose: true
+observations:
+  metered_gas:
+    value_type: float
+    unit: m3/d
+    description: Metered gas at the field inlet meter.
+    data_source:
+      connection: entities_db
+      table: field_meter
+      entity_id_column: field_id
+      timestamp_column: t
+      value_column: v
+actions:
+  run_production_allocation:
+    description: >
+      Allocate this field's metered daily gas volume across its producing
+      wells, pro-rata to each well's last recorded deliverability test, and
+      write the split to allocated_production.
+    parameters:
+      production_date: { type: string, required: true }
+    inputs:
+      measured_gas_m3:
+        observation: metered_gas
+        window: 7d
+        agg: avg
+        default: 0
+    data_source:
+      connection: entities_db
+      execute: >
+        INSERT INTO entities_db.allocated_production
+          (field_id, well_id, production_date, measured_gas_m3,
+           allocation_factor, allocated_gas_m3)
+        SELECT
+          wt.field_id,
+          wt.well_id,
+          {production_date},
+          {measured_gas_m3},
+          wt.test_gas_rate_m3d
+            / SUM(wt.test_gas_rate_m3d) OVER (PARTITION BY wt.field_id),
+          {measured_gas_m3} * wt.test_gas_rate_m3d
+            / SUM(wt.test_gas_rate_m3d) OVER (PARTITION BY wt.field_id)
+        FROM entities_db.well_tests wt
+        WHERE wt.field_id = CAST({entity_raw_id} AS INTEGER)
+  run_network_allocation:
+    description: >
+      Multi-level production allocation across this field's producing-well
+      network, computed by the production_allocation logic component.
+    parameters:
+      production_date: { type: string, required: true }
+    data_source:
+      component: production_allocation
+      output: network_allocation
+data_source:
+  connection: entities_db
+  table: fields
+  id_column: id
+  id_prefix: "field:"
+  columns:
+    identity.code: code
+    identity.name: name
+    identity.discovery_year: discovery_year
+    identity.primary_product: primary_product
+    spatial.geometry: geometry_json
+  relationships:
+    basin:
+      column: basin_id
+      id_prefix: "basin:"
+    contains:
+      via_table: wells
+      via_from_column: field_id
+      via_to_column: id
+      via_from_prefix: "field:"
+      via_to_prefix: "well:"
+      pose_column: pose_json

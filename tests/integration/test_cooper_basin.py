@@ -1,0 +1,170 @@
+"""Integration-level proof that the real pressure-test example — not a
+synthetic unit-test fixture — validates end-to-end: structural parsing,
+cross-document resolution, and the expr: DuckDB probe against real seeded
+sqlite/parquet data.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from henosis.engine.engine import HenosisEngine
+from henosis.ontology import store
+from henosis.ontology.compiler import compile_project
+from henosis.ontology.loader import extract_project_and_entity_types, load_all_documents
+from henosis.ontology.validator import validate_documents, validate_project
+
+# Every EntityType the example declares. Spelled out so adding or dropping one
+# is a deliberate edit here, not a silently-passing count.
+ENTITY_TYPES = {
+    "Activity",
+    "Basin",
+    "CompletedIntervention",
+    "Compressor",
+    "Crew",
+    "Defect",
+    "Field",
+    "Formation",
+    "Licence",
+    "MaintenanceStrategy",
+    "Operator",
+    "Pipeline",
+    "PlannedIntervention",
+    "Plant",
+    "Well",
+    "WellEvent",
+    "WorkOrder",
+}
+
+# The demo's anchor well (seed_demo.py remaps well 1327 to this id); it always
+# carries the full observation set, unlike the non-producing wells.
+ANCHOR_WELL = "well:moomba-12"
+
+
+def test_cooper_basin_validates_with_zero_errors(cooper_basin_dir: Path) -> None:
+    result = validate_project(cooper_basin_dir)
+    assert result.ok, [f"{i.path}: {i.message}" for i in result.errors]
+
+
+def test_cooper_basin_has_no_warnings_either(cooper_basin_dir: Path) -> None:
+    # cooper_basin_demo.yaml only uses sqlite + parquet_directory (both
+    # tier-1, always-probed) — so a clean run should have zero warnings
+    # too, not just zero errors.
+    result = validate_project(cooper_basin_dir)
+    assert result.warnings == [], [f"{i.path}: {i.message}" for i in result.warnings]
+
+
+def test_cooper_basin_loads_every_entity_type(cooper_basin_dir: Path) -> None:
+    from henosis.ontology.loader import load_all_documents
+    from henosis.ontology.models import EntityType
+
+    docs = load_all_documents(cooper_basin_dir)
+    entity_types = {d.document.name for d in docs if isinstance(d.document, EntityType)}
+    assert entity_types == ENTITY_TYPES
+
+
+def _compile(cooper_basin_dir: Path):
+    docs = load_all_documents(cooper_basin_dir)
+    result = validate_documents(docs, project_dir=cooper_basin_dir)
+    assert result.ok, [f"{i.path}: {i.message}" for i in result.errors]
+    project, entity_types = extract_project_and_entity_types(docs)
+    assert project is not None
+    ontology_path = store.default_ontology_path(cooper_basin_dir)
+    return compile_project(project, entity_types, ontology_path), ontology_path
+
+
+def test_cooper_basin_compiles_every_entity_type(cooper_basin_dir: Path) -> None:
+    result, _ = _compile(cooper_basin_dir)
+    assert result.n_entity_types == len(ENTITY_TYPES)
+
+
+def test_cooper_basin_compiled_health_index_from_key_round_trips(cooper_basin_dir: Path) -> None:
+    """Real-world pressure test for the from_/from alias landmine, against
+    the actual Well.state.health_index YAML, not a synthetic case."""
+    _, ontology_path = _compile(cooper_basin_dir)
+    con = store.open_store(ontology_path, read_only=True)
+    props = store.list_properties(con, "Well")
+    health = next(p for p in props if p.name == "health_index")
+    assert "from" in health.derived_from["inputs"]["fault_count_90d"]
+    con.close()
+
+
+def test_cooper_basin_compiled_constraint_ratio_uses_attribute_and_latest(
+    cooper_basin_dir: Path,
+) -> None:
+    """Pipeline.state.constraint_ratio exercises the Form C attribute input +
+    Form A `agg: latest` (spec/henosis_spec.md § Derived state): a live observation
+    over a static identity limit, which no earlier grammar could express."""
+    _, ontology_path = _compile(cooper_basin_dir)
+    con = store.open_store(ontology_path, read_only=True)
+    try:
+        props = store.list_properties(con, "Pipeline")
+        cr = next(p for p in props if p.name == "constraint_ratio")
+        inputs = cr.derived_from["inputs"]
+        assert inputs["inlet_now"]["agg"] == "latest"  # Form A latest (no window)
+        assert "window" not in inputs["inlet_now"]
+        assert inputs["mawp"]["attribute"] == "identity.mawp_kpa"  # Form C attribute
+    finally:
+        con.close()
+
+
+def test_cooper_basin_compiled_resolves_every_relationship(cooper_basin_dir: Path) -> None:
+    _, ontology_path = _compile(cooper_basin_dir)
+    docs = load_all_documents(cooper_basin_dir)
+    _, entity_types = extract_project_and_entity_types(docs)
+
+    con = store.open_store(ontology_path, read_only=True)
+    try:
+        for name, et in entity_types.items():
+            for rel_name in et.relationships:
+                binding = store.resolve_relationship(con, name, rel_name)
+                assert binding is not None, f"{name}.{rel_name} did not resolve"
+    finally:
+        con.close()
+
+
+# --- Phase 5: get_observations / get_latest_observation / derived_from --------
+# Against the real seeded parquet data under data/observations/ (120 daily
+# points per producing/injecting well, per seed_demo.py's OBSERVATION_DAYS),
+# not a synthetic fixture — the same "prove it against the real example"
+# standard the rest of this file already applies.
+
+
+def test_cooper_basin_get_observations_water_cut_returns_real_seeded_points(
+    cooper_basin_dir: Path,
+) -> None:
+    _compile(cooper_basin_dir)
+    now = datetime.now()
+    with HenosisEngine(cooper_basin_dir) as engine:
+        result = engine.get_observations(
+            ANCHOR_WELL, "water_cut", from_=now - timedelta(days=130), to=now
+        )
+    assert result.entity_id == ANCHOR_WELL
+    assert result.property == "water_cut"
+    assert len(result.points) == 120
+    assert all(isinstance(p.value, float) for p in result.points)
+
+
+def test_cooper_basin_get_latest_observation_water_cut(cooper_basin_dir: Path) -> None:
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        obs = engine.get_latest_observation(ANCHOR_WELL, "water_cut")
+    assert isinstance(obs.value, float)
+
+
+def test_cooper_basin_health_index_computes_from_real_data(cooper_basin_dir: Path) -> None:
+    """The Phase 4 milestone was answering a question through generated
+    tools alone; this is the Phase 5 equivalent for derived_from — the
+    real Well.health_index formula (two Form A observation aggregates +
+    one Form B reverse-relationship count, per well.yaml) evaluated
+    end-to-end against real seeded parquet + sqlite data, not a
+    hand-picked expected literal (the seeded series and "now"-relative
+    windows make an exact expected value brittle — see IMPLEMENTATION_PLAN.md
+    Phase 5's test-strategy note)."""
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        entity = engine.get_entity("Well", ANCHOR_WELL, fields=["state.health_index"])
+    value = entity.state["health_index"]
+    assert isinstance(value, float)
+    assert value == value  # not NaN

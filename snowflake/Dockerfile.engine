@@ -1,0 +1,27 @@
+# Henosis engine image for Snowpark Container Services (feature 012).
+# Compiles the ontology from YAML, then runs `henosis serve --mcp`:
+# REST /v1 + explorer + MCP /mcp on one engine, one embedded ontology.duckdb.
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Build from the repo root:  docker build -f snowflake/Dockerfile.engine .
+# bench/ is copied because the wheel target declares it (pyproject.toml
+# [tool.hatch.build.targets.wheel]); its heavy deps are the optional `perf`
+# group and are NOT installed here, so the image stays lean.
+COPY pyproject.toml uv.lock ./
+COPY src ./src
+COPY bench ./bench
+
+# [snowflake] pulls snowflake-connector-python[pandas] for the in-account
+# (use_spcs_session) and pushdown connectors.
+RUN pip install --no-cache-dir ".[snowflake]"
+
+# Local dev mounts a project at $HENOSIS_PROJECT (see snowflake/compose.yaml).
+# A Marketplace build instead bakes a specific ontology:  COPY <project> /app/project.
+ENV HENOSIS_PROJECT=/app/project
+EXPOSE 8000
+
+# Compile (drops+recreates ontology tables from YAML), then serve on 0.0.0.0 so
+# the Canvas container and the SPCS ingress can reach it.
+CMD ["sh", "-c", "henosis compile --project \"$HENOSIS_PROJECT\" && henosis serve --mcp --project \"$HENOSIS_PROJECT\" --host 0.0.0.0 --port 8000"]

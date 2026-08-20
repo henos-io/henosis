@@ -1,0 +1,50 @@
+type: EntityType
+name: ServiceArea
+extends: Location
+description: >
+  A distribution network service area (region) with a boundary. The thing you
+  group and filter the map by, and where the network-performance targets live
+  (SAIDI/SAIFI) that Outage records are measured against.
+identity:
+  code: { type: string, required: true, unique: true }
+  name: { type: string, required: true }
+  established_year: { type: integer }
+  network_class:
+    type: enum
+    values: [metropolitan, regional, rural]
+  target_saidi_min: { type: float, unit: minute }
+  target_saifi: { type: float }
+spatial: { geometry: polygon, crs: EPSG:4326 }
+relationships:
+  operator:
+    target: Operator
+    cardinality: one
+    temporal: false
+  contains:
+    target: ZoneSubstation
+    cardinality: many
+    temporal: false
+    inverse: service_area
+data_source:
+  connection: assets_db
+  table: service_areas
+  id_column: id
+  id_prefix: "service_area:"
+  columns:
+    identity.code: code
+    identity.name: name
+    identity.established_year: established_year
+    identity.network_class: network_class
+    identity.target_saidi_min: target_saidi_min
+    identity.target_saifi: target_saifi
+    spatial.geometry: geometry_json
+  relationships:
+    operator:
+      column: operator_id
+      id_prefix: "operator:"
+    contains:
+      via_table: zone_substations
+      via_from_column: service_area_id
+      via_to_column: id
+      via_from_prefix: "service_area:"
+      via_to_prefix: "zone_substation:"

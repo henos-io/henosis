@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "henosis": {
+      "command": "uv",
+      "args": [
+        "run",
+        "henosis",
+        "serve",
+        "--stdio",
+        "--project",
+        "examples/cooper_basin"
+      ]
+    },
+    "henosis-canvas": {
+      "type": "http",
+      "url": "http://localhost:3000/api/mcp"
+    }
+  }
+}

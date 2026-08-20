@@ -1,0 +1,26 @@
+type: EntityType
+name: MaintenanceEvent
+extends: Event
+description: >
+  A maintenance event. Exercises the Event base type's occurred_at
+  reservation and a temporal-free relationship back to Well.
+identity:
+  occurred_at: { type: datetime, required: true }
+  description: { type: string }
+relationships:
+  subject:
+    target: Well
+    cardinality: one
+    temporal: false
+data_source:
+  connection: test_db
+  table: maintenance_events
+  id_column: id
+  id_prefix: "event:"
+  columns:
+    identity.occurred_at: occurred_at
+    identity.description: description
+  relationships:
+    subject:
+      column: well_id
+      id_prefix: "well:"

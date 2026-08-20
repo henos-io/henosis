@@ -1,0 +1,11 @@
+type: EntityType
+name: Field
+extends: Location
+description: >
+  A producing field. Deliberately has no data_source binding in this
+  fixture — populated entirely via instances/fields.yaml, to exercise the
+  hand-authored Entity path alongside Well/MaintenanceEvent's data_source
+  path below.
+identity:
+  code: { type: string, required: true, unique: true }
+  name: { type: string, required: true }

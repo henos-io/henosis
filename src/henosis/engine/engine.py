@@ -1,0 +1,1865 @@
+"""HenosisEngine: the single interface used by every caller (MCP server,
+REST API, CLI, explorer). Orchestrates ontology/store.py lookups,
+engine/planner.py SQL generation, the one place that calls `.execute()`
+(wrapping duckdb.Error into ConnectorError), and engine/mapper.py
+row->Entity mapping.
+"""
+
+from __future__ import annotations
+
+import json
+import operator
+import re
+import uuid
+from collections.abc import Callable, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Any, NamedTuple
+
+import duckdb
+
+from henosis.connectors import documents as documents_reader
+from henosis.connectors import duckdb_ext, registry
+from henosis.connectors.attach_base import sql_literal
+from henosis.connectors.duckdb_ext import AttachedConnection
+from henosis.connectors.fallback_base import FetchRequest, ViewAttachedConnection
+from henosis.engine import mapper, planner, session
+from henosis.engine.types import (
+    ActionInfo,
+    ActionNotSupported,
+    ActionParameterError,
+    ActionParameterInfo,
+    ActionResult,
+    ConnectionNotFound,
+    ConnectionSummary,
+    ConnectionTestResult,
+    ConnectorError,
+    DocumentNotFound,
+    DocumentResult,
+    Entity,
+    EntityFilters,
+    EntityGroup,
+    EntityHistoryResult,
+    EntityList,
+    EntityNotFound,
+    EntityTypeDetail,
+    EntityTypeSummary,
+    FacetValue,
+    FacetValuesResult,
+    FieldNotFound,
+    FieldNotSupported,
+    GraphNode,
+    NetworkGraph,
+    NetworkTrace,
+    Observation,
+    ObservationResult,
+    PropertyDetail,
+    RelatedEntity,
+    RelationshipDetail,
+    RelationshipResult,
+    TemporalError,
+    TracedEdge,
+    TracedNode,
+    TraversalError,
+    TypeNotFound,
+    options_hint,
+)
+from henosis.ontology import store
+from henosis.ontology.loader import LoaderError, load_project_manifest
+from henosis.ontology.models import Project
+from henosis.ontology.store import PrimaryBinding
+
+_RANGE_COMPARATORS: dict[str, Callable[[Any, Any], bool]] = {
+    "gte": operator.ge,
+    "lte": operator.le,
+    "gt": operator.gt,
+    "lt": operator.lt,
+}
+
+# {name} tokens in an action's `execute` statement — see perform_action.
+_ACTION_PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+
+
+class _ObsSource(NamedTuple):
+    """A resolved observation binding as the SQL query builders consume it: a
+    from-clause (table/view), an optional entity-scoping WHERE, and the
+    timestamp/value column names. Uniform across parquet/table/tag sources."""
+
+    from_clause: str
+    where_sql: str
+    where_params: list[Any]
+    ts_col: str
+    val_col: str
+
+
+def _action_param_literal(name: str, value: Any, declared_type: str) -> str:
+    """One action parameter value -> a DuckDB SQL literal, type-checked
+    against its declaration. Booleans are rejected where an int/float is
+    expected (Python's bool-is-int trap)."""
+    if declared_type == "string":
+        return sql_literal(str(value))
+    if declared_type == "boolean":
+        if not isinstance(value, bool):
+            raise ActionParameterError(f"action parameter {name!r} expects a boolean")
+        return "TRUE" if value else "FALSE"
+    if declared_type == "integer":
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ActionParameterError(f"action parameter {name!r} expects an integer")
+        return str(value)
+    if declared_type == "float":
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ActionParameterError(f"action parameter {name!r} expects a number")
+        return repr(float(value))
+    raise ActionParameterError(
+        f"action parameter {name!r} has unknown type {declared_type!r}"
+    )
+
+
+def _aggregate_scalar_values(values: list[Any], agg: str) -> Any:
+    """Combine per-target observation values from a traverse input. count is
+    the number of targets with data; the rest are ordinary reductions (for a
+    cardinality-one hop, sum/avg/min/max all return the single value)."""
+    if agg == "count":
+        return len(values)
+    if agg == "sum":
+        return sum(values)
+    if agg == "avg":
+        return sum(values) / len(values)
+    if agg == "min":
+        return min(values)
+    if agg == "max":
+        return max(values)
+    raise ActionParameterError(f"unsupported traverse-input agg {agg!r}")
+
+
+def _scalar_sql_literal(value: Any) -> str:
+    """An engine-resolved input value (an observation/relationship aggregate)
+    -> a DuckDB SQL literal. Unlike `_action_param_literal`, the type is
+    inferred from the resolved value rather than a declaration."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return repr(value)
+    return sql_literal(str(value))
+
+
+def _changed_row_count(cur: duckdb.DuckDBPyConnection) -> int | None:
+    """DuckDB reports a DML changed-row count as a single-int result row; a
+    remote `_execute` pass-through (`CALL postgres_execute(...)`) returns no
+    such count. Degrade to None rather than fail either way."""
+    try:
+        row = cur.fetchone()
+    except duckdb.Error:
+        return None
+    if row is not None and len(row) == 1 and isinstance(row[0], int):
+        return row[0]
+    return None
+
+
+def _substitute_action_placeholders(template: str, bindings: dict[str, str]) -> str:
+    def repl(match: re.Match[str]) -> str:
+        key = match.group(1)
+        if key not in bindings:
+            raise ActionParameterError(
+                f"action statement references {{{key}}}, which has no bound value "
+                f"(unknown parameter, or an optional one that was not supplied)"
+            )
+        return bindings[key]
+
+    return _ACTION_PLACEHOLDER_RE.sub(repl, template)
+
+
+def _action_info(row: store.ActionRow) -> ActionInfo:
+    """Project a compiled ActionRow into the caller-facing ActionInfo, keeping
+    parameters in declaration order and dropping the routing binding."""
+    params = row.parameters or {}
+    return ActionInfo(
+        name=row.name,
+        owner_type=row.owner_type,
+        subject_target=row.subject_target,
+        subject_required=row.subject_required,
+        label=row.label,
+        # data_source is one of {connection, execute} | {component, output}.
+        form="python" if "component" in row.data_source else "execute",
+        parameters=[
+            ActionParameterInfo(
+                name=pname,
+                type=spec.get("type", "string"),
+                required=spec.get("required", False),
+                description=spec.get("description"),
+            )
+            for pname, spec in params.items()
+        ],
+        description=row.description,
+    )
+
+
+def _property_detail(p: store.PropertyInfo) -> PropertyDetail:
+    return PropertyDetail(
+        name=p.name,
+        section=p.section,
+        value_type=p.value_type,
+        unit=p.unit,
+        crs=p.crs,
+        enum_values=p.enum_values,
+        derived=p.derived_from is not None,
+        derived_from=p.derived_from,
+        description=p.description,
+    )
+
+
+def _parse_pose(raw: Any) -> dict[str, Any] | None:
+    """A pose_column value → pose dict, or None when absent/malformed —
+    a bad source row degrades to "no pose", never a 500 for the whole
+    relationship result."""
+    if raw is None:
+        return None
+    if isinstance(raw, dict):
+        return raw
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _entity_matches_filters(entity: Entity, filters: EntityFilters | None) -> bool:
+    """Post-fetch filter for get_relationships' related entities — applied
+    in Python against the already-fetched target Entity rather than pushed
+    into SQL, since the target is fetched one at a time via get_entity
+    regardless. Same filter shape as build_where_clause (bare scalar =
+    exact match, {"gte"/"lte"/"gt"/"lt": v} = range).
+    """
+    if filters is None or not filters.properties:
+        return True
+    buckets = {"identity": entity.identity, "state": entity.state, "spatial": entity.spatial or {}}
+    for path, expected in filters.properties.items():
+        section, _, name = path.partition(".")
+        bucket = buckets.get(section)
+        if bucket is None or name not in bucket:
+            return False
+        actual = bucket[name]
+        if isinstance(expected, list):
+            if actual not in expected:
+                return False
+        elif isinstance(expected, dict):
+            for op_key, op_value in expected.items():
+                if op_key == "in":
+                    if actual not in op_value:
+                        return False
+                elif op_key in _RANGE_COMPARATORS:
+                    if not _RANGE_COMPARATORS[op_key](actual, op_value):
+                        return False
+                else:
+                    raise ValueError(
+                        f"unknown filter operator {op_key!r} for filter {path!r} "
+                        f"(expected one of {sorted(_RANGE_COMPARATORS)} or 'in')"
+                    )
+        elif actual != expected:
+            return False
+    return True
+
+
+class HenosisEngine:
+    def __init__(self, project_dir: Path, *, read_only: bool = True) -> None:
+        # `read_only=False` is for `henosis sync`, which writes the graph
+        # tables; all serving/query paths keep the default read-only ontology.
+        self._project_dir = Path(project_dir)
+        self._session = session.open_session(project_dir, read_only=read_only)
+
+    def close(self) -> None:
+        self._session.close()
+
+    def get_project(self) -> Project:
+        """The identity of the project this engine is serving, read from the
+        parsed `henosis.yaml` manifest (name, version, optional description).
+        A pure read of already-declared manifest state — no entity/observation
+        data, no new query capability. Surfaced over REST by the
+        project-identity route so the Canvas can scope its state per
+        project."""
+        doc = load_project_manifest(Path(self._session.project_dir))
+        if not isinstance(doc.document, Project):
+            raise LoaderError("project manifest did not parse to a Project")
+        return doc.document
+
+    def __enter__(self) -> HenosisEngine:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def _resolve_attached(self, binding: PrimaryBinding) -> AttachedConnection:
+        return self._resolve_attached_by_name(binding.connection_name)
+
+    def _resolve_attached_by_name(self, connection_name: str) -> AttachedConnection:
+        attached = self._session.attached.get(connection_name)
+        if attached is None:
+            raise ConnectorError(f"connection {connection_name!r} is not attached")
+        return attached
+
+    def _ensure_fallback_view(
+        self,
+        binding: PrimaryBinding,
+        attached: AttachedConnection,
+        *,
+        ids: list[str] | None = None,
+    ) -> None:
+        """For a Python-fallback source (REST), fetch rows now and register them
+        as the session-scoped in-memory view the planner's `from_clause` reads —
+        nothing is persisted (federation Principle I). A no-op for ATTACH-catalog
+        sources, whose `from_clause` addresses a live `alias.table`."""
+        if not isinstance(attached, ViewAttachedConnection) or attached.connector is None:
+            return
+        batch = attached.connector.fetch(
+            FetchRequest(entity_type=binding.entity_type_name, ids=ids)
+        )
+        attached.register(self._session.con, binding.source_table, batch)
+
+    def _execute(
+        self, sql: str, params: Sequence[Any], connection_name: str
+    ) -> duckdb.DuckDBPyConnection:
+        try:
+            return self._session.con.execute(sql, list(params))
+        except duckdb.Error as e:
+            raise ConnectorError(
+                self._explain_query_error(e, connection_name), cause=e
+            ) from e
+
+    @staticmethod
+    def _explain_query_error(e: duckdb.Error, connection_name: str) -> str:
+        """A user-facing one-liner for a failed query. DuckDB echoes the
+        offending SQL back as a `\\nLINE N: …^` trailer — pure noise in a
+        widget's inline error — so we drop it (the raw error is kept on
+        ConnectorError.cause for server-side logs). A parquet-backed source
+        with no file for the requested key isn't an infrastructure fault:
+        the entity simply has no recorded data, so we say exactly that."""
+        detail = re.split(r"\n\s*LINE \d+:", str(e), maxsplit=1)[0].strip()
+        if "IO Error" in detail and "No files found" in detail:
+            return "No Data Available"
+        return f"query failed against connection {connection_name!r}: {detail}"
+
+    def _require_binding(self, type_name: str) -> PrimaryBinding:
+        con = self._session.con
+        if not store.entity_type_exists(con, type_name):
+            raise TypeNotFound(
+                f"no such EntityType: {type_name!r}"
+                + options_hint(
+                    type_name,
+                    (r.name for r in store.list_entity_types(con)),
+                    label="EntityTypes",
+                )
+            )
+        binding = store.resolve_entity_type(con, type_name)
+        if binding is None:
+            raise EntityNotFound(
+                f"{type_name!r} has no data_source — its schema and relationships are still "
+                f"available via get_type, but no data can be fetched"
+            )
+        return binding
+
+    # --- get_entity / list_entities / count_entities ---------------------
+
+    def get_entity(
+        self,
+        type: str,
+        id: str,
+        fields: list[str] | None = None,
+        at: datetime | None = None,
+    ) -> Entity:
+        con = self._session.con
+        binding = self._require_binding(type)
+        attached = self._resolve_attached(binding)
+        self._ensure_fallback_view(binding, attached, ids=[planner.strip_id_prefix(binding, id)])
+        projection = planner.resolve_projection(con, binding, fields, include_derived_state=True)
+        sourced_projection = [p for p in projection if p in binding.column_mapping]
+        derived_names = [p.split(".", 1)[1] for p in projection if p not in binding.column_mapping]
+
+        sql, params = planner.build_get_entity_query(binding, attached, sourced_projection, id, at)
+        cur = self._execute(sql, params, binding.connection_name)
+        columns = [d[0] for d in cur.description]
+        row = cur.fetchone()
+        if row is None:
+            suffix = f" at {at}" if at is not None else ""
+            raise EntityNotFound(f"no {type!r} entity with id {id!r}{suffix}")
+        entity = mapper.row_to_entity(binding, columns, row)
+
+        for name in derived_names:
+            entity.state[name] = self._evaluate_derived_state(binding, id, name)
+        return entity
+
+    @staticmethod
+    def _resolve_sort_path(binding: PrimaryBinding, name: str) -> str | None:
+        """Map an order/group field reference to a bare *sourced column* field
+        path, or None when it isn't one (an `expr:` column or absent). `name` is
+        either a full path (`identity.account_balance`) or a bare leaf
+        (`account_balance`, resolved against identity then state). Only a bare
+        column can be pushed as ORDER BY / GROUP BY into the source; an expr
+        column (DuckDB SQL) can't, so it returns None and the caller falls back."""
+        candidates = [name] if "." in name else [f"identity.{name}", f"state.{name}"]
+        for path in candidates:
+            if isinstance(binding.column_mapping.get(path), str):
+                return path
+        return None
+
+    def list_entities(
+        self,
+        type: str,
+        filters: EntityFilters | None = None,
+        fields: list[str] | None = None,
+        at: datetime | None = None,
+        limit: int = 50,
+        offset: int = 0,
+        order_by: str | None = None,
+        descending: bool = False,
+    ) -> EntityList:
+        con = self._session.con
+        if not store.entity_type_exists(con, type):
+            raise TypeNotFound(f"no such EntityType: {type!r}")
+        binding = store.resolve_entity_type(con, type)
+        if binding is None:
+            return EntityList(items=[], total=0, limit=limit, offset=offset)
+
+        attached = self._resolve_attached(binding)
+        self._ensure_fallback_view(binding, attached)
+        order_path = None
+        if order_by is not None:
+            order_path = self._resolve_sort_path(binding, order_by)
+            if order_path is None:
+                raise FieldNotSupported(
+                    f"order_by {order_by!r} is not a sourced, orderable field on {type!r}"
+                    " (only a bare source column can be ordered server-side)"
+                )
+        projection = planner.resolve_projection(con, binding, fields)
+        sql, params = planner.build_list_entities_query(
+            binding, attached, projection, filters, at, limit, offset, order_path, descending
+        )
+        count_sql, count_params = planner.build_count_query(binding, attached, filters, at)
+
+        cur = self._execute(sql, params, binding.connection_name)
+        columns = [d[0] for d in cur.description]
+        rows = cur.fetchall()
+        total_row = self._execute(count_sql, count_params, binding.connection_name).fetchone()
+        assert total_row is not None
+
+        items = mapper.rows_to_entities(binding, columns, rows)
+        return EntityList(items=items, total=total_row[0], limit=limit, offset=offset)
+
+    def count_entities(
+        self,
+        type: str,
+        filters: EntityFilters | None = None,
+        at: datetime | None = None,
+    ) -> int:
+        con = self._session.con
+        if not store.entity_type_exists(con, type):
+            raise TypeNotFound(f"no such EntityType: {type!r}")
+        binding = store.resolve_entity_type(con, type)
+        if binding is None:
+            return 0
+        attached = self._resolve_attached(binding)
+        self._ensure_fallback_view(binding, attached)
+        sql, params = planner.build_count_query(binding, attached, filters, at)
+        row = self._execute(sql, params, binding.connection_name).fetchone()
+        assert row is not None
+        return row[0]
+
+    def count_by(
+        self,
+        type: str,
+        field: str,
+        filters: EntityFilters | None = None,
+        at: datetime | None = None,
+        limit: int = 1000,
+    ) -> list[tuple[Any, int]]:
+        """`(group value, count)` for one sourced field, most common first — the
+        server-side GROUP BY that selection.aggregate_entities uses for its pushed
+        count roll-up (a "N per <field>" answer without streaming rows to Python).
+        `field` is a bare source column path or leaf; raises FieldNotSupported for
+        anything else (an expr column can't be grouped server-side)."""
+        binding = self._require_binding(type)
+        field_path = self._resolve_sort_path(binding, field)
+        if field_path is None:
+            raise FieldNotSupported(
+                f"group field {field!r} is not a sourced, groupable field on {type!r}"
+                " (only a bare source column can be grouped server-side)"
+            )
+        attached = self._resolve_attached(binding)
+        self._ensure_fallback_view(binding, attached)
+        sql, params = planner.build_group_count_query(
+            binding, attached, field_path, filters, at, limit
+        )
+        rows = self._execute(sql, params, binding.connection_name).fetchall()
+        return [(r[0], r[1]) for r in rows]
+
+    # --- search_entities (free-text name/label lookup over identity columns) ---
+
+    def search_entities(
+        self,
+        query: str,
+        types: list[str] | None = None,
+        fields: list[str] | None = None,
+        limit: int = 20,
+    ) -> EntityList:
+        """Find entities by a free-text name/label match: case-insensitive
+        substring (ILIKE) over every sourced *string* identity property
+        (name, code, uwi, …), across all EntityTypes or a given `types`
+        subset. v1 is text-only — spatial/property `filters` combination is
+        not yet supported. Returns entity stubs (identity/state fields),
+        current rows only (SCD2 `valid_to IS NULL`). `fields` is honoured
+        only when exactly one type is searched, since a cross-type search
+        can't project a field that isn't on every matched type.
+        """
+        con = self._session.con
+        if types is not None:
+            for t in types:
+                if not store.entity_type_exists(con, t):
+                    raise TypeNotFound(f"no such EntityType: {t!r}")
+            type_names = types
+        else:
+            type_names = [t.name for t in store.list_entity_types(con)]
+
+        items: list[Entity] = []
+        for type_name in type_names:
+            if len(items) >= limit:
+                break
+            binding = store.resolve_entity_type(con, type_name)
+            if binding is None:
+                continue  # schema-only EntityType — nothing to search
+            search_paths = [
+                f"identity.{p.name}"
+                for p in store.list_properties(con, type_name)
+                if p.section == "identity"
+                and p.value_type == "string"
+                and f"identity.{p.name}" in binding.column_mapping
+            ]
+            if not search_paths:
+                continue  # no sourced string identity column to match on
+            attached = self._resolve_attached(binding)
+            projection = planner.resolve_projection(
+                con, binding, fields if types is not None and len(types) == 1 else None
+            )
+            sql, params = planner.build_search_query(
+                binding, attached, projection, search_paths, query, None, limit
+            )
+            cur = self._execute(sql, params, binding.connection_name)
+            columns = [d[0] for d in cur.description]
+            items.extend(mapper.rows_to_entities(binding, columns, cur.fetchall()))
+
+        items = items[:limit]
+        return EntityList(items=items, total=len(items), limit=limit, offset=0)
+
+    # --- select (CEL selection language) ---
+
+    def select(
+        self,
+        expression: str,
+        types: list[str] | None = None,
+        limit: int = 1000,
+        project: dict[str, str] | None = None,
+        order_by: str | None = None,
+        descending: bool = False,
+    ) -> EntityList:
+        """Select a subset of entities with a CEL selection expression — the
+        engine side of the selection language. Supports
+        type/attribute predicates plus observation functions
+        (`has_obs`/`latest`/`avg`/…) and `related(entity, rel)` with boolean
+        logic, e.g. the warning view `entity.type == 'Well' &&
+        has_obs(entity,'gas_rate') && latest(entity,'gas_rate') < 50000`.
+        Attribute/type predicates push down to the source; only
+        observation/`related` predicates are evaluated per entity, over the
+        already-narrowed set. `types` narrows the scan; omit to infer from the
+        expression.
+
+        `project` computes named scalar columns per matched entity (each a CEL
+        expression over the same functions) onto each stub's `.computed`;
+        `order_by` (a projection column name or its own CEL expression) plus
+        `descending` rank the result. When ranking, `limit` truncates the sorted
+        output (the scan runs over the whole narrowed set first); otherwise
+        `limit` bounds results and the per-entity scan directly.
+        """
+        from henosis.engine import selection
+
+        items = selection.select_entities(
+            self,
+            expression,
+            types=types,
+            limit=limit,
+            project=project,
+            order_by=order_by,
+            descending=descending,
+        )
+        return EntityList(items=items, total=len(items), limit=limit, offset=0)
+
+    def aggregate(
+        self,
+        expression: str,
+        group_by: str,
+        types: list[str] | None = None,
+        metric: str | None = None,
+        aggregate: str = "count",
+        limit: int = 10000,
+    ) -> list[EntityGroup]:
+        """Bounded group-by over a selected set: group the entities matching the
+        CEL `expression` by the scalar `group_by` expression and return one
+        `EntityGroup` per key, ranked by the aggregate descending. `aggregate`
+        is `count` (default) or sum/avg/min/max over the `metric` CEL expression.
+        A summarisation of an already-scoped set — NOT an open-ended query engine
+        (fixed aggregates, no joins, hard group cap; see selection._MAX_GROUPS).
+        Answers "how many wells per status", "average gas_rate per field" in one
+        call instead of fetching every entity and tallying client-side."""
+        from henosis.engine import selection
+
+        return selection.aggregate_entities(
+            self,
+            expression,
+            group_by,
+            types=types,
+            metric=metric,
+            aggregate=aggregate,
+            limit=limit,
+        )
+
+    # --- get_facet_values (distinct values for a filter facet's value picker) ---
+
+    def get_facet_values(self, type: str, field: str, limit: int = 100) -> FacetValuesResult:
+        """Distinct values of one sourced field, with occurrence counts, most
+        common first — populates a filter facet's value picker (e.g. the set
+        of operators, or the well statuses actually present). Enum fields also
+        carry their full declared domain in get_type; this reflects what
+        values actually occur in the source. Current rows only (SCD2
+        `valid_to IS NULL`).
+        """
+        binding = self._require_binding(type)
+        if field not in binding.column_mapping:
+            raise FieldNotFound(
+                f"{field!r} is not a sourced field on {type!r} — facet values are only "
+                f"available for sourced identity/state/spatial fields"
+                + options_hint(field, binding.column_mapping.keys(), label="sourced fields")
+            )
+        attached = self._resolve_attached(binding)
+        sql, params = planner.build_facet_values_query(binding, attached, field, limit)
+        rows = self._execute(sql, params, binding.connection_name).fetchall()
+        values = [FacetValue(value=r[0], count=r[1]) for r in rows if r[0] is not None]
+        return FacetValuesResult(type=type, field=field, values=values)
+
+    # --- perform_action (prototype — routed write to a source system) ---
+
+    def list_actions(self, subject_type: str | None = None) -> list[ActionInfo]:
+        """List declared actions as a caller's view: name, subject binding,
+        and the parameter schema needed to build a form — never the routing
+        target. With `subject_type`, return only actions whose subject may be
+        that type (its `subject.target` contains it, or is unconstrained). Used
+        by the Canvas action-launcher widget's action picker and by agents; no
+        action is referenced by name in code."""
+        con = self._session.con
+        infos = [_action_info(r) for r in store.list_actions(con)]
+        if subject_type is None:
+            return infos
+        return [
+            a
+            for a in infos
+            if a.subject_target is None or subject_type in a.subject_target
+        ]
+
+    def describe_action(self, name: str) -> ActionInfo:
+        """Return one declared action's caller-facing schema (subject binding +
+        parameters). Raises FieldNotFound if `name` is not a declared action —
+        the same error perform_action raises for an unknown action."""
+        con = self._session.con
+        row = store.get_action(con, name)
+        if row is None:
+            raise FieldNotFound(f"{name!r} is not a declared action")
+        return _action_info(row)
+
+    def perform_action(
+        self,
+        action: str,
+        subject_id: str | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> ActionResult:
+        """Dispatch a declared write action against its source system.
+
+        Actions are addressed by name (globally unique). The optional
+        `subject` — the distinguished entity the action acts on — is passed as
+        `subject_id`; its type is inferred from the id's prefix and checked
+        against the action's declared `subject.target`. The subject id
+        (`{subject_id}`, and `{subject_raw_id}` with the prefix stripped) and
+        the supplied `params` (`{name}`) are substituted into the `execute`
+        statement as SQL literals, then run via the connector's execute
+        mechanism (postgres/mysql `<type>_execute` pass-through, or a direct
+        sqlite write). The source stays authoritative. Prototype — no
+        approval flow / audit yet.
+
+        `{entity_id}`/`{entity_raw_id}` remain accepted as aliases of the
+        subject placeholders, so pre-subject action YAML keeps working.
+        """
+        con = self._session.con
+        decl = store.get_action(con, action)
+        if decl is None:
+            raise FieldNotFound(f"{action!r} is not a declared action")
+
+        subject_type = self._resolve_action_subject(decl, subject_id)
+
+        # Form `python`: dispatch to a logic component (a launcher), not a
+        # source connector. The component reads through a read-only engine and
+        # writes a store it owns; nothing is routed to a source system here.
+        if "component" in decl.data_source:
+            return self._perform_python_action(decl, subject_type, subject_id, params or {})
+
+        connection_name = decl.data_source["connection"]
+        info = store.get_connection(con, connection_name)
+        if info is None:
+            raise ConnectionNotFound(
+                f"action {action!r} binds unknown connection {connection_name!r}"
+            )
+        connector = duckdb_ext.get_connector(info.connection_type)
+        if connector is None or not connector.supports_actions:
+            raise ActionNotSupported(
+                f"action {action!r} binds connection {connection_name!r} of type "
+                f"{info.connection_type!r}, which has no execute mechanism (actions "
+                f"need an ATTACH-catalog connector: sqlite/postgres/mysql)"
+            )
+        # Fail loudly if the bound connection isn't live in this session.
+        self._resolve_attached_by_name(connection_name)
+
+        bindings = self._bind_action_literals(decl, subject_type, subject_id, params or {})
+        statement = _substitute_action_placeholders(decl.data_source["execute"], bindings)
+        exec_sql = connector.build_execute_sql(connection_name, statement)
+        cur = self._execute(exec_sql, [], connection_name)
+        return ActionResult(
+            action=action,
+            connection=connection_name,
+            ok=True,
+            subject_type=subject_type,
+            subject_id=subject_id,
+            rows_affected=_changed_row_count(cur),
+        )
+
+    def _resolve_action_subject(
+        self, decl: store.ActionRow, subject_id: str | None
+    ) -> str | None:
+        """Validate the dispatched subject against the action's declared
+        `subject_target` and return the resolved subject EntityType (or None
+        for a subject-less dispatch). The subject type is inferred from the
+        id's prefix — no separate `type` argument is needed."""
+        if subject_id is None:
+            if decl.subject_required:
+                raise ActionParameterError(
+                    f"action {decl.name!r} requires a subject entity (declared "
+                    f"subject.required) — none was supplied"
+                )
+            return None
+
+        primary = store.resolve_entity_type_by_id_prefix(self._session.con, subject_id)
+        subject_type = primary.entity_type_name if primary is not None else None
+        allowed = decl.subject_target  # None = any concrete type
+        if allowed is not None and subject_type not in allowed:
+            raise ActionParameterError(
+                f"action {decl.name!r} subject {subject_id!r} resolves to type "
+                f"{subject_type!r}, which is not an allowed subject.target "
+                f"({sorted(allowed)})"
+            )
+        return subject_type
+
+    def _perform_python_action(
+        self,
+        decl: store.ActionRow,
+        subject_type: str | None,
+        subject_id: str | None,
+        params: dict[str, Any],
+    ) -> ActionResult:
+        """Dispatch a `python`-form action to its logic component in-process.
+
+        Validates caller params against the declared `parameters`, mints a
+        serializable `ComponentJob` (carrying the subject as entity_type/
+        entity_id), and runs it through the InProcessLauncher (tier 0 — the
+        component gets a read-only façade over this live engine). The component
+        writes the store it owns; that store federates back in on the read
+        side. Returns the run's summary, not a source response — a heavy
+        component is a job."""
+        from henosis.components import (
+            ComponentJob,
+            ComponentNotFound,
+            InProcessLauncher,
+            get_component,
+            register_project_components,
+        )
+
+        declared = decl.parameters or {}
+        unknown = set(params) - set(declared)
+        if unknown:
+            raise ActionParameterError(
+                f"unknown parameter(s) for action {decl.name!r}: {sorted(unknown)} "
+                f"(declared: {sorted(declared)})"
+            )
+        for name, spec in declared.items():
+            if spec.get("required", False) and name not in params:
+                raise ActionParameterError(
+                    f"missing required parameter {name!r} for action {decl.name!r}"
+                )
+
+        binding = decl.data_source
+        job = ComponentJob(
+            run_id=uuid.uuid4().hex,
+            component=binding["component"],
+            action=decl.name,
+            entity_type=subject_type,
+            entity_id=subject_id,
+            params=params,
+        )
+        # Register the project's `components:` map lazily, only once a python
+        # action actually needs it — `serve` registers up front, a bare engine
+        # never does, and read paths must not import project code.
+        try:
+            get_component(binding["component"])
+        except ComponentNotFound:
+            register_project_components(self._project_dir)
+
+        launcher = InProcessLauncher(self, self._project_dir)
+        result = launcher.launch(job)
+        return ActionResult(
+            action=decl.name,
+            connection=binding["output"],
+            ok=result.status != "failed",
+            subject_type=subject_type,
+            subject_id=subject_id,
+            rows_affected=result.rows_written,
+            run_id=result.run_id,
+            status=result.status,
+        )
+
+    def _bind_action_literals(
+        self,
+        decl: store.ActionRow,
+        subject_type: str | None,
+        subject_id: str | None,
+        params: dict[str, Any],
+    ) -> dict[str, str]:
+        declared = decl.parameters or {}
+        unknown = set(params) - set(declared)
+        if unknown:
+            raise ActionParameterError(
+                f"unknown parameter(s) for action {decl.name!r}: {sorted(unknown)} "
+                f"(declared: {sorted(declared)})"
+            )
+        # {subject_id} = the full ontology id ('field:1'); {subject_raw_id} =
+        # the source-side id ('1'), prefix stripped via the subject type's
+        # primary binding, for matching native FK columns. {entity_id} and
+        # {entity_raw_id} are aliases of the same two.
+        bindings: dict[str, str] = {}
+        primary = (
+            store.resolve_entity_type(self._session.con, subject_type)
+            if subject_type is not None
+            else None
+        )
+        raw_id: str | None = None
+        if subject_id is not None:
+            bindings["subject_id"] = sql_literal(subject_id)
+            bindings["entity_id"] = bindings["subject_id"]
+            if primary is not None and subject_id.startswith(primary.id_prefix):
+                raw_id = planner.strip_id_prefix(primary, subject_id)
+                bindings["subject_raw_id"] = sql_literal(raw_id)
+                bindings["entity_raw_id"] = bindings["subject_raw_id"]
+
+        for name, spec in declared.items():
+            if name not in params:
+                if spec.get("required", False):
+                    raise ActionParameterError(
+                        f"missing required parameter {name!r} for action {decl.name!r}"
+                    )
+                continue
+            bindings[name] = _action_param_literal(name, params[name], spec.get("type", "string"))
+
+        # Engine-resolved inputs: each is an observation/relationship aggregate
+        # on the subject, evaluated through the same code paths as a state
+        # property's derived_from, then substituted as a literal. Requires a
+        # single known subject type (enforced at compile — validator._check_actions).
+        for name, spec in (decl.inputs or {}).items():
+            if primary is None or raw_id is None or subject_id is None:
+                raise ActionParameterError(
+                    f"action {decl.name!r} input {name!r} needs a subject whose id_prefix "
+                    f"matches a single primary binding to resolve — got subject "
+                    f"{subject_id!r} (type {subject_type!r})"
+                )
+            bindings[name] = _scalar_sql_literal(
+                self._resolve_action_input(primary, subject_id, raw_id, spec)
+            )
+        return bindings
+
+    def _resolve_action_input(
+        self, primary: PrimaryBinding, entity_id: str, raw_id: str, spec: dict[str, Any]
+    ) -> Any:
+        # Form C (traverse) is action-only; Forms A/B reuse the derived_from
+        # evaluators verbatim. `traverse` co-occurs with `observation`, so check
+        # it first.
+        if "traverse" in spec:
+            return self._evaluate_action_traverse_input(primary, entity_id, spec)
+        if "observation" in spec:
+            return self._evaluate_derived_form_a(primary.entity_type_name, entity_id, raw_id, spec)
+        return self._evaluate_derived_form_b(primary.entity_type_name, raw_id, spec)
+
+    def _evaluate_action_traverse_input(
+        self, primary: PrimaryBinding, entity_id: str, spec: dict[str, Any]
+    ) -> Any:
+        rel_name = spec["traverse"]
+        rel_binding = primary.relationship_mapping.get(rel_name)
+        if rel_binding is None:
+            raise FieldNotFound(
+                f"action input traverse {rel_name!r} is not a bound relationship on "
+                f"{primary.entity_type_name!r}"
+            )
+        values: list[Any] = []
+        for target_id, _pose in self._resolve_relationship_targets(primary, rel_binding, entity_id):
+            try:
+                values.append(self.get_latest_observation(target_id, spec["observation"]).value)
+            except EntityNotFound:
+                continue  # a target with no data for this observation drops out
+        if not values:
+            return spec["default"]
+        return _aggregate_scalar_values(values, spec["agg"])
+
+    # --- get_entity_history (calendar-aligned snapshots, SCD2-versioned only) ---
+
+    def get_entity_history(
+        self,
+        type: str,
+        id: str,
+        grain: str,
+        from_: datetime,
+        to: datetime,
+        fields: list[str] | None = None,
+    ) -> EntityHistoryResult:
+        con = self._session.con
+        binding = self._require_binding(type)
+        if binding.valid_from_column is None or binding.valid_to_column is None:
+            raise TemporalError(
+                f"{type!r}'s primary binding declares no valid_from_column/valid_to_column — "
+                f"get_entity_history isn't resolvable against an unversioned source"
+            )
+        attached = self._resolve_attached(binding)
+        # include_derived_state defaults to False: a derived field is never
+        # in column_mapping, so it still raises FieldNotSupported here,
+        # same as list_entities/count_entities — see planner.resolve_projection.
+        projection = planner.resolve_projection(con, binding, fields)
+        raw_id = planner.strip_id_prefix(binding, id)
+        sql, params = planner.build_entity_history_query(
+            binding, attached, projection, grain, from_, to, raw_id
+        )
+        cur = self._execute(sql, params, binding.connection_name)
+        columns = [d[0] for d in cur.description]
+        rows = cur.fetchall()
+        snapshots = mapper.rows_to_history_snapshots(columns, rows)
+        return EntityHistoryResult(entity_id=id, grain=grain, snapshots=snapshots)
+
+    # --- get_observations / get_latest_observation (file- and table-based only) ---
+
+    def _resolve_observation_property(
+        self, entity_type_name: str, property: str
+    ) -> store.PropertyInfo:
+        con = self._session.con
+        prop = store.get_property(con, entity_type_name, "observations", property)
+        if prop is None:
+            raise FieldNotFound(
+                f"{property!r} is not a declared observations property on {entity_type_name!r}"
+            )
+        if prop.data_source is None:
+            raise FieldNotSupported(
+                f"{property!r} has no data_source binding on {entity_type_name!r} — "
+                f"hand-authored-only observations aren't fetchable yet"
+            )
+        if not any(k in prop.data_source for k in ("path_template", "table", "tag_template")):
+            raise NotImplementedError(
+                f"observation {property!r} on {entity_type_name!r} uses an AF/topic "
+                f"binding — requires an AF/streaming connector, deferred "
+                f"(see CONNECTOR_INTERFACE.md)"
+            )
+        return prop
+
+    def _resolve_obs_prop(
+        self, entity_id: str, property: str
+    ) -> tuple[str, store.PropertyInfo, str]:
+        """(raw_id, property_info, raw_id) for an entity_id + observation name —
+        the shared prelude of every observation read."""
+        con = self._session.con
+        binding = store.resolve_entity_type_by_id_prefix(con, entity_id)
+        if binding is None:
+            raise TypeNotFound(f"no EntityType's id_prefix matches {entity_id!r}")
+        prop = self._resolve_observation_property(binding.entity_type_name, property)
+        return binding.entity_type_name, prop, planner.strip_id_prefix(binding, entity_id)
+
+    def _tag_connector(self, connection_name: str) -> tuple[ViewAttachedConnection, Any]:
+        """The attached fallback connection + its live tag connector, or a clear
+        error if `connection_name` isn't a tag (historian) source. A tag
+        connector is duck-typed by `fetch_series`/`resolve_tag` — the engine
+        stays free of any specific connector import (e.g. pi_web_api)."""
+        attached = self._resolve_attached_by_name(connection_name)
+        connector = getattr(attached, "connector", None)
+        if not isinstance(attached, ViewAttachedConnection) or connector is None:
+            raise ConnectorError(f"connection {connection_name!r} is not a fallback source")
+        if not (hasattr(connector, "fetch_series") and hasattr(connector, "resolve_tag")):
+            raise ConnectorError(
+                f"connection {connection_name!r} is not a tag (historian) source — "
+                f"its observation binding uses a tag_template"
+            )
+        return attached, connector
+
+    def _resolve_observation_source(
+        self,
+        entity_id: str,
+        raw_id: str,
+        prop: store.PropertyInfo,
+        from_: datetime | None,
+        to: datetime | None,
+    ) -> _ObsSource:
+        """Resolve an observation binding to a from-clause the SQL builders read.
+
+        A `tag_template` (historian) binding fetches the tag's recorded values
+        over the [from_, to] window and registers them as a session DuckDB view
+        (the connector's Arrow batch → `con.register`, nothing persisted —
+        Principle I); its view columns are the connector's fixed `ts`/`value`.
+        Every other binding (`path_template`/`table`) resolves as before and
+        carries its own timestamp/value column names (from_/to unused)."""
+        assert prop.data_source is not None
+        ds = prop.data_source
+        if "tag_template" in ds:
+            if from_ is None or to is None:
+                raise ConnectorError(
+                    "a tag_template observation needs a time window to fetch — "
+                    "use get_latest_observation for the current value"
+                )
+            tag_attached, connector = self._tag_connector(ds["connection"])
+            tag = connector.resolve_tag(entity_id, ds["tag_template"])
+            batch = connector.fetch_series(tag, from_, to)
+            view = tag_attached.register(self._session.con, tag, batch)
+            return _ObsSource(view, "", [], "ts", "value")
+        attached = self._resolve_attached_by_name(ds["connection"])
+        from_clause, where_sql, where_params = planner.resolve_observation_source(
+            ds, attached, entity_id, raw_id, prop.name
+        )
+        return _ObsSource(
+            from_clause, where_sql, where_params, ds["timestamp_column"], ds["value_column"]
+        )
+
+    def get_observations(
+        self,
+        entity_id: str,
+        property: str,
+        from_: datetime,
+        to: datetime,
+        resolution: str | None = None,
+        aggregation: str = "mean",
+    ) -> ObservationResult:
+        _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
+        assert prop.data_source is not None
+        src = self._resolve_observation_source(entity_id, raw_id, prop, from_, to)
+        sql, params = planner.build_observations_query(
+            src.from_clause,
+            src.where_sql,
+            src.where_params,
+            src.ts_col,
+            src.val_col,
+            from_,
+            to,
+            resolution,
+            aggregation,
+            prop.value_type,
+        )
+        cur = self._execute(sql, params, prop.data_source["connection"])
+        points = [Observation(at=r[0], value=r[1]) for r in cur.fetchall()]
+        return ObservationResult(
+            entity_id=entity_id,
+            property=property,
+            value_type=prop.value_type,
+            points=points,
+            crs=prop.crs,
+        )
+
+    def get_latest_observation(self, entity_id: str, property: str) -> Observation:
+        _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
+        assert prop.data_source is not None
+        # A tag (historian) source reads the current value straight from PI Web
+        # API's /value endpoint, not by pulling a window and taking the last row.
+        if "tag_template" in prop.data_source:
+            _attached, connector = self._tag_connector(prop.data_source["connection"])
+            tag = connector.resolve_tag(entity_id, prop.data_source["tag_template"])
+            latest = connector.fetch_latest(tag)
+            if latest is None:
+                raise EntityNotFound(f"no observation data for {entity_id!r}.{property!r}")
+            ts, value = latest
+            return Observation(at=datetime.fromisoformat(ts), value=value)
+        src = self._resolve_observation_source(entity_id, raw_id, prop, None, None)
+        sql, params = planner.build_latest_observation_query(
+            src.from_clause, src.where_sql, src.where_params, src.ts_col, src.val_col
+        )
+        row = self._execute(sql, params, prop.data_source["connection"]).fetchone()
+        if row is None:
+            raise EntityNotFound(f"no observation data for {entity_id!r}.{property!r}")
+        return Observation(at=row[0], value=row[1])
+
+    # --- derived_from evaluation (get_entity only — see engine.py's get_entity) ---
+
+    def _evaluate_derived_state(self, binding: PrimaryBinding, entity_id: str, name: str) -> Any:
+        con = self._session.con
+        prop = store.get_property(con, binding.entity_type_name, "state", name)
+        assert prop is not None and prop.derived_from is not None
+        derived = prop.derived_from
+        raw_id = planner.strip_id_prefix(binding, entity_id)
+
+        input_values: dict[str, Any] = {}
+        for input_name, spec in derived["inputs"].items():
+            if "observation" in spec:
+                input_values[input_name] = self._evaluate_derived_form_a(
+                    binding.entity_type_name, entity_id, raw_id, spec
+                )
+            elif "attribute" in spec:
+                input_values[input_name] = self._evaluate_derived_attribute(
+                    binding, entity_id, spec
+                )
+            else:
+                input_values[input_name] = self._evaluate_derived_form_b(
+                    binding.entity_type_name, raw_id, spec
+                )
+
+        sql, params = planner.build_derived_combine_query(input_values, derived["expr"])
+        row = self._execute(sql, params, binding.connection_name).fetchone()
+        assert row is not None
+        return row[0]
+
+    def _evaluate_derived_attribute(
+        self, binding: PrimaryBinding, entity_id: str, spec: dict[str, Any]
+    ) -> Any:
+        """Form C — the entity's own sourced identity/state column, read from its
+        primary binding row. `default` covers a NULL/absent value so `expr` can
+        assume non-NULL, matching Form A/B. The attribute is column-sourced (not
+        derived), so this get_entity never re-enters derived evaluation."""
+        section, _, field = spec["attribute"].partition(".")
+        entity = self.get_entity(binding.entity_type_name, entity_id, fields=[spec["attribute"]])
+        value = getattr(entity, section, {}).get(field)
+        return spec["default"] if value is None else value
+
+    def _evaluate_derived_form_a(
+        self, entity_type_name: str, entity_id: str, raw_id: str, spec: dict[str, Any]
+    ) -> Any:
+        if spec.get("agg") == "latest":
+            # Current value, not a windowed aggregate. No data → default, matching
+            # the windowed path's COALESCE-to-default behaviour.
+            try:
+                return self.get_latest_observation(entity_id, spec["observation"]).value
+            except EntityNotFound:
+                return spec["default"]
+        prop = self._resolve_observation_property(entity_type_name, spec["observation"])
+        assert prop.data_source is not None
+        attached = self._resolve_attached_by_name(prop.data_source["connection"])
+        from_clause, extra_where_sql, extra_where_params = planner.resolve_observation_source(
+            prop.data_source, attached, entity_id, raw_id, spec["observation"]
+        )
+        sql, params = planner.build_derived_form_a_query(
+            from_clause,
+            extra_where_sql,
+            extra_where_params,
+            prop.data_source["timestamp_column"],
+            prop.data_source["value_column"],
+            spec["window"],
+            spec["agg"],
+            spec["default"],
+        )
+        row = self._execute(sql, params, prop.data_source["connection"]).fetchone()
+        assert row is not None
+        return row[0]
+
+    def _evaluate_derived_form_b(
+        self, entity_type_name: str, raw_id: str, spec: dict[str, Any]
+    ) -> Any:
+        con = self._session.con
+        inv = store.resolve_inverse_relationship(con, entity_type_name, spec["from"])
+        if inv is None:
+            raise FieldNotFound(
+                f"derived_from Form B `from: {spec['from']}` does not resolve to any "
+                f"relationship's inverse targeting {entity_type_name!r}"
+            )
+        other_binding = store.resolve_entity_type(con, inv.entity_type_name)
+        if other_binding is None:
+            raise FieldNotSupported(
+                f"{inv.entity_type_name!r} (source of derived_from Form B's "
+                f"{spec['from']!r}) has no data_source binding"
+            )
+        rel_binding = other_binding.relationship_mapping.get(inv.name)
+        if rel_binding is None or "column" not in rel_binding:
+            raise NotImplementedError(
+                f"derived_from Form B against a via_table-bound inverse relationship "
+                f"({inv.entity_type_name!r}.{inv.name!r}) requires the graph store — "
+                f"deferred to Phase 7 (see IMPLEMENTATION_PLAN.md)"
+            )
+        occurred_at_mapping = other_binding.column_mapping.get("identity.occurred_at")
+        if occurred_at_mapping is None:
+            raise FieldNotSupported(
+                f"{inv.entity_type_name!r} has no sourced identity.occurred_at column — "
+                f"derived_from Form B's window filter needs it"
+            )
+        occurred_at_sql = planner.column_sql(occurred_at_mapping)
+        filter_sql = planner.substitute_field_paths(spec["filter"], other_binding.column_mapping)
+        attached = self._resolve_attached(other_binding)
+
+        sql, params = planner.build_derived_form_b_query(
+            attached,
+            other_binding.source_table,
+            rel_binding["column"],
+            raw_id,
+            occurred_at_sql,
+            filter_sql,
+            spec["window"],
+            spec["default"],
+        )
+        row = self._execute(sql, params, other_binding.connection_name).fetchone()
+        assert row is not None
+        return row[0]
+
+    # --- ontology introspection --------------------------------------------
+
+    def list_types(self) -> list[EntityTypeSummary]:
+        con = self._session.con
+        return [
+            EntityTypeSummary(
+                name=r.name, extends=r.extends, abstract=r.abstract, description=r.description
+            )
+            for r in store.list_entity_types(con)
+        ]
+
+    def get_type(self, name: str) -> EntityTypeDetail:
+        con = self._session.con
+        et_row = store.get_entity_type(con, name)
+        if et_row is None:
+            raise TypeNotFound(f"no such EntityType: {name!r}")
+
+        properties = store.list_properties(con, name)
+        identity = [_property_detail(p) for p in properties if p.section == "identity"]
+        state = [_property_detail(p) for p in properties if p.section == "state"]
+        observations = [_property_detail(p) for p in properties if p.section == "observations"]
+
+        spatial_row = store.get_entity_spatial(con, name)
+        spatial = (
+            {
+                "geometry": spatial_row.geometry,
+                "frame": spatial_row.frame,
+                "crs": spatial_row.crs,
+                "frame_of": spatial_row.frame_of,
+            }
+            if spatial_row is not None
+            else None
+        )
+
+        lifecycle_row = store.get_entity_lifecycle(con, name)
+        lifecycle = (
+            {"tracked": lifecycle_row.tracked, "states": lifecycle_row.states}
+            if lifecycle_row is not None
+            else None
+        )
+
+        documents = [
+            {
+                "name": d.name,
+                "media_type": d.media_type,
+                "cardinality": d.cardinality,
+                # Declared-but-unbound documents aren't retrievable —
+                # callers (e.g. the Canvas's 3D widgets) branch on this.
+                "has_data_source": d.data_source is not None,
+            }
+            for d in store.list_entity_documents(con, name)
+        ]
+
+        relationships = [
+            RelationshipDetail(
+                name=r.name,
+                target_type=r.target_type,
+                cardinality=r.cardinality,
+                temporal=r.temporal,
+                inverse=r.inverse,
+                target_types=list(r.target_types or ()) if r.is_polymorphic else None,
+                kind=r.kind,
+                pose=r.pose,
+            )
+            for r in store.list_relationship_types(con, name)
+        ]
+
+        return EntityTypeDetail(
+            name=et_row.name,
+            extends=et_row.extends,
+            abstract=et_row.abstract,
+            description=et_row.description,
+            identity=identity,
+            state=state,
+            observations=observations,
+            spatial=spatial,
+            lifecycle=lifecycle,
+            documents=documents,
+            relationships=relationships,
+            has_data_source=store.resolve_entity_type(con, name) is not None,
+        )
+
+    # --- list_connections / test_connection (introspection/ops — REST+explorer
+    # only, not exposed as MCP tools) --------------------------------------
+
+    def list_connections(self) -> list[ConnectionSummary]:
+        return [
+            ConnectionSummary(name=c.name, connection_type=c.connection_type)
+            for c in store.list_connections(self._session.con)
+        ]
+
+    def test_connection(self, name: str) -> ConnectionTestResult:
+        return registry.test_connection(self._session.con, self._project_dir, name)
+
+    # --- get_relationships (outbound live-federated; inbound graph-backed) --
+
+    def get_relationships(
+        self,
+        entity_id: str,
+        relationship: str | None = None,
+        direction: str = "outbound",
+        target_type: str | None = None,
+        filters: EntityFilters | None = None,
+        fields: list[str] | None = None,
+        *,
+        type: str | None = None,
+    ) -> RelationshipResult:
+        """Entities related to `entity_id`. Outbound is live-federated against
+        the source. Inbound ("who points at me") is resolved from the
+        synced `graph_edges` index — sync-dependent and "as of last sync"
+        (`synced_at`), not live. `both` unions the two; `relationship` filters
+        by relationship name in either direction, `target_type` by the related
+        entity's type."""
+        if direction not in ("outbound", "inbound", "both"):
+            raise ValueError(
+                f"get_relationships(direction={direction!r}) must be 'outbound', "
+                f"'inbound', or 'both'"
+            )
+
+        items: list[RelatedEntity] = []
+        synced_at: str | None = None
+        if direction in ("outbound", "both"):
+            items.extend(
+                self._outbound_relationships(
+                    entity_id, relationship, target_type, filters, fields, type
+                )
+            )
+        if direction in ("inbound", "both"):
+            inbound_items, synced_at = self._inbound_relationships(
+                entity_id, relationship, target_type, filters, fields
+            )
+            items.extend(inbound_items)
+
+        return RelationshipResult(entity_id=entity_id, items=items, synced_at=synced_at)
+
+    def _outbound_relationships(
+        self,
+        entity_id: str,
+        relationship: str | None,
+        target_type: str | None,
+        filters: EntityFilters | None,
+        fields: list[str] | None,
+        type: str | None,
+    ) -> list[RelatedEntity]:
+        con = self._session.con
+        if type is not None:
+            binding = store.resolve_entity_type(con, type)
+            if binding is None:
+                raise TypeNotFound(f"no such EntityType (or no data_source): {type!r}")
+        else:
+            binding = store.resolve_entity_type_by_id_prefix(con, entity_id)
+            if binding is None:
+                raise TypeNotFound(f"no EntityType's id_prefix matches {entity_id!r}")
+
+        rel_types = store.list_relationship_types(con, binding.entity_type_name)
+        if relationship is not None:
+            rel_types = [r for r in rel_types if r.name == relationship]
+            if not rel_types:
+                raise FieldNotFound(
+                    f"{relationship!r} is not a declared relationship on "
+                    f"{binding.entity_type_name!r}"
+                )
+
+        items: list[RelatedEntity] = []
+        for rel in rel_types:
+            # Pre-filter by declared target(s): a polymorphic relationship lists
+            # several, so keep it if `target_type` is any of them (the actual
+            # per-instance type is re-checked after resolution below).
+            if target_type is not None and target_type not in rel.targets:
+                continue
+            rel_binding = binding.relationship_mapping.get(rel.name)
+            if rel_binding is None:
+                raise FieldNotSupported(
+                    f"relationship {rel.name!r} on {binding.entity_type_name!r} has no "
+                    f"data_source binding (hand-authored-only relationships need henosis "
+                    f"sync's graph store — Phase 7)"
+                )
+            for target_id, pose in self._resolve_relationship_targets(
+                binding, rel_binding, entity_id
+            ):
+                # Monomorphic: hydrate against the single declared type. Polymorphic:
+                # the qualified target id names its own type — resolve it by prefix.
+                resolved_type = rel.target_type
+                if rel.is_polymorphic:
+                    tgt_binding = store.resolve_entity_type_by_id_prefix(con, target_id)
+                    if tgt_binding is None:
+                        continue
+                    resolved_type = tgt_binding.entity_type_name
+                    if target_type is not None and resolved_type != target_type:
+                        continue
+                try:
+                    target_entity = self.get_entity(resolved_type, target_id, fields=fields)
+                except EntityNotFound:
+                    continue
+                if _entity_matches_filters(target_entity, filters):
+                    items.append(
+                        RelatedEntity(relationship=rel.name, target=target_entity, pose=pose)
+                    )
+        return items
+
+    def _inbound_relationships(
+        self,
+        entity_id: str,
+        relationship: str | None,
+        target_type: str | None,
+        filters: EntityFilters | None,
+        fields: list[str] | None,
+    ) -> tuple[list[RelatedEntity], str | None]:
+        """Entities that reference `entity_id`, from the synced `graph_edges`
+        index (`to_id = entity_id`), hydrated live via get_entity. Each edge
+        carries the *referrer's* own outbound relationship name. Returns the
+        items and the "as of last sync" watermark bound (None if unsynced).
+        `relationship` filters by that edge name; `target_type` by the
+        referrer's entity type."""
+        con = self._session.con
+        sql = "SELECT from_id, relationship FROM graph_edges WHERE to_id = ?"
+        params: list[Any] = [entity_id]
+        if relationship is not None:
+            sql += " AND relationship = ?"
+            params.append(relationship)
+        rows = con.execute(sql, params).fetchall()
+        if not rows:
+            return [], None
+
+        node_types = self._node_types(con, {r[0] for r in rows})
+        items: list[RelatedEntity] = []
+        involved: set[tuple[str, str]] = set()
+        for from_id, rel_name in rows:
+            source_type = node_types.get(from_id)
+            if source_type is None:
+                continue  # referrer missing from graph_nodes (stale index)
+            if target_type is not None and source_type != target_type:
+                continue
+            try:
+                source_entity = self.get_entity(source_type, from_id, fields=fields)
+            except EntityNotFound:
+                continue  # source row deleted since last sync
+            if _entity_matches_filters(source_entity, filters):
+                items.append(RelatedEntity(relationship=rel_name, target=source_entity, pose=None))
+                involved.add((source_type, rel_name))
+
+        return items, self._oldest_sync_watermark(involved)
+
+    def _oldest_sync_watermark(self, pairs: set[tuple[str, str]]) -> str | None:
+        """The oldest sync_state watermark across the (referrer_type,
+        relationship) bindings behind these inbound results — the honest
+        "no fresher than" bound. None if none is recorded."""
+        con = self._session.con
+        watermarks = [
+            wm
+            for et, rel in pairs
+            if (wm := store.get_sync_watermark(con, et, section=rel)) is not None
+        ]
+        return min(watermarks).isoformat() if watermarks else None
+
+    # --- graph sync (narrowed pull-forward for the Schematic widget) ---
+
+    def sync(
+        self,
+        max_rows: int | None = None,
+        progress: Callable[[str], None] | None = None,
+    ) -> Any:
+        """Materialise the graph edge index from the compiled relationship
+        bindings, streaming each scan in bounded Arrow batches. Returns a
+        `graph.sync.SyncReport`. `max_rows` (None = unbounded) optionally skips a
+        source table larger than it; `progress` receives a line per
+        node/relationship as it streams. See `henosis sync`."""
+        from henosis.graph.sync import sync_graph
+
+        return sync_graph(self, max_rows, progress)
+
+    def graph_report(self) -> dict[str, object]:
+        """Node/edge counts for `henosis graph`."""
+        from henosis.graph import store as gstore
+
+        return gstore.graph_report(self._session.con)
+
+    # Canonical hard caps.
+    _MAX_TRAVERSE_DEPTH = 5
+
+    def traverse(
+        self,
+        start_id: str,
+        relationship: str,
+        *,
+        max_depth: int = 4,
+        max_nodes: int = 60,
+        direction: str = "outbound",
+        type: str | None = None,
+    ) -> NetworkTrace:
+        """Bounded, cycle-safe directed trace over one relationship's edges in
+        the graph store — the Schematic widget's data path. Accumulates *all*
+        nodes/edges within `max_depth` (not just the leaves), deduped so
+        re-convergence is one node with multiple inbound edges. The generic
+        heterogeneous-path traverse(path) stays deferred.
+
+        `direction="outbound"` follows edges *away* from `start_id` (downstream,
+        e.g. well → … → plant); `direction="inbound"` walks them *backward*
+        (upstream, e.g. pipeline → the wells that feed it) — the same edge index
+        read in reverse. Each traced node carries its `entity_type`, so "the
+        Wells feeding this pipeline" is this one call, filtered to that type.
+        """
+        if direction not in ("outbound", "inbound"):
+            raise ValueError(
+                f"traverse direction must be 'outbound' or 'inbound', got {direction!r}"
+            )
+        if max_depth > self._MAX_TRAVERSE_DEPTH:
+            raise TraversalError(
+                f"max_depth {max_depth} exceeds the hard cap of {self._MAX_TRAVERSE_DEPTH}"
+            )
+
+        con = self._session.con
+        binding = (
+            store.resolve_entity_type(con, type)
+            if type is not None
+            else store.resolve_entity_type_by_id_prefix(con, start_id)
+        )
+        if binding is None:
+            raise TypeNotFound(f"no EntityType matches {start_id!r}")
+        origin_type = binding.entity_type_name
+        # Outbound: the relationship is declared on the start entity's own type.
+        # Inbound: the start entity is the *target* (e.g. a Pipeline), which does
+        # not declare the upstream relationship (`feeds` lives on Well) — so
+        # validate the name against the synced edge index instead.
+        if direction == "outbound":
+            rel_types = {r.name for r in store.list_relationship_types(con, origin_type)}
+            if relationship not in rel_types:
+                raise FieldNotFound(
+                    f"{relationship!r} is not a declared relationship on {origin_type!r}"
+                )
+        else:
+            known = con.execute(
+                "SELECT 1 FROM graph_edges WHERE relationship = ? LIMIT 1", [relationship]
+            ).fetchone()
+            if known is None:
+                raise FieldNotFound(
+                    f"{relationship!r} is not a synced relationship in the graph index — "
+                    f"inbound traversal reads `graph_edges` (run `henosis sync`)"
+                )
+
+        # Bounded recursive trace: UNION dedups (from,to,depth) rows; the depth
+        # bound guarantees termination even on cycles. Outbound seeds on edges
+        # *out of* start and follows to_id→from_id; inbound seeds on edges *into*
+        # start and follows from_id→to_id (the same index, reversed).
+        if direction == "outbound":
+            trace_sql = """
+                WITH RECURSIVE trace(from_id, to_id, depth) AS (
+                    SELECT from_id, to_id, 1
+                      FROM graph_edges WHERE relationship = ? AND from_id = ?
+                    UNION
+                    SELECT e.from_id, e.to_id, t.depth + 1
+                      FROM graph_edges e JOIN trace t ON e.from_id = t.to_id
+                      WHERE e.relationship = ? AND t.depth < ?
+                )
+                SELECT from_id, to_id, min(depth) FROM trace GROUP BY from_id, to_id
+            """
+        else:
+            trace_sql = """
+                WITH RECURSIVE trace(from_id, to_id, depth) AS (
+                    SELECT from_id, to_id, 1
+                      FROM graph_edges WHERE relationship = ? AND to_id = ?
+                    UNION
+                    SELECT e.from_id, e.to_id, t.depth + 1
+                      FROM graph_edges e JOIN trace t ON e.to_id = t.from_id
+                      WHERE e.relationship = ? AND t.depth < ?
+                )
+                SELECT from_id, to_id, min(depth) FROM trace GROUP BY from_id, to_id
+            """
+        rows = con.execute(trace_sql, [relationship, start_id, relationship, max_depth]).fetchall()
+
+        # Node depth = min hop at which it is reached (origin = 0). Outbound
+        # discovers `to_id` at `depth` (its `from_id` is one hop closer); inbound
+        # discovers `from_id` at `depth` (its `to_id` is one hop closer).
+        node_depth: dict[str, int] = {start_id: 0}
+        depth_bound_hit = False
+        for from_id, to_id, depth in rows:
+            if depth == max_depth:
+                depth_bound_hit = True
+            far, near = (to_id, from_id) if direction == "outbound" else (from_id, to_id)
+            node_depth[far] = min(node_depth.get(far, depth), depth)
+            node_depth.setdefault(near, depth - 1)
+
+        truncated: str | None = None
+        kept = set(node_depth)
+        if len(node_depth) > max_nodes:
+            # BFS order: keep origin + the shallowest nodes up to the cap.
+            kept = {
+                nid
+                for nid, _ in sorted(node_depth.items(), key=lambda kv: (kv[1], kv[0]))[:max_nodes]
+            }
+            truncated = "count"
+        elif depth_bound_hit:
+            truncated = "depth"
+
+        node_types = self._node_types(con, kept)
+        nodes = [
+            TracedNode(id=nid, entity_type=node_types.get(nid, origin_type), depth=d)
+            for nid, d in sorted(node_depth.items(), key=lambda kv: kv[1])
+            if nid in kept
+        ]
+        edges = [
+            TracedEdge(from_id=f, to_id=t, relationship=relationship)
+            for f, t, _ in rows
+            if f in kept and t in kept
+        ]
+        return NetworkTrace(
+            origin=start_id,
+            relationship=relationship,
+            nodes=nodes,
+            edges=edges,
+            truncated=truncated,
+            last_synced_at=store.get_sync_watermark(con, origin_type, section=relationship),
+        )
+
+    def network_graph(
+        self,
+        *,
+        relationship: str | None = None,
+        type: str | None = None,
+        ids: list[str] | None = None,
+        max_nodes: int = 2000,
+    ) -> NetworkGraph:
+        """The un-centred "show everything" data path for the Graph and
+        Schematic widgets. Reads the synced `graph_edges` index directly — no origin,
+        no live federation — and returns the *induced subgraph* over a node
+        set: a single `relationship` (the Schematic's `kind: network` view) or
+        every relationship unioned (the Graph's whole neighbourhood), optionally
+        restricted to one `type` or an explicit `ids` set (the filtered set).
+
+        Induced means an edge is kept only when *both* endpoints survive the
+        node restriction — mirroring the per-node `passesFilter` the List/Map
+        widgets apply. "As of last sync" like every graph-store read.
+        """
+        con = self._session.con
+
+        # Validate the relationship name when a type scopes it (a bare
+        # relationship over all types can't be schema-checked meaningfully).
+        if relationship is not None and type is not None:
+            rel_types = {r.name for r in store.list_relationship_types(con, type)}
+            if relationship not in rel_types:
+                raise FieldNotFound(
+                    f"{relationship!r} is not a declared relationship on {type!r}"
+                )
+
+        # Candidate node set: all of `type` and/or the explicit `ids`, from the
+        # graph_nodes index. This seeds the induced subgraph (and lets an
+        # all-of-type view include entities that have no edges yet).
+        node_type: dict[str, str] = {}
+        if type is not None or ids is not None:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if type is not None:
+                clauses.append("entity_type = ?")
+                params.append(type)
+            if ids is not None:
+                if not ids:
+                    return NetworkGraph(relationship=relationship, nodes=[], edges=[])
+                placeholders = ", ".join("?" * len(ids))
+                clauses.append(f"entity_id IN ({placeholders})")
+                params.extend(ids)
+            where = " AND ".join(clauses)
+            for nid, nt in con.execute(
+                f"SELECT entity_id, entity_type FROM graph_nodes WHERE {where}", params
+            ).fetchall():
+                node_type[nid] = nt
+            allowed: set[str] | None = set(node_type)
+        else:
+            allowed = None  # unrestricted — every node in the edge set
+
+        # Edges of the chosen relationship(s), narrowed to the allowed set.
+        edge_sql = "SELECT from_id, to_id, relationship FROM graph_edges"
+        edge_params: list[Any] = []
+        if relationship is not None:
+            edge_sql += " WHERE relationship = ?"
+            edge_params.append(relationship)
+        edge_rows = con.execute(edge_sql, edge_params).fetchall()
+
+        kept_edges: list[tuple[str, str, str]] = []
+        involved_rels: set[str] = set()
+        for from_id, to_id, rel in edge_rows:
+            if allowed is not None and (from_id not in allowed or to_id not in allowed):
+                continue
+            kept_edges.append((from_id, to_id, rel))
+            involved_rels.add(rel)
+
+        # Node set = restriction seed ∪ every endpoint of a kept edge. When
+        # unrestricted the seed is empty, so it's exactly the edge endpoints.
+        node_ids: set[str] = set(node_type)
+        for from_id, to_id, _ in kept_edges:
+            node_ids.add(from_id)
+            node_ids.add(to_id)
+
+        # Cap by node count for safety — keep a stable slice and drop edges
+        # that lose an endpoint, so the rendered graph stays consistent.
+        truncated: str | None = None
+        if len(node_ids) > max_nodes:
+            node_ids = set(sorted(node_ids)[:max_nodes])
+            kept_edges = [
+                e for e in kept_edges if e[0] in node_ids and e[1] in node_ids
+            ]
+            truncated = "count"
+
+        # Backfill types for endpoints not already known (the unrestricted path).
+        missing = node_ids - set(node_type)
+        if missing:
+            node_type.update(self._node_types(con, missing))
+
+        nodes = [
+            GraphNode(id=nid, entity_type=node_type.get(nid, "unknown"))
+            for nid in sorted(node_ids)
+        ]
+        edges = [
+            TracedEdge(from_id=f, to_id=t, relationship=rel) for f, t, rel in kept_edges
+        ]
+        last_synced_at = self._oldest_graph_watermark(con, involved_rels)
+        return NetworkGraph(
+            relationship=relationship,
+            nodes=nodes,
+            edges=edges,
+            truncated=truncated,
+            last_synced_at=last_synced_at,
+        )
+
+    def _oldest_graph_watermark(self, con: Any, relationships: set[str]) -> datetime | None:
+        """Oldest sync watermark across every (entity_type, relationship)
+        binding whose edges appear in the result — the honest "no fresher than"
+        bound for an un-centred graph view. None if none is recorded."""
+        if not relationships:
+            return None
+        placeholders = ", ".join("?" * len(relationships))
+        rows = con.execute(
+            f"SELECT last_sync_at FROM sync_state WHERE section IN ({placeholders}) "
+            "AND last_sync_at IS NOT NULL",
+            list(relationships),
+        ).fetchall()
+        stamps = [r[0] for r in rows if r[0] is not None]
+        return min(stamps) if stamps else None
+
+    def _node_types(self, con: Any, ids: set[str]) -> dict[str, str]:
+        """entity_type per id from graph_nodes (bulk, for the traced set)."""
+        if not ids:
+            return {}
+        placeholders = ", ".join("?" * len(ids))
+        rows = con.execute(
+            f"SELECT entity_id, entity_type FROM graph_nodes WHERE entity_id IN ({placeholders})",
+            list(ids),
+        ).fetchall()
+        return {r[0]: r[1] for r in rows}
+
+    def get_document(
+        self, entity_id: str, document: str, *, type: str | None = None
+    ) -> DocumentResult:
+        """Retrieve one declared document's content (file-shaped bindings)
+        or URL (table/url-shaped — NotImplementedError until a slice needs
+        it)."""
+        con = self._session.con
+        if type is not None:
+            if store.get_entity_type(con, type) is None:
+                raise TypeNotFound(f"no such EntityType: {type!r}")
+            entity_type_name = type
+        else:
+            binding = store.resolve_entity_type_by_id_prefix(con, entity_id)
+            if binding is None:
+                raise TypeNotFound(f"no EntityType's id_prefix matches {entity_id!r}")
+            entity_type_name = binding.entity_type_name
+
+        doc = next(
+            (d for d in store.list_entity_documents(con, entity_type_name) if d.name == document),
+            None,
+        )
+        if doc is None:
+            raise FieldNotFound(
+                f"{document!r} is not a declared document on {entity_type_name!r}"
+            )
+        if doc.data_source is None:
+            raise FieldNotSupported(
+                f"document {document!r} on {entity_type_name!r} is declared but has no "
+                f"data_source binding — not retrievable"
+            )
+        ds = doc.data_source
+        if "path_template" not in ds:
+            raise NotImplementedError(
+                "table/url-shaped document bindings are spec'd but not implemented — "
+                "only file-shaped (path_template) retrieval exists"
+            )
+        info = store.get_connection(con, ds["connection"])
+        if info is None:
+            raise ConnectionNotFound(f"no such connection: {ds['connection']!r}")
+
+        relative_path = planner.resolve_document_path(ds["path_template"], entity_id)
+        try:
+            content = documents_reader.read_document(
+                info.connection_type, info.config, relative_path, self._session.project_dir
+            )
+        except FileNotFoundError:
+            raise DocumentNotFound(
+                f"no document content for {entity_id!r} at {relative_path!r} "
+                f"(connection {ds['connection']!r})"
+            ) from None
+        return DocumentResult(
+            entity_id=entity_id,
+            document=document,
+            media_type=doc.media_type,
+            content=content,
+            url=None,
+        )
+
+    def _resolve_relationship_targets(
+        self, binding: PrimaryBinding, rel_binding: dict[str, Any], entity_id: str
+    ) -> list[tuple[str, dict[str, Any] | None]]:
+        attached = self._resolve_attached(binding)
+        raw_id = planner.strip_id_prefix(binding, entity_id)
+        pose_column = rel_binding.get("pose_column")
+
+        if "column" in rel_binding:
+            sql, params = planner.build_fk_lookup_query(
+                binding, attached, rel_binding["column"], raw_id, pose_column
+            )
+            row = self._execute(sql, params, binding.connection_name).fetchone()
+            if row is None or row[0] is None:
+                return []
+            pose = _parse_pose(row[1]) if pose_column is not None else None
+            # Absent id_prefix ⇒ polymorphic binding: the column already holds a
+            # fully-qualified id.
+            id_prefix = rel_binding.get("id_prefix") or ""
+            return [(f"{id_prefix}{row[0]}", pose)]
+
+        sql, params = planner.build_via_table_query(
+            attached,
+            rel_binding["via_table"],
+            rel_binding["via_from_column"],
+            rel_binding["via_to_column"],
+            raw_id,
+            pose_column,
+        )
+        rows = self._execute(sql, params, binding.connection_name).fetchall()
+        via_to_prefix = rel_binding.get("via_to_prefix") or ""  # absent ⇒ qualified ids
+        return [
+            (
+                f"{via_to_prefix}{r[0]}",
+                _parse_pose(r[1]) if pose_column is not None else None,
+            )
+            for r in rows
+            if r[0] is not None
+        ]

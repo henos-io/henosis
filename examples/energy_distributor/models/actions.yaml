@@ -1,0 +1,20 @@
+---
+type: Action
+name: raise_work_order
+description: >
+  Raise a maintenance work order against a network asset. The subject may be a
+  Transformer, Feeder, DistributionTransformer, or ZoneSubstation (raise
+  directly on the asset) or a Defect (raise on the asset the defect sits on,
+  remediating it). Priority
+  defaults from a defect's severity (critical→urgent, warning→elevated,
+  info→routine) unless overridden; a work order raised directly on an asset
+  defaults to routine. Results federate back as WorkOrder entities.
+subject:
+  target: [Transformer, Feeder, DistributionTransformer, ZoneSubstation, Defect]
+  required: true
+parameters:
+  priority: { type: string, required: false }
+  raised_at: { type: string, required: false }
+data_source:
+  component: work_order_dispatch
+  output: work_orders

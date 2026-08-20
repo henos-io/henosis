@@ -1,0 +1,56 @@
+type: EntityType
+name: CompletedIntervention
+extends: Event
+description: Historical record of an intervention that was performed.
+identity:
+  work_order: { type: string, required: true, unique: true, description: "Work-order number identifying the intervention that was carried out." }
+  actual_start: { type: datetime, required: true, description: "When the intervention actually started." }
+  actual_end: { type: datetime, required: true, description: "When the intervention actually finished." }
+  outcome:
+    type: enum
+    values: [completed_clean, completed_with_findings, partially_completed, aborted]
+    description: >
+      How the intervention ended — completed with no issues, completed but with
+      findings raised, only partially completed, or aborted before completion.
+  findings_summary: { type: string, description: "Free-text summary of what was found or done during the intervention." }
+relationships:
+  subject:
+    target: Well
+    cardinality: one
+    temporal: false
+    description: The well the intervention was performed on.
+  strategy:
+    target: MaintenanceStrategy
+    cardinality: one
+    temporal: false
+    description: The maintenance strategy (policy) this intervention executed.
+  planned:
+    target: PlannedIntervention
+    cardinality: one
+    temporal: false
+    description: The planned intervention this completed record fulfils.
+documents:
+  intervention_report:
+    media_type: application/pdf
+    cardinality: one
+data_source:
+  connection: entities_db
+  table: completed_interventions
+  id_column: id
+  id_prefix: "completed:"
+  columns:
+    identity.work_order: work_order
+    identity.actual_start: actual_start
+    identity.actual_end: actual_end
+    identity.outcome: outcome
+    identity.findings_summary: findings_summary
+  relationships:
+    subject:
+      column: well_id
+      id_prefix: "well:"
+    strategy:
+      column: strategy_id
+      id_prefix: "strategy:"
+    planned:
+      column: planned_id
+      id_prefix: "planned:"

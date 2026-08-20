@@ -1,0 +1,58 @@
+type: EntityType
+name: Basin
+extends: Location
+description: A sedimentary basin containing petroleum resources.
+identity:
+  code: { type: string, required: true, unique: true, description: "Short unique basin code (e.g. COOPER)." }
+  name: { type: string, required: true, description: "Full basin name." }
+  basin_type:
+    type: enum
+    values: [foreland, intracratonic, rift, passive_margin]
+    description: >
+      Geological classification of the sedimentary basin by how it formed —
+      foreland, intracratonic (interior), rift, or passive-margin.
+spatial: { geometry: polygon, crs: EPSG:4326 }
+actions:
+  run_deferment_attribution:
+    description: >
+      Assess how much gas the basin's producing wells are deferring because a
+      downstream segment is constrained, attributing each well's deferred volume
+      to its binding constraint. Results federate back as Well.deferred_gas.
+    parameters:
+      production_date: { type: string, required: true }
+      constraint_threshold: { type: float, required: false }
+    data_source:
+      component: deferment_attribution
+      output: deferment
+  schedule_maintenance:
+    description: >
+      Build next period's maintenance schedule from the open work orders:
+      sequence them into a resource-levelled activity network (crew capacity +
+      network precedence), maximising production recovery, and flag the critical
+      path. Results federate back as Activity entities.
+    parameters:
+      schedule_start: { type: string, required: true }
+      horizon_days: { type: integer, required: false }
+    data_source:
+      component: maintenance_schedule
+      output: schedule
+  dispatch_schedule:
+    description: >
+      Commit the current maintenance schedule to the field: transition every
+      planned activity from scheduled to in_progress. Idempotent — dispatching
+      an already-committed plan is a no-op. Run schedule_maintenance first.
+    parameters:
+      dispatched_at: { type: string, required: false }
+    data_source:
+      component: schedule_dispatch
+      output: schedule
+data_source:
+  connection: entities_db
+  table: basins
+  id_column: id
+  id_prefix: "basin:"
+  columns:
+    identity.code: code
+    identity.name: name
+    identity.basin_type: basin_type
+    spatial.geometry: geometry_json

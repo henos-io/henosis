@@ -1,0 +1,258 @@
+type: EntityType
+name: Well
+extends: PhysicalAsset
+description: A petroleum or geothermal well.
+identity:
+  name: { type: string, required: true, unique: true, description: "The well's common operating name, e.g. Moomba 12." }
+  uwi: { type: string, unique: true, description: "Unique Well Identifier — the industry-standard permanent code for the wellbore." }
+  spud_date: { type: date, description: "Date drilling of the well began (the 'spud' date)." }
+  total_depth_m: { type: float, unit: metre, description: "Total measured depth drilled, in metres." }
+  well_type:
+    type: enum
+    values: [exploration, appraisal, development, injection, observation]
+    description: >
+      The well's purpose: exploration/appraisal/development wells produce or
+      evaluate a reservoir; injection and observation wells are service wells.
+  trajectory_type:
+    type: enum
+    values: [vertical, deviated, horizontal, multilateral]
+    description: Geometry of the wellbore path — vertical, deviated, horizontal, or multilateral (branched).
+  current_status:
+    type: enum
+    values: [drilling, suspended, production, injection, shut_in, plugged_abandoned]
+    description: >
+      Lifecycle status of the well, from drilling through plugged & abandoned.
+      Distinct from state.operational_status, which is the live production
+      disposition (e.g. a producing well can be operationally constrained).
+spatial: { geometry: point, crs: EPSG:4326 }
+relationships:
+  feeds:
+    target: Pipeline
+    cardinality: one
+    temporal: false
+    kind: network
+    inverse: fed_by
+    description: The gathering pipeline this well flows into — the first hop of the gas-flow network.
+  field:
+    target: Field
+    cardinality: one
+    temporal: false
+    description: The producing field this well belongs to.
+  licence:
+    target: Licence
+    cardinality: one
+    temporal: false
+    description: The petroleum licence area authorising this well.
+  target_formation:
+    target: Formation
+    cardinality: one
+    temporal: false
+    description: The geological formation this well targets and produces from.
+  operator:
+    target: Operator
+    cardinality: one
+    temporal: true
+    description: The organisation currently operating the well (temporal — operatorship can change over time).
+  defects:
+    target: Defect
+    cardinality: many
+    temporal: false
+    description: Open integrity findings (corrosion, cracks, leaks) recorded against this well.
+observations:
+  gas_rate:
+    value_type: float
+    unit: m3/d
+    description: Daily gas production rate at standard conditions.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  oil_rate:
+    value_type: float
+    unit: m3/d
+    description: Daily oil/condensate production rate.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  water_rate:
+    value_type: float
+    unit: m3/d
+    description: Daily water production rate.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  tubing_head_pressure:
+    value_type: float
+    unit: kPa
+    description: Pressure measured at the tubing head.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  water_cut:
+    value_type: float
+    unit: percent
+    range: [0, 100]
+    description: Water as a percentage of total produced liquid (0-100); rising water cut signals reservoir watering-out.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  gas_oil_ratio:
+    value_type: float
+    unit: m3/m3
+    description: Producing gas-oil ratio.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  allocated_gas:
+    value_type: float
+    unit: m3/d
+    description: Daily gas volume allocated to this well by production allocation.
+    data_source:
+      connection: entities_db
+      table: allocated_production
+      entity_id_column: well_id
+      timestamp_column: production_date
+      value_column: allocated_gas_m3
+  test_gas_rate:
+    value_type: float
+    unit: m3/d
+    description: Last-recorded well-test deliverability (unconstrained potential).
+    data_source:
+      connection: entities_db
+      table: well_tests
+      entity_id_column: well_id
+      timestamp_column: test_date
+      value_column: test_gas_rate_m3d
+  deferred_gas:
+    value_type: float
+    unit: m3/d
+    description: >
+      Gas this well is deferring because a downstream segment is constrained
+      (potential minus actual). Zero/absent when the well is unconstrained.
+    data_source:
+      connection: deferment_store
+      table: deferment.parquet
+      entity_id_column: well_id
+      timestamp_column: production_date
+      value_column: deferred_gas_m3d
+state:
+  operational_status:
+    value_type: enum
+    values: [flowing, constrained, shut_in, offline]
+    description: >
+      Whether the well is flowing normally, curtailed (constrained), shut in,
+      or offline. Independent of the current_status lifecycle stage.
+  health_index:
+    value_type: float
+    description: >
+      Composite well-integrity index 0-100. Higher is healthier. Derived,
+      not stored in any source system.
+    derived_from:
+      inputs:
+        water_cut_avg_30d:
+          observation: water_cut
+          window: 30d
+          agg: avg
+          default: 0            # no readings in window => treat as dry
+        pressure_trend_90d:
+          observation: tubing_head_pressure
+          window: 90d
+          agg: regr_slope
+          default: 0            # <2 points in window => regr_slope is NULL;
+        fault_count_90d:
+          from: well_events
+          filter: "identity.event_type = 'fault'"
+          window: 90d
+          agg: count
+          default: 0            # no matching events => zero faults
+      expr: >
+        100
+        - LEAST(water_cut_avg_30d, 100) * 0.3
+        - GREATEST(-pressure_trend_90d, 0) * 0.5
+        - LEAST(fault_count_90d, 10) * 5
+documents:
+  completion_report:
+    media_type: application/pdf
+    cardinality: one
+  log_suite:
+    media_type: application/x-las
+    cardinality: many
+  asset_model:
+    media_type: model/gltf-binary
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "models/wellhead.glb"
+lifecycle:
+  tracked: true
+  states: [proposed, drilling, completed, producing, suspended, plugged_abandoned]
+data_source:
+  connection: entities_db
+  table: wells
+  id_column: id
+  id_prefix: "well:"
+  columns:
+    identity.name: name
+    identity.uwi: uwi
+    identity.spud_date: spud_date
+    identity.total_depth_m:
+      expr: "total_depth_ft * 0.3048"
+    identity.well_type: well_type
+    identity.trajectory_type: trajectory_type
+    identity.current_status:
+      expr: >
+        CASE status_code
+          WHEN 'DRLG' THEN 'drilling'
+          WHEN 'SUSP' THEN 'suspended'
+          WHEN 'PRODN' THEN 'production'
+          -- CONSTR = producing-but-curtailed: lifecycle-wise still `production`;
+          -- the curtailment shows in state.operational_status below.
+          WHEN 'CONSTR' THEN 'production'
+          WHEN 'INJ' THEN 'injection'
+          WHEN 'SI' THEN 'shut_in'
+          WHEN 'PA' THEN 'plugged_abandoned'
+          ELSE NULL
+        END
+    state.operational_status:
+      expr: >
+        CASE
+          WHEN status_code = 'CONSTR' THEN 'constrained'
+          WHEN status_code IN ('PRODN', 'INJ') THEN 'flowing'
+          WHEN status_code IN ('SUSP', 'SI') THEN 'shut_in'
+          ELSE 'offline'
+        END
+    spatial.geometry: geometry_json
+  relationships:
+    feeds:
+      column: feeds_pipeline_id
+      id_prefix: "pipeline:"
+    field:
+      column: field_id
+      id_prefix: "field:"
+    licence:
+      column: licence_id
+      id_prefix: "licence:"
+    target_formation:
+      column: formation_id
+      id_prefix: "formation:"
+    operator:
+      column: operator_id
+      id_prefix: "operator:"
+      valid_from_column: operator_valid_from
+    defects:
+      via_table: defects
+      via_from_column: well_id
+      via_to_column: id
+      via_from_prefix: "well:"
+      via_to_prefix: "defect:"

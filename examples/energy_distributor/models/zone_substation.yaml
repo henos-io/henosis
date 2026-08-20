@@ -1,0 +1,89 @@
+type: EntityType
+name: ZoneSubstation
+extends: PhysicalAsset
+description: >
+  A zone (or distribution) substation — the source node of the supply chain.
+  Steps transmission voltage down and feeds the local HV distribution network
+  over its feeders. `substation_type` is a property, not a subtype: a switching
+  yard and a zone substation are the same shape with a different role.
+identity:
+  name: { type: string, required: true, unique: true }
+  code: { type: string, unique: true }
+  suburb: { type: string }
+  voltage_level_kv:
+    type: enum
+    values: ["132", "66", "33", "11"]
+  substation_type:
+    type: enum
+    values: [transmission, zone, distribution, switching]
+  capacity_mva: { type: float, unit: MVA }
+  commissioned_year: { type: integer }
+spatial: { geometry: point, crs: EPSG:4326 }
+state:
+  operational_status:
+    value_type: enum
+    values: [energised, de_energised, maintenance, fault]
+relationships:
+  service_area:
+    target: ServiceArea
+    cardinality: one
+    temporal: false
+  operator:
+    target: Operator
+    cardinality: one
+    temporal: true
+  contains:
+    target: Transformer
+    cardinality: many
+    temporal: false
+    inverse: zone_substation
+    pose: true
+  feeds:
+    target: Feeder
+    cardinality: many
+    temporal: false
+    kind: network
+    inverse: source_substation
+documents:
+  site_model:
+    media_type: model/gltf-binary
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "models/substation_site.glb"
+data_source:
+  connection: assets_db
+  table: zone_substations
+  id_column: id
+  id_prefix: "zone_substation:"
+  columns:
+    identity.name: name
+    identity.code: code
+    identity.suburb: suburb
+    identity.voltage_level_kv: voltage_level_kv
+    identity.substation_type: substation_type
+    identity.capacity_mva: capacity_mva
+    identity.commissioned_year: commissioned_year
+    spatial.geometry: geometry_json
+    state.operational_status: operational_status
+  relationships:
+    service_area:
+      column: service_area_id
+      id_prefix: "service_area:"
+    operator:
+      column: operator_id
+      id_prefix: "operator:"
+      valid_from_column: operator_valid_from
+    contains:
+      via_table: transformers
+      via_from_column: zone_substation_id
+      via_to_column: id
+      via_from_prefix: "zone_substation:"
+      via_to_prefix: "transformer:"
+      pose_column: pose_json
+    feeds:
+      via_table: feeders
+      via_from_column: zone_substation_id
+      via_to_column: id
+      via_from_prefix: "zone_substation:"
+      via_to_prefix: "feeder:"

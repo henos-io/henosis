@@ -1,0 +1,53 @@
+type: EntityType
+name: Defect
+extends: Event
+description: >
+  A physical defect observed on an asset — corrosion, a cracked seal, a
+  leak. Lives in the operator's inspection system; henosis routes to it
+  like any other source (no defect data is stored here). There is no
+  closed/resolved flag: a Defect record exists only while the finding is
+  live, so every Defect returned is an OPEN defect. To find assets with
+  open defects, count their `defects` relationship (e.g.
+  size(related(entity,'defects')) > 0); rank concern by `state.severity`
+  (critical > warning > info).
+identity:
+  name: { type: string, required: true, description: "Short label for the defect finding." }
+  defect_type:
+    type: enum
+    values: [corrosion, crack, leak, hotspot, loose_fitting]
+    description: >
+      Kind of physical defect observed — metal-loss corrosion, a crack, an
+      active leak, a thermal hotspot, or a loose fitting.
+  occurred_at: { type: datetime, required: true, description: "When the defect was observed/recorded (the Event timestamp)." }
+  notes: { type: string, description: "Free-text inspector notes about the finding." }
+state:
+  severity:
+    value_type: enum
+    values: [info, warning, critical]
+    description: Current assessed severity of the defect.
+spatial:
+  geometry: point
+  frame: local
+  frame_of: asset
+relationships:
+  asset:
+    target: [Well, Pipeline]
+    cardinality: one
+    temporal: false
+    inverse: defects
+    description: The asset the defect sits on — polymorphic (a Well or a Pipeline).
+data_source:
+  connection: entities_db
+  table: defects
+  id_column: id
+  id_prefix: "defect:"
+  columns:
+    identity.name: name
+    identity.defect_type: defect_type
+    identity.occurred_at: occurred_at
+    identity.notes: notes
+    state.severity: severity
+    spatial.geometry: geometry_json
+  relationships:
+    asset:
+      column: asset_id

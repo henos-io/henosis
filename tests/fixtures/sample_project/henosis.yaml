@@ -1,0 +1,15 @@
+type: Project
+name: sample_project
+version: 0.1.0
+description: Minimal fixture project used across the henosis test suite.
+
+connections:
+  test_db:
+    type: sqlite
+    path: test_data.db
+
+ontology:
+  model_files: ["models/*.yaml"]
+
+instances:
+  files: ["instances/*.yaml"]

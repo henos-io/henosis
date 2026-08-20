@@ -1,0 +1,46 @@
+# Local two-container topology mirroring the SPCS service (feature 012, P1).
+# Canvas is the single public origin and proxies /v1 to the INTERNAL engine —
+# proving the engine<->Canvas topology before anything touches Snowflake.
+#
+# Requires the Canvas repo checked out as a sibling of this one:
+#   Development/henosis/          <- this repo
+#   Development/henosis-canvas/   <- build context for the canvas service
+#
+#   docker compose -f snowflake/compose.yaml up --build
+#   open http://localhost:3000
+#
+# The engine federates the offline cooper_basin example (sqlite + parquet), so
+# no external network or Snowflake account is needed for this proof.
+services:
+  engine:
+    build:
+      context: ..
+      dockerfile: snowflake/Dockerfile.engine
+    environment:
+      HENOSIS_PROJECT: /app/project
+    volumes:
+      # Writable: `henosis compile` writes ontology.duckdb into the project dir.
+      - ../examples/cooper_basin:/app/project
+    expose:
+      - "8000"          # internal only — reached via the Canvas proxy, mirroring
+                        # the SPCS spec's public:false engine endpoint.
+
+  canvas:
+    build:
+      # Canvas is its own repository; this expects it checked out beside the
+      # engine repo (../../henosis-canvas), and builds its own Dockerfile.
+      context: ../../henosis-canvas
+      dockerfile: Dockerfile
+    environment:
+      # Server-side rewrite target (see next.config.ts in the Canvas repo). Uses
+      # the compose network DNS name of the engine service.
+      HENOSIS_ENGINE_ORIGIN: http://engine:8000
+    ports:
+      - "3000:3000"     # the single public endpoint
+    volumes:
+      - canvas_data:/data
+    depends_on:
+      - engine
+
+volumes:
+  canvas_data:

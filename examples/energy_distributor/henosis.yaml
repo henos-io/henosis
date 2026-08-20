@@ -1,0 +1,29 @@
+type: Project
+name: energy_distributor_demo
+version: 0.1.0
+description: >
+  Synthetic electricity distribution network modelled on greater Adelaide /
+  South Australia. Service areas contain zone substations, which feed HV
+  feeders down through distribution transformers to connection points (NMIs),
+  many carrying rooftop PV. The feeder is the hero type — constrained on
+  thermal loading at the evening peak and on PV voltage rise at midday.
+
+connections:
+  assets_db:
+    type: sqlite
+    path: data/assets.db
+  scada:
+    type: parquet_directory
+    path: data/observations/
+  doc_store:
+    type: file
+    path: data/documents/
+  work_order_store:
+    type: parquet_directory
+    path: components/
+
+components:
+  work_order_dispatch: components.work_order_dispatch:WorkOrderDispatch
+
+ontology:
+  model_files: ["models/*.yaml"]

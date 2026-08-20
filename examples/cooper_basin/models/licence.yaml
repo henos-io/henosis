@@ -1,0 +1,54 @@
+type: EntityType
+name: Licence
+extends: AbstractConcept
+description: A petroleum licence area granted under SA legislation.
+identity:
+  number: { type: string, required: true, unique: true, description: "Official licence number." }
+  licence_type:
+    type: enum
+    values: [PEL, PPL, PRL, GSL]
+    description: >
+      South Australian petroleum tenement class — Petroleum Exploration Licence
+      (PEL), Production Licence (PPL), Retention Licence (PRL), or Gas Storage
+      Licence (GSL).
+  granted_date: { type: date, description: "Date the licence was granted." }
+  expiry_date: { type: date, description: "Date the licence expires." }
+spatial: { geometry: polygon }
+relationships:
+  operator:
+    target: Operator
+    cardinality: one
+    temporal: true
+    description: The organisation holding/operating the licence (temporal — can change over time).
+  basin:
+    target: Basin
+    cardinality: one
+    temporal: false
+    description: The sedimentary basin the licence area covers.
+data_source:
+  connection: entities_db
+  table: licences
+  id_column: id
+  id_prefix: "licence:"
+  columns:
+    identity.number: number
+    identity.licence_type:
+      expr: >
+        CASE licence_type_desc
+          WHEN 'Petroleum Exploration Licence' THEN 'PEL'
+          WHEN 'Petroleum Production Licence' THEN 'PPL'
+          WHEN 'Petroleum Retention Licence' THEN 'PRL'
+          WHEN 'Gas Storage Licence' THEN 'GSL'
+          ELSE NULL
+        END
+    identity.granted_date: granted_date
+    identity.expiry_date: expiry_date
+    spatial.geometry: geometry_json
+  relationships:
+    operator:
+      column: operator_id
+      id_prefix: "operator:"
+      valid_from_column: operator_valid_from
+    basin:
+      column: basin_id
+      id_prefix: "basin:"

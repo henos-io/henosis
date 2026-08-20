@@ -1,0 +1,53 @@
+type: EntityType
+name: Outage
+extends: Event
+description: >
+  A supply interruption on a feeder — planned or unplanned. The record behind
+  the reliability numbers executives recognise: customer_minutes_lost (customers
+  affected x duration) is what rolls up into a service area's SAIDI/SAIFI
+  against its ServiceArea targets. Rank the worst events by
+  customer_minutes_lost.
+identity:
+  outage_no: { type: string, required: true, unique: true }
+  outage_type:
+    type: enum
+    values: [planned, unplanned]
+  cause:
+    type: enum
+    values: [vegetation, equipment_failure, storm, third_party, planned_maintenance, animal]
+  started_at: { type: datetime, required: true }
+  ended_at: { type: datetime }
+  duration_min: { type: integer, unit: minute }
+  customers_affected: { type: integer }
+  customer_minutes_lost:
+    type: integer
+    unit: minute
+    description: customers_affected x duration_min — the SAIDI/SAIFI driver.
+state:
+  status:
+    value_type: enum
+    values: [planned, active, restored, cancelled]
+relationships:
+  feeder:
+    target: Feeder
+    cardinality: one
+    temporal: false
+data_source:
+  connection: assets_db
+  table: outages
+  id_column: id
+  id_prefix: "outage:"
+  columns:
+    identity.outage_no: outage_no
+    identity.outage_type: outage_type
+    identity.cause: cause
+    identity.started_at: started_at
+    identity.ended_at: ended_at
+    identity.duration_min: duration_min
+    identity.customers_affected: customers_affected
+    identity.customer_minutes_lost: customer_minutes_lost
+    state.status: status
+  relationships:
+    feeder:
+      column: feeder_id
+      id_prefix: "feeder:"

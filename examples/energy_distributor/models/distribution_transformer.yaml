@@ -1,0 +1,92 @@
+type: EntityType
+name: DistributionTransformer
+extends: PhysicalAsset
+description: >
+  A pole- or pad-mounted distribution transformer — the aggregation point
+  between a feeder and the customers behind it, and a second, more LOCAL
+  constraint. Where a feeder is constrained across a whole area, an individual
+  distribution transformer can be overloaded on its own (a single hot street),
+  so it carries its own utilisation_ratio. Sits on the `feeds` supply chain
+  between Feeder and ConnectionPoint.
+identity:
+  name: { type: string, required: true, unique: true }
+  code: { type: string, unique: true }
+  rating_kva: { type: float, unit: kVA }
+  mounting:
+    type: enum
+    values: [pole, pad, ground]
+  installed_year: { type: integer }
+spatial: { geometry: point, crs: EPSG:4326 }
+observations:
+  load_kva:
+    value_type: float
+    unit: kVA
+    description: Apparent power through the transformer.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+state:
+  operational_status:
+    value_type: enum
+    values: [in_service, overloaded, maintenance]
+  utilisation_ratio:
+    value_type: float
+    description: >
+      Live load_kva as a fraction of rating_kva (>= 1.0 is overloaded). Flags
+      the individual street transformer that is the local bottleneck. Derived.
+    derived_from:
+      inputs:
+        load_now:
+          observation: load_kva
+          agg: latest
+          default: 0
+        rating:
+          attribute: identity.rating_kva
+          default: 0
+      expr: "CASE WHEN rating > 0 THEN load_now / rating ELSE NULL END"
+relationships:
+  feeder:
+    target: Feeder
+    cardinality: one
+    temporal: false
+  feeds:
+    target: ConnectionPoint
+    cardinality: many
+    temporal: false
+    kind: network
+    inverse: distribution_transformer
+  defects:
+    target: Defect
+    cardinality: many
+    temporal: false
+data_source:
+  connection: assets_db
+  table: distribution_transformers
+  id_column: id
+  id_prefix: "distribution_transformer:"
+  columns:
+    identity.name: name
+    identity.code: code
+    identity.rating_kva: rating_kva
+    identity.mounting: mounting
+    identity.installed_year: installed_year
+    spatial.geometry: geometry_json
+    state.operational_status: operational_status
+  relationships:
+    feeder:
+      column: feeder_id
+      id_prefix: "feeder:"
+    feeds:
+      via_table: connection_points
+      via_from_column: distribution_transformer_id
+      via_to_column: id
+      via_from_prefix: "distribution_transformer:"
+      via_to_prefix: "connection_point:"
+    defects:
+      via_table: defects
+      via_from_column: distribution_transformer_id
+      via_to_column: id
+      via_from_prefix: "distribution_transformer:"
+      via_to_prefix: "defect:"

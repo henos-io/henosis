@@ -1,0 +1,15 @@
+type: EntityType
+name: Operator
+extends: Actor
+description: An organisation operating petroleum assets.
+identity:
+  name: { type: string, required: true, unique: true, description: "The operating organisation's name." }
+  abn: { type: string, description: "Australian Business Number of the organisation." }
+data_source:
+  connection: entities_db
+  table: operators
+  id_column: id
+  id_prefix: "operator:"
+  columns:
+    identity.name: name
+    identity.abn: abn

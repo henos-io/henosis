@@ -1,0 +1,27 @@
+type: EntityType
+name: Well
+extends: PhysicalAsset
+description: "A well, for fixture purposes. Exercises one expr transform."
+identity:
+  name: { type: string, required: true, unique: true }
+  total_depth_m: { type: float, unit: metre }
+relationships:
+  field:
+    target: Field
+    cardinality: one
+    temporal: false
+data_source:
+  connection: test_db
+  table: wells
+  id_column: id
+  id_prefix: "well:"
+  columns:
+    identity.name: name
+    # unit conversion transform — mirrors cooper_basin_demo.yaml's
+    # total_depth_ft -> total_depth_m pattern, trivially.
+    identity.total_depth_m:
+      expr: "total_depth_ft * 0.3048"
+  relationships:
+    field:
+      column: field_id
+      id_prefix: "field:"

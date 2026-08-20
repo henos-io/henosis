@@ -1,0 +1,107 @@
+type: EntityType
+name: Pipeline
+extends: PhysicalAsset
+description: >
+  A gas-gathering pipeline segment. Topology: a FLOWLINE carries a single
+  well; a TRUNKLINE aggregates many wells (via compressors) toward the plant.
+  `feeds` is a directional kind:network link (well → flowline → compressor →
+  trunkline → plant) — to find the wells behind a segment, traverse `feeds`
+  INBOUND from it and keep entity_type=='Well'. "Constrained" means a segment
+  running its `inlet_pressure` observation close to its `mawp_kpa`: near that
+  ratio it cannot accept more gas and curtails the wells upstream of it
+  (ratio = latest inlet_pressure ÷ mawp_kpa; ≥1.0 is an overpressure). A
+  trunkline is the bottleneck that curtails MANY wells; a hot flowline
+  curtails only its one well.
+identity:
+  name: { type: string, required: true, unique: true, description: "The pipeline segment's name." }
+  diameter_mm: { type: float, unit: millimetre, description: "Nominal internal diameter of the segment, in millimetres." }
+  mawp_kpa:
+    type: float
+    unit: kPa
+    description: >
+      Maximum allowable working pressure. A segment whose live inlet_pressure
+      approaches mawp_kpa is constrained and curtails upstream wells.
+  installed_year: { type: integer, description: "Year the segment was installed." }
+spatial: { geometry: linestring }
+relationships:
+  feeds:
+    target: [Pipeline, Compressor, Plant]
+    cardinality: one
+    temporal: false
+    kind: network
+    inverse: fed_by
+    description: The downstream node this segment discharges into — polymorphic (a Pipeline, Compressor, or Plant).
+  field:
+    target: Field
+    cardinality: one
+    temporal: false
+    description: The producing field this segment gathers from.
+  defects:
+    target: Defect
+    cardinality: many
+    temporal: false
+    description: Open integrity findings (corrosion, leaks) recorded on this segment.
+observations:
+  flow_rate:
+    value_type: float
+    unit: m3/d
+    description: Gas flow through the segment, m³/day at standard conditions.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  inlet_pressure:
+    value_type: float
+    unit: kPa
+    description: Pressure at the segment inlet, in kPa; compared against mawp_kpa to gauge constraint.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+state:
+  operational_status:
+    value_type: enum
+    values: [operating, derated, shut_in, isolated]
+    description: Live operating state of the segment — operating, derated (reduced), shut in, or isolated.
+  constraint_ratio:
+    value_type: float
+    description: >
+      Live inlet_pressure as a fraction of mawp_kpa (>= 1.0 is an overpressure).
+      A high ratio means this segment is constrained and curtails the wells
+      upstream of it. Derived at query time; not stored in any source.
+    derived_from:
+      inputs:
+        inlet_now:
+          observation: inlet_pressure
+          agg: latest
+          default: 0
+        mawp:
+          attribute: identity.mawp_kpa
+          default: 0
+      expr: "CASE WHEN mawp > 0 THEN inlet_now / mawp ELSE NULL END"
+data_source:
+  connection: entities_db
+  table: pipelines
+  id_column: id
+  id_prefix: "pipeline:"
+  columns:
+    identity.name: name
+    identity.diameter_mm: diameter_mm
+    identity.mawp_kpa: mawp_kpa
+    identity.installed_year: installed_year
+    spatial.geometry: geometry_json
+    state.operational_status: operational_status
+  relationships:
+    feeds:
+      column: feeds_id
+    field:
+      column: field_id
+      id_prefix: "field:"
+    defects:
+      via_table: defects
+      via_from_column: pipeline_id
+      via_to_column: id
+      via_from_prefix: "pipeline:"
+      via_to_prefix: "defect:"

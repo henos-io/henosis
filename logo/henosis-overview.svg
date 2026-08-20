@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
+  <title id="title">How henosis connects people, applications, AI agents, and source systems</title>
+  <desc id="desc">People, applications, and AI agents query and act through the Canvas, REST API, and MCP. Henosis provides one shared ontology and resolves reads and routed actions against authoritative source systems at call time, without moving their data.</desc>
+
+  <defs>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="green-arrow" d="M 0 0 L 10 5 L 0 10 z"/>
+    </marker>
+    <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="violet-arrow" d="M 0 0 L 10 5 L 0 10 z"/>
+    </marker>
+    <filter id="shadow" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#171717" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <style>
+    .card { fill: #ffffff; stroke: #d4d4d4; stroke-width: 1.5; }
+    .core { fill: #f0f7f3; stroke: #0c4a32; stroke-width: 2; }
+    .pill { fill: #ffffff; stroke: #cbd5cf; stroke-width: 1.25; }
+    .label-pill { fill: #f5f5f5; stroke: #d4d4d4; stroke-width: 1; }
+    .title { fill: #171717; font: 600 25px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .core-title { fill: #0c4a32; font: 700 30px Sora, Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.5px; }
+    .subtitle { fill: #525252; font: 400 17px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .small { fill: #525252; font: 500 14px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .pill-text { fill: #262626; font: 500 14px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .flow-green { fill: #0c4a32; font: 600 14px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .flow-violet { fill: #574bab; font: 600 14px Inter, ui-sans-serif, system-ui, sans-serif; }
+    .green-line { fill: none; stroke: #0c4a32; stroke-width: 2.25; marker-end: url(#arrow-green); }
+    .violet-line { fill: none; stroke: #574bab; stroke-width: 2.25; marker-end: url(#arrow-violet); }
+    .green-arrow { fill: #0c4a32; }
+    .violet-arrow { fill: #574bab; }
+    .mark-green { stroke: #0c4a32; }
+    .mark-violet { stroke: #574bab; }
+
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #1f1f1f; stroke: #404040; }
+      .core { fill: #12271e; stroke: #3ba372; }
+      .pill { fill: #1f1f1f; stroke: #426451; }
+      .label-pill { fill: #262626; stroke: #404040; }
+      .title, .pill-text { fill: #f5f5f5; }
+      .core-title, .flow-green { fill: #3ba372; }
+      .subtitle, .small { fill: #b8b8b8; }
+      .flow-violet { fill: #8b7fe0; }
+      .green-line { stroke: #3ba372; }
+      .violet-line { stroke: #8b7fe0; }
+      .green-arrow { fill: #3ba372; }
+      .violet-arrow { fill: #8b7fe0; }
+      .mark-green { stroke: #3ba372; }
+      .mark-violet { stroke: #8b7fe0; }
+    }
+  </style>
+
+  <!-- People and software surfaces -->
+  <rect class="card" x="125" y="35" width="950" height="125" rx="16" filter="url(#shadow)"/>
+  <text class="title" x="600" y="87" text-anchor="middle">People · Apps · AI agents</text>
+  <text class="subtitle" x="600" y="121" text-anchor="middle">Decide and act from one shared, live picture</text>
+
+  <!-- Surface-to-ontology flow -->
+  <path class="violet-line" d="M 565 248 L 565 170"/>
+  <path class="green-line" d="M 635 170 L 635 248"/>
+  <text class="flow-violet" x="545" y="202" text-anchor="end">live context</text>
+  <text class="flow-green" x="655" y="202">query · act</text>
+  <rect class="label-pill" x="745" y="181" width="256" height="32" rx="16"/>
+  <text class="small" x="873" y="202" text-anchor="middle">Canvas · REST API · MCP</text>
+
+  <!-- Henosis context layer -->
+  <rect class="core" x="125" y="250" width="950" height="155" rx="16" filter="url(#shadow)"/>
+
+  <!-- Compact henosis mark -->
+  <g transform="translate(518 279) scale(.42)" fill="none">
+    <path class="mark-green" d="M34,24 V54 a10,10 0 0 0 10,10 H64" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="mark-violet" d="M66,76 V46 a10,10 0 0 0 -10,-10 H36" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path class="mark-green" d="M34,25 V49" stroke-width="15" stroke-linecap="round"/>
+  </g>
+  <text class="core-title" x="615" y="300" text-anchor="middle">henosis</text>
+  <text class="subtitle" x="600" y="331" text-anchor="middle">one shared ontology of your domain</text>
+
+  <g transform="translate(237 354)">
+    <rect class="pill" width="126" height="34" rx="17"/>
+    <text class="pill-text" x="63" y="22" text-anchor="middle">Identity</text>
+  </g>
+  <g transform="translate(377 354)">
+    <rect class="pill" width="126" height="34" rx="17"/>
+    <text class="pill-text" x="63" y="22" text-anchor="middle">Spatial</text>
+  </g>
+  <g transform="translate(517 354)">
+    <rect class="pill" width="166" height="34" rx="17"/>
+    <text class="pill-text" x="83" y="22" text-anchor="middle">Observations</text>
+  </g>
+  <g transform="translate(697 354)">
+    <rect class="pill" width="126" height="34" rx="17"/>
+    <text class="pill-text" x="63" y="22" text-anchor="middle">Documents</text>
+  </g>
+  <g transform="translate(837 354)">
+    <rect class="pill" width="126" height="34" rx="17"/>
+    <text class="pill-text" x="63" y="22" text-anchor="middle">Actions</text>
+  </g>
+
+  <!-- Ontology-to-source flow -->
+  <path class="violet-line" d="M 565 493 L 565 415"/>
+  <path class="green-line" d="M 635 415 L 635 493"/>
+  <text class="flow-violet" x="545" y="449" text-anchor="end">live results</text>
+  <text class="flow-green" x="655" y="449">read · route actions</text>
+  <rect class="label-pill" x="745" y="428" width="256" height="32" rx="16"/>
+  <text class="small" x="873" y="449" text-anchor="middle">resolve at call time</text>
+
+  <!-- Authoritative systems -->
+  <rect class="card" x="125" y="495" width="950" height="125" rx="16" filter="url(#shadow)"/>
+  <text class="title" x="600" y="542" text-anchor="middle">Authoritative systems of record</text>
+  <text class="subtitle" x="600" y="576" text-anchor="middle">Asset register · CMMS · Historian · GIS · PDFs</text>
+  <text class="small" x="600" y="603" text-anchor="middle">Your data stays in place</text>
+</svg>

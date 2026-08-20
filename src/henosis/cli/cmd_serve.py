@@ -1,0 +1,48 @@
+"""`henosis serve` — the local serving entry point.
+
+By default it starts the HTTP server: the REST API (`/v1/...`) plus the
+explorer SPA, over one engine (what `henosis explorer` also does). `--mcp`
+additionally mounts the henosis MCP server at `/mcp` (Streamable HTTP) on
+the same process and engine, so a Canvas (REST) and Claude Desktop (MCP,
+via an `mcp-remote` stdio↔HTTP bridge) are served from one place without
+two processes racing on the same `ontology.duckdb`. `--stdio` keeps the
+legacy MCP-over-stdio transport for clients that launch a local stdio
+child directly. See serving/api/app.py and serving/mcp/server.py.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import typer
+import uvicorn
+
+from henosis.serving.api.app import create_app
+from henosis.serving.mcp.server import run_server
+
+
+def serve_command(
+    project: Path = typer.Option(
+        Path("."), "--project", "-p", help="Project directory (containing henosis.yaml)"
+    ),
+    mcp: bool = typer.Option(
+        False, "--mcp", help="Also mount the MCP server at /mcp (Streamable HTTP)"
+    ),
+    stdio: bool = typer.Option(
+        False, "--stdio", help="Serve MCP over stdio only (legacy; no REST/HTTP server)"
+    ),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host (HTTP mode)"),
+    port: int = typer.Option(8000, "--port", help="Bind port (HTTP mode)"),
+) -> None:
+    if stdio:
+        if mcp:
+            raise typer.BadParameter("--stdio and --mcp are mutually exclusive")
+        # stdout is the MCP JSON-RPC stream once run_server() takes over —
+        # startup diagnostics must go to stderr instead.
+        typer.echo(f"starting henosis MCP server for {project} (stdio transport)", err=True)
+        run_server(project)
+        return
+
+    surfaces = "REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
+    typer.echo(f"henosis serve for {project} at http://{host}:{port}  ({surfaces})")
+    uvicorn.run(create_app(project, with_mcp=mcp), host=host, port=port)

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 104" width="384" height="104" fill="none">
+  
+  <g transform="translate(-6,2)">
+    <path d="M34,24 V54 a10,10 0 0 0 10,10 H64" stroke="#0c4a32" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M66,76 V46 a10,10 0 0 0 -10,-10 H36" stroke="#574bab" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path>
+    <path d="M34,25 V49" stroke="#0c4a32" stroke-width="15" stroke-linecap="round"></path>
+  </g>
+  
+  <text x="94" y="71" font-family="Sora, &#39;Helvetica Neue&#39;, Arial, sans-serif" font-weight="600" font-size="66" letter-spacing="-2.2" fill="#17201c">henosis</text>
+</svg>

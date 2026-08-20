@@ -1,0 +1,52 @@
+# Henosis SPCS service specification — engine + Canvas containers.
+# SKELETON (feature 012 P1/P2). Referenced by app_public.start_app() in
+# setup_script.sql. Canonical design: specs/012-snowflake-native-app/plan.md.
+spec:
+  containers:
+    - name: engine
+      image: /henosis_pkg/images/henosis_repo/engine:v1_0
+      # `henosis serve --mcp` — REST /v1 + explorer + MCP /mcp on one engine.
+      # In-account sources use the ambient SPCS session (use_spcs_session), so
+      # SNOWFLAKE_HOST / SNOWFLAKE_ACCOUNT are injected by the platform.
+      env:
+        HENOSIS_PROJECT: /app/project
+      resources:
+        requests: { cpu: 1, memory: 2Gi }
+        limits:   { cpu: 2, memory: 4Gi }
+      readinessProbe:
+        port: 8000
+        path: /health          # root-mounted liveness (no /v1 prefix, no engine dep)
+        periodSeconds: 5
+        failureThreshold: 6
+      # Path B only: external-source credentials mounted from a consumer SECRET.
+      # secrets:
+      #   - snowflakeSecret: { objectReference: external_source_secret }
+      #     directoryPath: /snowflake/secrets
+
+    - name: canvas
+      image: /henosis_pkg/images/henosis_repo/canvas:v1_0
+      env:
+        # Canvas talks to the engine over the service's internal DNS.
+        HENOSIS_API_BASE: http://localhost:8000
+      resources:
+        requests: { cpu: 0.5, memory: 1Gi }
+        limits:   { cpu: 1, memory: 2Gi }
+      readinessProbe:
+        port: 3000
+        path: /
+        periodSeconds: 5
+        failureThreshold: 6
+
+  endpoints:
+    - name: canvas          # public UI — SPCS enforces Snowflake auth on it
+      port: 3000
+      public: true
+      protocol: HTTP
+    - name: engine          # internal only; Canvas reaches it in-pod
+      port: 8000
+      public: false
+      protocol: HTTP
+
+serviceRoles:
+  - name: app_viewer
+    endpoints: [canvas]

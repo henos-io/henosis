@@ -1,0 +1,86 @@
+type: EntityType
+name: Compressor
+extends: PhysicalAsset
+description: >
+  A field compression station. In the Cooper Basin gathering network a
+  satellite compressor sits inline between a field's well flowlines and the
+  trunkline to Moomba: the well `<Field> N Flowline`s `feed` the compressor
+  (Pipeline → Compressor), and the compressor `feeds` the `<Field> to Moomba
+  Trunkline` (Compressor → Pipeline). It is therefore a first-class node in the
+  same `feeds` flow the Schematic traces — well → flowline → compressor →
+  trunkline → plant.
+identity:
+  name: { type: string, required: true, unique: true, description: "The compression station's name." }
+  station_type:
+    type: enum
+    values: [satellite, trunk, reinjection]
+    description: >
+      Role of the station — a satellite booster on a field's flowlines, a trunk
+      station on a mainline, or a reinjection unit pushing gas back downhole.
+  stages: { type: integer, description: "Number of compression stages." }
+  power_kw: { type: float, unit: kW, description: "Installed driver power, in kilowatts." }
+spatial: { geometry: point, crs: EPSG:4326 }
+relationships:
+  feeds:
+    target: Pipeline
+    cardinality: one
+    temporal: false
+    kind: network
+    inverse: fed_by
+    description: The field trunkline this station discharges into — the next hop in the gathering network.
+  plant:
+    target: Plant
+    cardinality: one
+    temporal: false
+    inverse: compressors
+    description: The processing plant this station ultimately delivers gas into.
+  field:
+    target: Field
+    cardinality: one
+    temporal: false
+    description: The producing field this compressor serves.
+observations:
+  discharge_pressure:
+    value_type: float
+    unit: kPa
+    description: Gas pressure at the compressor discharge, in kPa.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  throughput:
+    value_type: float
+    unit: m3/d
+    description: Gas throughput handled by the station, m³/day at standard conditions.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+state:
+  operational_status:
+    value_type: enum
+    values: [running, standby, tripped, maintenance]
+    description: Live running state of the station — running, on standby, tripped, or down for maintenance.
+data_source:
+  connection: entities_db
+  table: compressors
+  id_column: id
+  id_prefix: "compressor:"
+  columns:
+    identity.name: name
+    identity.station_type: station_type
+    identity.stages: stages
+    identity.power_kw: power_kw
+    spatial.geometry: geometry_json
+  relationships:
+    feeds:
+      column: feeds_id
+      id_prefix: "pipeline:"
+    plant:
+      column: plant_id
+      id_prefix: "plant:"
+    field:
+      column: field_id
+      id_prefix: "field:"

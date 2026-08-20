@@ -1,0 +1,63 @@
+# Henosis Snowflake Native App — manifest (v2).
+# SKELETON: image paths, callback names, and reference wiring are validated in
+# feature 012 phases P1–P3 against a private listing before Marketplace review.
+# Canonical design: specs/012-snowflake-native-app/plan.md.
+manifest_version: 2
+
+version:
+  name: v1_0
+  label: "Henosis 1.0"
+  comment: "Federated asset-intelligence context layer, in-account."
+
+artifacts:
+  readme: readme.md
+  setup_script: setup_script.sql
+  # Canvas is the default UI, served from the SPCS public endpoint (Path A/B).
+  default_web_endpoint:
+    service: app_public.henosis_service
+    endpoint: canvas
+  container_services:
+    images:
+      # /<database>/<schema>/<image_repository>/<image>:<tag> in the PROVIDER account.
+      - /henosis_pkg/images/henosis_repo/engine:v1_0
+      - /henosis_pkg/images/henosis_repo/canvas:v1_0
+
+privileges:
+  - CREATE COMPUTE POOL:
+      description: "Run the Henosis engine and Canvas containers in your account."
+  - BIND SERVICE ENDPOINT:
+      description: "Expose the Canvas UI to authorized Snowflake users."
+  - CREATE WAREHOUSE:
+      description: "Query the in-account data Henosis federates over."
+
+references:
+  # --- Path A: in-account federation (no egress) ---
+  - ontology_source:
+      label: "Data to federate"
+      description: "Database(s) whose tables Henosis exposes as entities and observations."
+      privileges: [USAGE]
+      object_type: DATABASE
+      multi_valued: true
+      register_callback: config.register_reference
+
+  # --- Path B: external federation (opt-in, consumer-approved egress) ---
+  - external_source_eai:
+      label: "External source access (optional)"
+      description: "Allow Henosis to reach an external host (e.g. OSIsoft PI Web API)."
+      privileges: [USAGE]
+      object_type: EXTERNAL ACCESS INTEGRATION
+      required_at_setup: false
+      register_callback: config.register_reference
+      configuration_callback: config.get_eai_configuration
+  - external_source_secret:
+      label: "External source credentials (optional)"
+      description: "Secret holding credentials for the external source above."
+      privileges: [READ]
+      object_type: SECRET
+      required_at_setup: false
+      register_callback: config.register_reference
+      configuration_callback: config.get_secret_configuration
+
+configuration:
+  log_level: INFO
+  trace_level: ALWAYS

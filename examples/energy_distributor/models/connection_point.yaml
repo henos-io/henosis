@@ -1,0 +1,50 @@
+type: EntityType
+name: ConnectionPoint
+extends: PhysicalAsset
+description: >
+  A network connection point identified by its NMI (National Metering
+  Identifier) — the leaf of the supply chain and what the network actually
+  models (not the retail customer). This is what gets COUNTED when you ask
+  "what's behind the bottleneck": how many connection points a constrained
+  feeder serves, and how much rooftop PV sits behind it. pv_capacity_kw is the
+  driver of the feeder voltage-headroom problem.
+identity:
+  name: { type: string, required: true, unique: true }
+  nmi: { type: string, required: true, unique: true }
+  customer_class:
+    type: enum
+    values: [residential, commercial, industrial]
+  pv_capacity_kw:
+    type: float
+    unit: kW
+    description: Installed rooftop/behind-the-meter PV capacity (0 if none).
+  battery_capacity_kwh:
+    type: float
+    unit: kWh
+    description: Installed battery storage capacity (0 if none).
+  supply_phase:
+    type: enum
+    values: [single, three]
+spatial: { geometry: point, crs: EPSG:4326 }
+relationships:
+  distribution_transformer:
+    target: DistributionTransformer
+    cardinality: one
+    temporal: false
+data_source:
+  connection: assets_db
+  table: connection_points
+  id_column: id
+  id_prefix: "connection_point:"
+  columns:
+    identity.name: nmi
+    identity.nmi: nmi
+    identity.customer_class: customer_class
+    identity.pv_capacity_kw: pv_capacity_kw
+    identity.battery_capacity_kwh: battery_capacity_kwh
+    identity.supply_phase: supply_phase
+    spatial.geometry: geometry_json
+  relationships:
+    distribution_transformer:
+      column: distribution_transformer_id
+      id_prefix: "distribution_transformer:"

@@ -1,0 +1,29 @@
+type: EntityType
+name: Formation
+extends: AbstractConcept
+description: A named geological formation that may host hydrocarbons.
+identity:
+  name: { type: string, required: true, unique: true, description: "The geological formation's name." }
+  age:
+    type: enum
+    values: [permian, triassic, jurassic, cretaceous, palaeozoic, mesozoic, cenozoic]
+    description: Geological age (period or era) in which the formation was deposited.
+  lithology:
+    type: enum
+    values: [sandstone, shale, carbonate, conglomerate, interbedded, coal, evaporite]
+    description: Dominant rock type of the formation.
+  typical_depth_m: { type: float, unit: metre, description: "Typical depth to the formation below surface, in metres." }
+  is_reservoir: { type: boolean, description: "True if the formation can hold and yield hydrocarbons (a reservoir rock)." }
+  is_source: { type: boolean, description: "True if the formation generates hydrocarbons (a source rock)." }
+data_source:
+  connection: entities_db
+  table: formations
+  id_column: id
+  id_prefix: "formation:"
+  columns:
+    identity.name: name
+    identity.age: age
+    identity.lithology: lithology
+    identity.typical_depth_m: typical_depth_m
+    identity.is_reservoir: is_reservoir
+    identity.is_source: is_source

@@ -1,0 +1,31 @@
+type: EntityType
+name: MaintenanceStrategy
+extends: AbstractConcept
+description: A policy for how a class of assets is to be maintained.
+identity:
+  code: { type: string, required: true, unique: true, description: "Short unique strategy code." }
+  name: { type: string, required: true, description: "Human-readable strategy name." }
+  activity_type:
+    type: enum
+    values:
+      [downhole_inspection, wellhead_inspection, chemical_treatment,
+       artificial_lift_service, integrity_test, workover]
+    description: The kind of maintenance activity this strategy prescribes.
+  interval_value: { type: integer, description: "How often the activity recurs, in units of interval_unit." }
+  interval_unit:
+    type: enum
+    values: [days, months, years, runtime_hours]
+    description: Unit for interval_value — calendar days/months/years, or accumulated runtime hours.
+  duration_estimate_hours: { type: float, description: "Estimated time to perform the activity, in hours." }
+data_source:
+  connection: entities_db
+  table: maintenance_strategies
+  id_column: id
+  id_prefix: "strategy:"
+  columns:
+    identity.code: code
+    identity.name: name
+    identity.activity_type: activity_type
+    identity.interval_value: interval_value
+    identity.interval_unit: interval_unit
+    identity.duration_estimate_hours: duration_estimate_hours

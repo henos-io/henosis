@@ -1,0 +1,77 @@
+type: EntityType
+name: Plant
+extends: PhysicalAsset
+description: >
+  A gas processing plant — the terminal facility a producing area's gathering
+  network converges on (here, the Moomba Gas Plant). Every satellite trunkline
+  `feeds` the plant (Pipeline → Plant, via the polymorphic Pipeline.feeds), and
+  the plant `feeds` its export trunklines (Plant → Pipeline). The plant is thus
+  both the sink of the gathering network and the source of the export network,
+  in one directed `feeds` flow the Schematic can trace end to end.
+identity:
+  code: { type: string, required: true, unique: true, description: "Short unique plant code." }
+  name: { type: string, required: true, description: "Full plant name (e.g. Moomba Gas Plant)." }
+  facility_type:
+    type: enum
+    values: [gas_processing, compression, liquids_stabilisation]
+    description: >
+      Primary function of the facility — gas processing, standalone compression,
+      or liquids stabilisation.
+  commissioned_year: { type: integer, description: "Year the plant was commissioned." }
+  inlet_capacity_tjd: { type: float, unit: TJ/d, description: "Nameplate inlet capacity, TJ/day." }
+spatial: { geometry: point, crs: EPSG:4326 }
+relationships:
+  feeds:
+    target: Pipeline
+    cardinality: many
+    temporal: false
+    kind: network
+    inverse: fed_by
+    description: The export trunklines leaving the plant (downstream of processing).
+  compressors:
+    target: Compressor
+    cardinality: many
+    temporal: false
+    inverse: plant
+    description: The satellite compressors that boost gas into this plant (reverse of Compressor.plant).
+  basin:
+    target: Basin
+    cardinality: one
+    temporal: false
+    description: The sedimentary basin this plant serves.
+  field:
+    target: Field
+    cardinality: one
+    temporal: false
+    description: The field this plant is associated with.
+data_source:
+  connection: entities_db
+  table: plants
+  id_column: id
+  id_prefix: "plant:"
+  columns:
+    identity.code: code
+    identity.name: name
+    identity.facility_type: facility_type
+    identity.commissioned_year: commissioned_year
+    identity.inlet_capacity_tjd: inlet_capacity_tjd
+    spatial.geometry: geometry_json
+  relationships:
+    feeds:
+      via_table: pipelines
+      via_from_column: source_plant_id
+      via_to_column: id
+      via_from_prefix: "plant:"
+      via_to_prefix: "pipeline:"
+    compressors:
+      via_table: compressors
+      via_from_column: plant_id
+      via_to_column: id
+      via_from_prefix: "plant:"
+      via_to_prefix: "compressor:"
+    basin:
+      column: basin_id
+      id_prefix: "basin:"
+    field:
+      column: field_id
+      id_prefix: "field:"

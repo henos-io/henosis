@@ -1,0 +1,242 @@
+<svg id="hero" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" role="img" aria-label="One asset context, every decision. People through Canvas, apps through a REST API, and AI agents through MCP tools all draw on one shared, live asset context, assembled from existing source systems: records and registers, operational systems, signals and history, spatial systems, documents and files. The context describes a generic asset A-17 through its location, live and historical values, documents, and connected assets. One action leaves the context and returns to operational systems, where it is recorded. Authoritative data stays in place." width="1000" height="580">
+  <style>
+    svg {
+      --primary:#0c4a32; --primary-soft:#eaf1ed;
+      --selected:#574bab;
+      --fg:#0a0a0a; --muted-fg:#737373;
+      --bg:#ffffff; --card:#ffffff; --surface:#f5f5f5; --border:#e5e5e5;
+      --wordmark:#17201c;
+    }
+    svg[data-theme="dark"] {
+      --primary:#3ba372; --primary-soft:#11241b;
+      --selected:#8b7fe0;
+      --fg:#fafafa; --muted-fg:#a3a3a3;
+      --bg:#0a0a0a; --card:#171717; --surface:#141414; --border:#262626;
+      --wordmark:#fafafa;
+    }
+    .display { font-family:'Sora', system-ui, sans-serif; }
+    .body    { font-family:'Inter', system-ui, sans-serif; }
+    .monoui  { font-family:'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace; }
+    .fg { fill:var(--fg); } .mut { fill:var(--muted-fg); }
+    .pri { fill:var(--primary); } .sel { fill:var(--selected); }
+    .eyebrow { font-size:10.5px; font-weight:600; letter-spacing:.14em; }
+    .read  { stroke:var(--primary);  stroke-width:1.4; fill:none; }
+    .write { stroke:var(--selected); stroke-width:2; fill:none; stroke-dasharray:7 5; stroke-linecap:round; }
+    .card-s    { fill:var(--card); stroke:var(--border); stroke-width:1.2; }
+    .surface-s { fill:var(--surface); stroke:var(--border); stroke-width:1.2; }
+    .lucide { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  </style>
+
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M0.5,1 L9,5 L0.5,9 Z" fill="var(--primary)"/>
+    </marker>
+    <marker id="aw" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="4.4" markerHeight="4.4" orient="auto-start-reverse">
+      <path d="M0.5,1 L9,5 L0.5,9 Z" fill="var(--selected)"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1000" height="580" fill="var(--bg)"/>
+
+  <!-- ===== official lockup ===== -->
+  <g transform="translate(24,6) scale(0.4)">
+    <g transform="translate(-6,2)">
+      <path d="M34,24 V54 a10,10 0 0 0 10,10 H64" stroke="var(--primary)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M66,76 V46 a10,10 0 0 0 -10,-10 H36" stroke="var(--selected)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M34,25 V49" stroke="var(--primary)" stroke-width="15" stroke-linecap="round" fill="none"/>
+    </g>
+    <text class="display" x="94" y="71" font-weight="600" font-size="66" letter-spacing="-2.2" fill="var(--wordmark)">henosis</text>
+  </g>
+
+  <!-- ===== headline ===== -->
+  <text class="display fg" x="624" y="36" font-size="28" font-weight="600" text-anchor="middle" letter-spacing="-0.5">One asset context. Every decision.</text>
+  <text class="body mut" x="624" y="60" font-size="14" text-anchor="middle">People, apps, and AI agents understand and act on the same live picture.</text>
+
+  <!-- ===== consumers ===== -->
+  <g>
+    <g>
+      <rect class="card-s" x="299" y="82" width="190" height="78" rx="10"/>
+      <g class="lucide" stroke="var(--primary)" transform="translate(319,109) scale(0.9167)">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </g>
+      <text class="display fg" x="356" y="113" font-size="16.5" font-weight="600">People</text>
+      <rect x="356" y="123" width="68" height="21" rx="10" fill="var(--primary-soft)"/>
+      <text class="body pri" x="366" y="137.5" font-size="12" font-weight="600">Canvas</text>
+    </g>
+    <g>
+      <rect class="card-s" x="529" y="82" width="190" height="78" rx="10"/>
+      <g class="lucide" stroke="var(--primary)" transform="translate(549,109) scale(0.9167)">
+        <rect x="2" y="4" width="20" height="16" rx="2"/><path d="M10 4v4"/><path d="M2 8h20"/><path d="M6 4v4"/>
+      </g>
+      <text class="display fg" x="586" y="113" font-size="16.5" font-weight="600">Apps</text>
+      <rect x="586" y="123" width="78" height="21" rx="10" fill="var(--primary-soft)"/>
+      <text class="body pri" x="596" y="137.5" font-size="12" font-weight="600">REST API</text>
+    </g>
+    <g>
+      <rect class="card-s" x="759" y="82" width="190" height="78" rx="10"/>
+      <g class="lucide" stroke="var(--primary)" transform="translate(779,109) scale(0.9167)">
+        <path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>
+        <path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>
+      </g>
+      <text class="display fg" x="816" y="113" font-size="16.5" font-weight="600">AI agents</text>
+      <rect x="816" y="123" width="84" height="21" rx="10" fill="var(--primary-soft)"/>
+      <text class="body pri" x="826" y="137.5" font-size="12" font-weight="600">MCP tools</text>
+    </g>
+
+    <path class="read" d="M394 162 V 188" marker-end="url(#ar)"/>
+    <path class="read" d="M624 162 V 188" marker-end="url(#ar)"/>
+    <path class="read" d="M854 162 V 188" marker-end="url(#ar)"/>
+  </g>
+
+  <!-- ===== existing sources ===== -->
+  <g>
+    <text class="body mut eyebrow" x="48" y="188">EXISTING SOURCE SYSTEMS</text>
+
+    <g>
+      <rect class="surface-s" x="48" y="201" width="180" height="48" rx="10"/>
+      <g class="lucide" stroke="var(--muted-fg)" transform="translate(66,217) scale(0.6667)">
+        <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>
+      </g>
+      <text class="body mut" x="92" y="229.5" font-size="12.5">Records &amp; registers</text>
+      <path class="read" d="M228 225 H 266" marker-end="url(#ar)"/>
+    </g>
+    <g>
+      <rect class="surface-s" x="48" y="261" width="180" height="48" rx="10"/>
+      <g class="lucide" stroke="var(--muted-fg)" transform="translate(66,277) scale(0.6667)">
+        <path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
+      </g>
+      <text class="body mut" x="92" y="289.5" font-size="12.5">Operational systems</text>
+      <path class="read" d="M228 285 H 266" marker-end="url(#ar)"/>
+    </g>
+    <g>
+      <rect class="surface-s" x="48" y="321" width="180" height="48" rx="10"/>
+      <g class="lucide" stroke="var(--muted-fg)" transform="translate(66,337) scale(0.6667)">
+        <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+      </g>
+      <text class="body mut" x="92" y="349.5" font-size="12.5">Signals &amp; history</text>
+      <path class="read" d="M228 345 H 266" marker-end="url(#ar)"/>
+    </g>
+    <g>
+      <rect class="surface-s" x="48" y="381" width="180" height="48" rx="10"/>
+      <g class="lucide" stroke="var(--muted-fg)" transform="translate(66,397) scale(0.6667)">
+        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>
+      </g>
+      <text class="body mut" x="92" y="409.5" font-size="12.5">Spatial systems</text>
+      <path class="read" d="M228 405 H 266" marker-end="url(#ar)"/>
+    </g>
+    <g>
+      <rect class="surface-s" x="48" y="441" width="180" height="48" rx="10"/>
+      <g class="lucide" stroke="var(--muted-fg)" transform="translate(66,457) scale(0.6667)">
+        <path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V6.5z"/>
+        <path d="M3 7.6v12.8a2 2 0 0 0 2 2h9"/><path d="M15 2v5h5"/>
+      </g>
+      <text class="body mut" x="92" y="469.5" font-size="12.5">Documents &amp; files</text>
+      <path class="read" d="M228 465 H 266" marker-end="url(#ar)"/>
+    </g>
+
+    <text class="body mut" x="48" y="511" font-size="11.5">Authoritative data stays in place</text>
+  </g>
+
+  <!-- ===== shared asset context ===== -->
+  <g>
+    <rect x="272" y="196" width="704" height="298" rx="10" fill="var(--bg)" stroke="var(--primary)" stroke-width="1.5" stroke-opacity="0.45"/>
+
+    <text class="display pri" x="624" y="230" font-size="18.5" font-weight="600" text-anchor="middle">One shared, live asset context</text>
+    <text class="body mut" x="624" y="251" font-size="12.5" text-anchor="middle">Connected meaning around everything known about the asset</text>
+
+    <g stroke="var(--primary)" stroke-width="1.2" stroke-dasharray="2 5" stroke-linecap="round" stroke-opacity="0.5" fill="none">
+      <path d="M580 320 L 468 316"/><path d="M668 320 L 780 316"/>
+      <path d="M580 408 L 468 420"/><path d="M668 408 L 780 420"/>
+    </g>
+
+    <!-- Location -->
+    <g>
+      <rect class="surface-s" x="294" y="270" width="168" height="92" rx="10"/>
+      <text class="body fg" x="307" y="292" font-size="12.5" font-weight="600">Location</text>
+      <rect x="307" y="302" width="138" height="46" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1"/>
+      <g stroke="var(--border)" stroke-width="1.6" fill="none" stroke-linecap="round">
+        <path d="M307 330 C 328 326, 336 312, 358 308"/>
+        <path d="M398 348 C 404 332, 422 326, 445 325"/>
+        <path d="M332 302 L 338 348"/>
+      </g>
+      <path d="M376 336 C 370 328, 368 325, 368 322 a8 8 0 1 1 16 0 c0 3 -2 6 -8 14 Z" fill="var(--primary)"/>
+      <circle cx="376" cy="322" r="2.9" fill="var(--card)"/>
+    </g>
+
+    <!-- Live + historical -->
+    <g>
+      <rect class="surface-s" x="786" y="270" width="168" height="92" rx="10"/>
+      <text class="body fg" x="799" y="292" font-size="12.5" font-weight="600">Observation</text>
+      <path d="M799 340 L 815 332 L 822 336 L 842 320 L 869 327 L 878 314 L 904 320 L 937 306 L 937 348 L 799 348 Z" fill="var(--primary)" fill-opacity="0.12"/>
+      <path d="M799 340 L 815 332 L 822 336 L 842 320 L 869 327 L 878 314 L 904 320 L 937 306" fill="none" stroke="var(--primary)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="937" cy="306" r="3.4" fill="var(--primary)"/>
+      <path d="M799 350 H 937" stroke="var(--border)" stroke-width="1"/>
+    </g>
+
+    <!-- Documents -->
+    <g>
+      <rect class="surface-s" x="294" y="376" width="168" height="92" rx="10"/>
+      <text class="body fg" x="307" y="398" font-size="12.5" font-weight="600">Documents</text>
+      <rect x="377" y="406" width="34" height="42" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.1"/>
+      <rect x="359" y="410" width="34" height="42" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.1"/>
+      <rect x="341" y="414" width="34" height="42" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.2" stroke-opacity="0.6"/>
+      <g stroke="var(--muted-fg)" stroke-width="1.3" stroke-linecap="round" stroke-opacity="0.6">
+        <path d="M349 428 H 367"/><path d="M349 436 H 362"/><path d="M349 444 H 365"/>
+      </g>
+    </g>
+
+    <!-- Connected assets -->
+    <g>
+      <rect class="surface-s" x="786" y="376" width="168" height="92" rx="10"/>
+      <text class="body fg" x="799" y="398" font-size="12.5" font-weight="600">Relationships</text>
+      <g stroke="var(--primary)" stroke-width="1.3" stroke-opacity="0.7">
+        <path d="M868 432 L 830 414"/><path d="M868 432 L 912 412"/>
+        <path d="M868 432 L 833 450"/><path d="M868 432 L 913 450"/>
+      </g>
+      <circle cx="868" cy="432" r="7" fill="var(--primary)"/>
+      <circle cx="830" cy="414" r="5" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+      <circle cx="912" cy="412" r="5" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+      <circle cx="833" cy="450" r="5" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+      <circle cx="913" cy="450" r="5" fill="var(--card)" stroke="var(--primary)" stroke-width="1.5"/>
+    </g>
+
+    <!-- generic asset -->
+    <g>
+      <circle cx="624" cy="364" r="62" fill="none" stroke="var(--primary)" stroke-width="1" stroke-dasharray="3 7" stroke-opacity="0.35"/>
+      <g stroke="var(--primary)" stroke-width="1.2" stroke-opacity="0.32" stroke-dasharray="4 4" fill="none">
+        <path d="M624 364 L 665.6 340"/><path d="M624 364 L 624 412"/><path d="M624 364 L 582.4 340"/>
+      </g>
+      <g stroke="var(--primary)" stroke-width="1.7" fill="none" stroke-linejoin="round">
+        <path d="M624 316 L 665.6 340 L 665.6 388 L 624 412 L 582.4 388 L 582.4 340 Z"/>
+        <path d="M624 364 L 624 316"/><path d="M624 364 L 665.6 388"/><path d="M624 364 L 582.4 388"/>
+      </g>
+      <g fill="var(--primary)">
+        <circle cx="624" cy="316" r="3.2"/><circle cx="665.6" cy="340" r="3.2"/><circle cx="665.6" cy="388" r="3.2"/>
+        <circle cx="624" cy="412" r="3.2"/><circle cx="582.4" cy="388" r="3.2"/><circle cx="582.4" cy="340" r="3.2"/>
+        <circle cx="624" cy="364" r="4.2"/>
+      </g>
+      <rect x="560" y="436" width="128" height="32" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.2" stroke-opacity="0.5"/>
+      <text class="body mut" x="576" y="457" font-size="12.5">Asset</text>
+      <text class="monoui pri" x="614" y="457.5" font-size="16" font-weight="600">A-17</text>
+    </g>
+  </g>
+
+  <!-- ===== action loop ===== -->
+  <g>
+    <path class="write" d="M624 494 L 624 516 Q 624 526 614 526 L 26 526 Q 16 526 16 516 L 16 295 Q 16 285 26 285 L 44 285" marker-end="url(#aw)"/>
+    <rect x="302" y="510" width="196" height="32" rx="10" fill="var(--bg)" stroke="var(--selected)" stroke-width="1.3"/>
+    <text class="body sel" x="400" y="531" font-size="13" font-weight="600" text-anchor="middle">Send action to source</text>
+  </g>
+
+  <!-- ===== notes + legend ===== -->
+  <g>
+    <circle cx="54" cy="554" r="3" fill="var(--selected)"/>
+    <text class="body sel" x="66" y="558" font-size="12.5">Action recorded where the work happens</text>
+
+    <path class="read" d="M596 554 H 624" marker-end="url(#ar)"/>
+    <text class="body mut" x="634" y="558" font-size="12.5">Context flow — read</text>
+    <path class="write" d="M824 554 H 796" marker-end="url(#aw)"/>
+    <text class="body mut" x="834" y="558" font-size="12.5">Action flow — write</text>
+  </g>
+</svg>

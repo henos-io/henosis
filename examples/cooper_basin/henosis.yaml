@@ -1,0 +1,36 @@
+type: Project
+name: cooper_basin_demo
+version: 0.3.0
+description: >
+  Synthetic upstream gas operation in the Cooper Basin. Geography modelled
+  on real licence areas; operational data generated for demonstration.
+
+connections:
+  entities_db:
+    type: sqlite
+    path: data/entities.db
+  scada:
+    type: parquet_directory
+    path: data/observations/
+  deferment_store:
+    type: parquet_directory
+    path: components/
+  work_order_store:
+    type: parquet_directory
+    path: components/
+  schedule_store:
+    type: parquet_directory
+    path: components/
+  doc_store:
+    type: file
+    path: data/documents/
+
+components:
+  deferment_attribution: components.deferment_attribution:DefermentAttribution
+  production_allocation: components.production_allocation:ProductionAllocation
+  work_order_dispatch: components.work_order_dispatch:WorkOrderDispatch
+  maintenance_schedule: components.maintenance_schedule:MaintenanceSchedule
+  schedule_dispatch: components.schedule_dispatch:ScheduleDispatch
+
+ontology:
+  model_files: ["models/*.yaml"]

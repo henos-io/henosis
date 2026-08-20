@@ -1,0 +1,57 @@
+type: EntityType
+name: WorkOrder
+extends: Event
+description: >
+  A maintenance work order raised against a network asset (a Transformer,
+  Feeder, DistributionTransformer, or ZoneSubstation), usually to remediate an
+  open Defect. Created by the
+  `raise_work_order` action's logic component, which writes a store it OWNS
+  (components/work_orders.parquet); this type federates that store back in so
+  raised orders are queryable and traversable. henosis stores nothing itself
+  (Principle I) — in this prototype the component is the source of record; in
+  production the action would route to a real EAM/CMMS via the REST connector.
+identity:
+  work_order: { type: string, required: true, unique: true }
+  raised_at: { type: datetime, required: true }
+  description: { type: string }
+state:
+  status:
+    value_type: enum
+    values: [open, in_progress, completed, cancelled]
+    description: Lifecycle state; a freshly raised order is `open`.
+  priority:
+    value_type: enum
+    values: [routine, elevated, urgent]
+    description: Urgency, derived from the remediated defect's severity.
+relationships:
+  asset:
+    target: [Transformer, Feeder, DistributionTransformer, ZoneSubstation]
+    cardinality: one
+    temporal: false
+  remediates:
+    target: Defect
+    cardinality: one
+    temporal: false
+  subject:
+    target: [Transformer, Feeder, DistributionTransformer, ZoneSubstation, Defect]
+    cardinality: one
+    temporal: false
+data_source:
+  connection: work_order_store
+  table: work_orders.parquet
+  id_column: id
+  id_prefix: "wo:"
+  columns:
+    identity.work_order: work_order
+    identity.raised_at: raised_at
+    identity.description: description
+    state.status: status
+    state.priority: priority
+  relationships:
+    asset:
+      column: asset_id
+    remediates:
+      column: defect_id
+      id_prefix: "defect:"
+    subject:
+      column: subject_id

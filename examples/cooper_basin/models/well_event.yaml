@@ -1,0 +1,36 @@
+type: EntityType
+name: WellEvent
+extends: Event
+description: >
+  Anything that happened to a well — drilling milestones, interventions,
+  faults, status changes. Captured as an immutable record.
+identity:
+  event_type:
+    type: enum
+    values: [spud, td_reached, completion, workover, shut_in, restart, fault, inspection]
+    description: >
+      The kind of well event — a drilling milestone (spud, TD reached,
+      completion), an intervention (workover), an operational change (shut in,
+      restart), a fault, or an inspection.
+  occurred_at: { type: datetime, required: true, description: "When the event occurred (the Event timestamp)." }
+  notes: { type: string, description: "Free-text notes describing the event." }
+relationships:
+  subject:
+    target: Well
+    cardinality: one
+    temporal: false
+    description: The well this event happened to.
+    inverse: well_events
+data_source:
+  connection: entities_db
+  table: well_events
+  id_column: id
+  id_prefix: "event:"
+  columns:
+    identity.event_type: event_type
+    identity.occurred_at: occurred_at
+    identity.notes: notes
+  relationships:
+    subject:
+      column: well_id
+      id_prefix: "well:"

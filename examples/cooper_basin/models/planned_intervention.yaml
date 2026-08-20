@@ -1,0 +1,54 @@
+type: EntityType
+name: PlannedIntervention
+extends: Event
+description: A scheduled future intervention on a well.
+identity:
+  work_order: { type: string, required: true, unique: true, description: "Work-order number identifying this planned intervention." }
+  planned_start: { type: datetime, required: true, description: "Scheduled start datetime." }
+  planned_end: { type: datetime, required: true, description: "Scheduled end datetime." }
+  priority:
+    type: enum
+    values: [routine, elevated, urgent]
+    description: Scheduling priority of the intervention — routine, elevated, or urgent.
+state:
+  status:
+    value_type: enum
+    values: [scheduled, in_progress, deferred, cancelled, completed]
+    description: Current status of the planned intervention through its scheduling lifecycle.
+  is_overdue:
+    value_type: boolean
+    description: >
+      True when planned_end is in the past and status is neither completed nor
+      cancelled — work that should have happened but hasn't. The canonical
+      "overdue intervention" flag; prefer it over recomputing from planned_end.
+relationships:
+  subject:
+    target: Well
+    cardinality: one
+    temporal: false
+    description: The well the intervention is planned on.
+  strategy:
+    target: MaintenanceStrategy
+    cardinality: one
+    temporal: false
+    description: The maintenance strategy (policy) this intervention follows.
+data_source:
+  connection: entities_db
+  table: planned_interventions
+  id_column: id
+  id_prefix: "planned:"
+  columns:
+    identity.work_order: work_order
+    identity.planned_start: planned_start
+    identity.planned_end: planned_end
+    identity.priority: priority
+    state.status: status
+    state.is_overdue:
+      expr: "CAST(planned_end AS TIMESTAMP) < CAST(now() AS TIMESTAMP) AND status NOT IN ('completed', 'cancelled')"
+  relationships:
+    subject:
+      column: well_id
+      id_prefix: "well:"
+    strategy:
+      column: strategy_id
+      id_prefix: "strategy:"

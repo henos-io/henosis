@@ -1,0 +1,93 @@
+"""The examples `henosis init` can scaffold, and the files each is made of.
+
+Read at run time by `scaffold.templates` and at build time by
+`hatch_build.py` — so it must stay stdlib-only. See PROJECT_STRUCTURE.md
+§ `scaffold/`.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# Everything a scaffolded project regenerates: seeded sources, the compiled
+# ontology, component-owned stores.
+PROJECT_GITIGNORE = """\
+data/
+.henosis/
+components/*.parquet
+__pycache__/
+"""
+
+
+@dataclass(frozen=True)
+class Example:
+    slug: str
+    """CLI name, e.g. `henosis init cooper-basin`."""
+
+    directory: str
+    """Directory name under `examples/` (and `henosis/_examples/` once packaged)."""
+
+    title: str
+    summary: str
+    """One line, shown by `henosis init --list`."""
+
+    include: tuple[str, ...]
+    """Glob patterns, relative to the example directory, naming every template
+    file. Patterns rather than a directory copy: the example directories also
+    hold generated data that must not be packaged."""
+
+    seed_script: str | None = None
+    """Run once after scaffolding, with the current interpreter, cwd = the new
+    project."""
+
+    docs: tuple[str, ...] = field(default_factory=tuple)
+    """Files to point the user at on completion."""
+
+
+COOPER_BASIN = Example(
+    slug="cooper-basin",
+    directory="cooper_basin",
+    title="Cooper Basin — upstream gas operation",
+    summary="17 entity types · wells, pipelines, compressors · deferment + scheduling demo",
+    include=(
+        "README.md",
+        "henosis.yaml",
+        "legacy_fixtures.yaml",
+        "models/*.yaml",
+        "components/*.py",
+        "seed_demo.py",
+        "glb_gen.py",
+    ),
+    seed_script="seed_demo.py",
+    docs=("README.md",),
+)
+
+ENERGY_DISTRIBUTOR = Example(
+    slug="energy-distributor",
+    directory="energy_distributor",
+    title="Energy distributor — electricity distribution network",
+    summary="10 entity types · substations, feeders, connection points · constraint + outage demo",
+    include=(
+        "README.md",
+        "henosis.yaml",
+        "models/*.yaml",
+        "components/*.py",
+        "seed_demo.py",
+        "glb_gen.py",
+    ),
+    seed_script="seed_demo.py",
+    docs=("README.md",),
+)
+
+# Only self-contained examples — ones that seed and run with no external input.
+EXAMPLES: tuple[Example, ...] = (COOPER_BASIN, ENERGY_DISTRIBUTOR)
+
+
+def by_slug(slug: str) -> Example | None:
+    """The example named `slug`, or None. Accepts the snake_case directory
+    name too."""
+    normalized = slug.strip().replace("_", "-").lower()
+    for example in EXAMPLES:
+        if normalized == example.slug or normalized == example.directory.replace("_", "-"):
+            return example
+    return None

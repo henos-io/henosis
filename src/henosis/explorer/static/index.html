@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>henosis explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/explorer/assets/main.css">
+</head>
+<body>
+
+<div id="app">
+  <div id="topnav">
+    <div id="logo">
+      <svg id="logo-mark" viewBox="22 12 56 76" fill="none" aria-hidden="true">
+        <path d="M34,24 V54 a10,10 0 0 0 10,10 H64" stroke="#0c4a32" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path d="M66,76 V46 a10,10 0 0 0 -10,-10 H36" stroke="#574bab" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"></path>
+        <path d="M34,25 V49" stroke="#0c4a32" stroke-width="15" stroke-linecap="round"></path>
+      </svg>
+      <span>henosis</span>
+    </div>
+    <div id="nav-tabs">
+      <button class="tbtn active" data-tab="ontology">Ontology</button>
+      <button class="tbtn" data-tab="sources">Sources</button>
+      <button class="tbtn" data-tab="query">Query</button>
+      <button class="tbtn" data-tab="entity">Entity</button>
+    </div>
+    <div id="nav-status">
+      <span class="health-dot" id="health-dot"></span>
+      <span class="tag" id="type-count">— types</span>
+    </div>
+  </div>
+
+  <div id="content">
+
+    <!-- ONTOLOGY -->
+    <div class="tab-view active" id="tab-ontology">
+      <div id="ent-list"></div>
+      <div id="ent-main">
+        <div id="ent-subnav">
+          <button class="tbtn active" data-subview="detail">Detail</button>
+          <button class="tbtn" data-subview="graph">Graph</button>
+        </div>
+        <div id="ent-detail"></div>
+        <div id="ent-graph" style="display:none;">
+          <div id="graph-canvas" style="width:100%;height:100%;"></div>
+          <div id="graph-info">
+            <div id="graph-info-name"></div>
+            <div id="graph-info-rels"></div>
+          </div>
+          <div id="graph-hint">drag · scroll to zoom · dbl-click to reset</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SOURCES -->
+    <div class="tab-view" id="tab-sources">
+      <div class="source-grid" id="source-list"></div>
+    </div>
+
+    <!-- QUERY -->
+    <div class="tab-view" id="tab-query">
+      <div id="query-inner">
+        <div id="query-builder">
+          <div class="qfield">
+            <label>Endpoint</label>
+            <select id="qry-endpoint"></select>
+          </div>
+          <div id="qry-endpoint-desc"></div>
+          <div id="qry-fields"></div>
+          <button id="run-btn">Run</button>
+          <div id="url-preview"></div>
+        </div>
+
+        <div id="query-response">
+          <div id="resp-bar">
+            <span id="resp-status"></span>
+            <span id="resp-meta"></span>
+          </div>
+          <pre id="resp-body"></pre>
+        </div>
+      </div>
+    </div>
+
+    <!-- ENTITY — one instance, composed from entity + relationships + latest
+         observations. Opened by clicking any entity id in a query result. -->
+    <div class="tab-view" id="tab-entity">
+      <div id="entity-search">
+        <input id="entity-search-input" type="search" autocomplete="off"
+               placeholder="Search entities by name or id…">
+        <div id="entity-search-results"></div>
+      </div>
+      <div id="entity-view"></div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<!-- Mini map on the Entity tab. Offline (or if unpkg is blocked) the entity
+     view falls back to printing the geometry — see renderMiniMap. -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/explorer/assets/main.js"></script>
+</body>
+</html>

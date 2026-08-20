@@ -1,0 +1,50 @@
+type: EntityType
+name: Defect
+extends: Event
+description: >
+  A localised defect or inspection finding on a network asset. POLYMORPHIC —
+  a Transformer (a wellhead-style finding positioned on the unit's 3D model),
+  a Feeder (a line/span finding), or a DistributionTransformer. Rank concern by
+  `state.severity` (critical > warning > info) and filter open ones by
+  `state.status`. Federated source data (an inspection/EAM finding), never
+  authored in the Canvas — read-only until henosis has writeback. The
+  raise_work_order action (models/actions.yaml) closes the loop.
+identity:
+  name: { type: string, required: true, unique: true }
+  defect_type:
+    type: enum
+    values:
+      [corrosion, oil_leak, hotspot, crack, loose_fixing, partial_discharge, vegetation]
+  occurred_at: { type: datetime, required: true }
+state:
+  severity:
+    value_type: enum
+    values: [info, warning, critical]
+  status:
+    value_type: enum
+    values: [open, monitoring, resolved]
+spatial:
+  geometry: point
+  frame: local
+  frame_of: on_asset
+relationships:
+  on_asset:
+    target: [Transformer, Feeder, DistributionTransformer]
+    cardinality: one
+    temporal: false
+    inverse: defects
+data_source:
+  connection: assets_db
+  table: defects
+  id_column: id
+  id_prefix: "defect:"
+  columns:
+    identity.name: name
+    identity.defect_type: defect_type
+    identity.occurred_at: occurred_at
+    state.severity: severity
+    state.status: status
+    spatial.geometry: geometry_json
+  relationships:
+    on_asset:
+      column: asset_id

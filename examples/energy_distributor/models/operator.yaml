@@ -1,0 +1,19 @@
+type: EntityType
+name: Operator
+extends: Actor
+description: A distribution network service provider (the utility).
+identity:
+  name: { type: string, required: true, unique: true }
+  abn: { type: string }
+  operator_type:
+    type: enum
+    values: [dnsp, tnsp, retailer]
+data_source:
+  connection: assets_db
+  table: operators
+  id_column: id
+  id_prefix: "operator:"
+  columns:
+    identity.name: name
+    identity.abn: abn
+    identity.operator_type: operator_type

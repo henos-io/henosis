@@ -1,0 +1,139 @@
+type: EntityType
+name: Transformer
+extends: PhysicalAsset
+description: A power transformer within a substation, monitored for loading and oil temperature.
+identity:
+  name: { type: string, required: true, unique: true }
+  serial_no: { type: string, unique: true }
+  rating_mva: { type: float, unit: MVA }
+  primary_kv: { type: float, unit: kV }
+  secondary_kv: { type: float, unit: kV }
+  cooling_type:
+    type: enum
+    values: [ONAN, ONAF, OFAF, ODAF]
+  manufacture_year: { type: integer }
+spatial: { geometry: point, crs: EPSG:4326 }
+observations:
+  oil_temperature:
+    value_type: float
+    unit: degC
+    description: Top-oil temperature.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  winding_temperature:
+    value_type: float
+    unit: degC
+    description: Hot-spot winding temperature (calculated).
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  load_factor:
+    value_type: float
+    unit: percent
+    range: [0, 130]
+    description: Loading as a percentage of nameplate rating.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+  load_mva:
+    value_type: float
+    unit: MVA
+    description: Apparent power through the transformer.
+    data_source:
+      connection: scada
+      path_template: "{entity_id}/{property}.parquet"
+      timestamp_column: t
+      value_column: v
+state:
+  health_index:
+    value_type: float
+    description: >
+      Composite transformer-health index 0-100. Higher is healthier.
+      Penalises sustained hot oil, overloading, and a rising temperature
+      trend. Derived, not sourced from any table.
+    derived_from:
+      inputs:
+        oil_temp_avg_7d:
+          observation: oil_temperature
+          window: 7d
+          agg: avg
+          default: 40           # no readings => assume a cool, idle unit
+        load_avg_7d:
+          observation: load_factor
+          window: 7d
+          agg: avg
+          default: 0            # no readings => unloaded
+        temp_trend_30d:
+          observation: oil_temperature
+          window: 30d
+          agg: regr_slope
+          default: 0            # <2 points => NULL => treat as flat
+      expr: >
+        100
+        - GREATEST(oil_temp_avg_7d - 55, 0) * 2.0
+        - GREATEST(load_avg_7d - 85, 0) * 1.2
+        - GREATEST(temp_trend_30d, 0) * 8
+  operational_status:
+    value_type: enum
+    values: [in_service, standby, maintenance, faulted, decommissioned]
+lifecycle:
+  tracked: true
+  states: [ordered, installed, commissioned, in_service, decommissioned]
+relationships:
+  zone_substation:
+    target: ZoneSubstation
+    cardinality: one
+    temporal: false
+  defects:
+    target: Defect
+    cardinality: many
+    temporal: false
+documents:
+  asset_model:
+    media_type: model/gltf-binary
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "models/transformer.glb"
+data_source:
+  connection: assets_db
+  table: transformers
+  id_column: id
+  id_prefix: "transformer:"
+  columns:
+    identity.name: name
+    identity.serial_no: serial_no
+    identity.rating_mva:
+      expr: "rating_kva * 0.001"
+    identity.primary_kv: primary_kv
+    identity.secondary_kv: secondary_kv
+    identity.cooling_type: cooling_type
+    identity.manufacture_year: manufacture_year
+    spatial.geometry: geometry_json
+    state.operational_status:
+      expr: >
+        CASE status_code
+          WHEN 'IS' THEN 'in_service'
+          WHEN 'SB' THEN 'standby'
+          WHEN 'MNT' THEN 'maintenance'
+          WHEN 'FLT' THEN 'faulted'
+          WHEN 'DEC' THEN 'decommissioned'
+          ELSE NULL
+        END
+  relationships:
+    zone_substation:
+      column: zone_substation_id
+      id_prefix: "zone_substation:"
+    defects:
+      via_table: defects
+      via_from_column: transformer_id
+      via_to_column: id
+      via_from_prefix: "transformer:"
+      via_to_prefix: "defect:"

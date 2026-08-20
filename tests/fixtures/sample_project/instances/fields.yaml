@@ -1,0 +1,12 @@
+type: Field
+id: "field:1"
+identity:
+  code: NB
+  name: North Basin Field
+
+---
+type: Field
+id: "field:2"
+identity:
+  code: SB
+  name: South Basin Field
