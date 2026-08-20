@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import typer
 
+from henosis import __version__
 from henosis.cli.cmd_compile import compile_command
 from henosis.cli.cmd_explorer import explorer_command
 from henosis.cli.cmd_export import export_command
@@ -17,12 +18,28 @@ from henosis.ontology.store import StoreLockedError
 app = typer.Typer(name="henosis", no_args_is_help=True, add_completion=False)
 
 
-# Empty body, deliberately: Typer collapses to a flat single-command CLI when
-# only one subcommand is registered. This callback forces group mode so the
-# subcommands are always addressed as `henosis <command>`. Only the first line
-# of the docstring is help text — the rest would print in `henosis --help`.
+def _print_version(value: bool) -> None:
+    """Eager, so `--version` answers without a subcommand."""
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+# The callback exists to force group mode: Typer collapses to a flat
+# single-command CLI when only one subcommand is registered, and the
+# subcommands must always be addressed as `henosis <command>`. Only the first
+# line of the docstring is help text — the rest would print in `henosis --help`.
 @app.callback()
-def _root() -> None:
+def _root(
+    version: bool = typer.Option(
+        False,
+        "--version",
+        "-V",
+        callback=_print_version,
+        is_eager=True,
+        help="Show the installed henosis version and exit",
+    ),
+) -> None:
     """henosis — an open-source asset intelligence context framework."""
 
 

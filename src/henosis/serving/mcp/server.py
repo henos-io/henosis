@@ -34,6 +34,7 @@ from typing import Any, Literal, cast
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import ToolAnnotations
 
+from henosis import __version__
 from henosis.engine.engine import HenosisEngine
 from henosis.serving.locking import engine_lock
 from henosis.serving.mcp import handlers
@@ -199,7 +200,9 @@ def create_server(
 
     instructions = instructions_for(os.environ.get(_INSTRUCTIONS_ENV))
     tool_profile = os.environ.get(_TOOL_PROFILE_ENV)
-    mcp = MCPServer("henosis", instructions=instructions, lifespan=app_lifespan)
+    mcp = MCPServer(
+        "henosis", instructions=instructions, version=__version__, lifespan=app_lifespan
+    )
 
     def _profile_tool(*args: Any, **kwargs: Any) -> Callable[[Callable], Callable]:
         """`@mcp.tool` that registers only when the tool is in the active profile
