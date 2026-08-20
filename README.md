@@ -2,12 +2,10 @@
 
 **One asset context. Every decision.**
 
-*Open-source asset context platform.*
+*Open-source context engine for physical assets.*
 
-henosis gives your operation **one shared, live picture of every asset** — one that
-your people, your apps, and your AI agents can all use to get answers in seconds and
-act on them. Your data never moves; henosis connects the systems you already run and
-makes them coherently queryable by humans and AI alike.
+Connect your operational systems into a **live, shared view** that people, software,
+and AI agents can query and act on — without moving the source data.
 
 It is open-source and self-hosted under MIT.
 
@@ -18,13 +16,10 @@ It is open-source and self-hosted under MIT.
   <img alt="One asset context, every decision — people (Canvas), apps (REST API), and AI agents (MCP tools) all draw on one shared, live asset context assembled from existing source systems, with actions flowing back to where the work happens." src="logo/henosis-hero-light.svg">
 </picture>
 
-## One opinionated model
+## Built around how asset decisions are made
 
-henosis's ontology isn't a blank graph of entities and relationships. Across
-asset-heavy industries the problems rhyme — and not just for the physical asset.
-Whatever you're reasoning about — a well or a pump, but equally a maintenance
-schedule, a work order, or an event — a decision about it draws on the same few
-things:
+Whether you're investigating a well, planning maintenance, or responding to an
+event, you need the same five kinds of context:
 
 - **Identity** — what it is
 - **Location** — where it is
@@ -32,12 +27,12 @@ things:
 - **Documents** — what we know about it
 - **Relationships** — what it's connected to
 
-You combine them into a **decision** and close it with an **action** that changes
-the asset, feeding the next one. Because henosis builds these in as first-class
-roles — not just generic nodes and edges — it *knows* an observation is a
-time-series and a location is a place. So it can drive a map, a trend chart, or an
-agent's tools straight from your model. A generic ontology can't: it's a blank
-canvas you have to build all the meaning on top of.
+You combine them into a **decision** and close it with an **action**: act on the
+asset, then carry its new state into the next decision.
+
+henosis defines these roles up front. It knows that a location belongs on a map and
+an observation belongs on a timeline, so the same model can power visual tools,
+APIs, and agent workflows without rebuilding that meaning for every interface.
 
 ## Three surfaces, one model
 
@@ -55,21 +50,23 @@ agent all reason over exactly the same context:
 Four things set it apart from the platforms it gets compared to — the data
 warehouses, the dashboards (semantic layers), and the retrieval tools (RAG):
 
-- **Universal.** One model, used the same way by a person, an app, or an AI agent —
-  through the Canvas, a REST API, or MCP tools. Most tools in this space serve just
-  one of the three.
-- **Open.** Open-source and self-hosted under MIT — run it yourself, read
-  every line, no lock-in. The rest of this lane is closed and expensive.
-- **Federated.** Your data stays where it already lives — the historian, the
-  maintenance system, the map. henosis resolves it at call time; it never copies or
-  moves it. No ETL, no migration.
-- **Actionable.** It closes the loop — your people and your agents act on what they
-  find, back on the source systems, instead of stopping at read-only answers.
+- **One model, three interfaces.** People work in the Canvas, applications use the
+  REST API, and AI agents call MCP tools. Each works from the same definitions and
+  context.
+- **Open by design.** henosis is MIT-licensed and self-hosted. Run it in your
+  environment, inspect the code, and adapt it without being locked into a vendor.
+- **Query data in place.** Keep historians, maintenance records, maps, and documents
+  in their systems of record. henosis resolves them when needed — no migration or
+  duplicate data layer.
+- **Move from insight to action.** Use what you find to trigger governed actions in
+  the source systems, so a workflow can finish the job instead of stopping at an
+  answer.
 
 ## Works with what you already run
 
-Federation means henosis reads from your systems at call time and never copies or
-moves the data. Point it at what you already run:
+Connect the systems that already hold your operational context. henosis ships with
+connectors for historians, databases, files, geospatial services, APIs, and document
+stores.
 
 | | |
 |---|---|
@@ -79,7 +76,7 @@ moves the data. Point it at what you already run:
 | **Geospatial services** | ArcGIS · WFS |
 | **Documents** | Document stores |
 
-Not on the list? A connector is a class you register — no fork, no core change.
+Need another source? Register a connector without forking or changing the core.
 
 ## What it's not
 
