@@ -1,19 +1,10 @@
-"""Logic components — declared Python compute that reads through the engine
-and writes a store it *owns*, which then federates back in as an ordinary
-source.
+"""Logic components — declared Python compute that reads through the engine and
+writes a store it owns, which federates back in as an ordinary source.
 
-The contract here is deliberately shaped so the *same* handler code runs
-unchanged across three deployment tiers — in-process (tier 0), a subprocess
-in its own uv venv (tier 1), and a container run by a remote data-plane agent
-(tier 2). The invariant that buys that: a component receives a *serializable*
-`ComponentJob` plus a locally-built `ComponentContext` and constructs its
-engine from the context — it is never handed a live engine across a process
-boundary. So the dispatch surface (`ComponentJob` JSON in → `ComponentResult`
-JSON out) is already the shape a remote control-plane tunnel needs; adding a
-tier is a *launcher* swap, not a contract change.
-
-henosis stores no instances: a component writes to a connection it owns, never
-into henosis itself; the result federates back through the ordinary read path.
+A component receives a serializable `ComponentJob` plus a locally-built
+`ComponentContext` and constructs its engine from that context; it is never
+handed a live engine across a process boundary. In-process, subprocess and
+container execution are selected by swapping the launcher.
 """
 
 from __future__ import annotations

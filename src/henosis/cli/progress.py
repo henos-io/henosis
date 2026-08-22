@@ -5,9 +5,8 @@ Everything goes to stderr, so redirecting stdout stays clean. On a terminal
 the detail line rewrites in place; when redirected it degrades to one line
 per phase, so piped output and CI logs stay readable.
 
-Deliberately dependency-free (no rich): rich reaches henosis only as a
-transitive dependency of typer, and the seed scripts scaffolded into a
-project import this module too.
+Dependency-free: rich reaches henosis only as a transitive dependency of
+typer, and the seed scripts scaffolded into a project import this module too.
 """
 
 from __future__ import annotations

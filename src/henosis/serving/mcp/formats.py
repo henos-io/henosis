@@ -1,17 +1,15 @@
-"""Generic ``json | tsv | md`` serializer for the engine's homogeneous-list
-tool results.
+"""Generic ``json | tsv | md`` serializer for the engine's homogeneous-list tool
+results.
 
-The point is token economy: a list of N entities in JSON repeats every field
-name N times; the same rows as TSV or a Markdown table name the columns once.
-The serializer is GENERIC over result *shape* — it finds the single row-list in
-a result dict and flattens each row to dotted columns. It never branches on an
-EntityType or field name: the only classification is structural ("is this a
-homogeneous list of rows?"), which is henosis-specific but domain-agnostic.
+A list of N entities in JSON repeats every field name N times; the same rows as
+TSV or a Markdown table name the columns once. The serializer finds the single
+row-list in a result dict and flattens each row to dotted columns. It never
+branches on an EntityType or field name — the only classification is structural.
 
-Applicability is decided by shape, so an inapplicable result (a single entity,
-or a nested/graph result with more than one list — `get_entity`, `traverse`,
-`network_graph`) transparently falls back to JSON with a ``format_note``.
-Passing no format at all leaves the result byte-identical.
+Applicability is decided by shape, so a result with no single row-list (a single
+entity, or a nested result such as `get_entity`, `traverse` or `network_graph`)
+falls back to JSON with a ``format_note``. Passing no format leaves the result
+byte-identical.
 """
 
 from __future__ import annotations

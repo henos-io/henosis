@@ -1,32 +1,24 @@
-"""Exports the compiled ontology *taxonomy* as an RDF/OWL + SHACL interop view.
+"""Exports the compiled ontology taxonomy as an RDF/OWL + SHACL interop view.
 
-This is the read-only "conceptual view" of a henosis project — classes, the
-subclass hierarchy, datatype/object properties, ranges, enumerations,
-cardinality, inverses, and keys — emitted as OWL (for reasoners) plus a
-parallel SHACL shapes graph (for validators). Like `schema_gen.py`, it is a
-downstream artifact generated *from* the same Pydantic models the rest of the
-engine uses; it is not a second source of truth and nothing in henosis
-validates against it.
+Emits classes, the subclass hierarchy, datatype and object properties, ranges,
+enumerations, cardinality, inverses and keys as OWL, plus a parallel SHACL
+shapes graph. Like `schema_gen.py` it is a downstream artifact generated from
+the same Pydantic models the engine uses; nothing in henosis validates against
+it.
 
-**Scope (Tier 1 — taxonomy only).** Deliberately omitted, because they have no
-faithful OWL home and belong to a later fidelity tier: the `data_source` /
-federation binding layer, temporal validity (`valid_from`/`valid_to`,
-relationship `properties`/`pose`), `derived_from` computation, `actions`, and
-vocabulary alignment for spatial/units/observations (GeoSPARQL/QUDT/SOSA).
-Where such a concept touches the taxonomy it is preserved as an opaque `hen:`
-annotation (e.g. `hen:unit`, `hen:derived`, `hen:observation`) rather than
-dropped silently.
+Covers the taxonomy only. The `data_source` federation layer, temporal validity,
+`derived_from`, `actions`, and spatial/unit vocabulary alignment are preserved
+as opaque `hen:` annotations (`hen:unit`, `hen:derived`, `hen:observation`)
+where they touch the taxonomy.
 
-**Semantics.** henosis's schema-validation semantics (`required`, `unique`,
-`range`, enum `values`) are closed-world constraint checking, which is SHACL,
-NOT OWL — an `owl:minCardinality` looks identical but *entails* existence under
-OWL's open-world assumption rather than *reporting* a violation. So `required`
-etc. are emitted as SHACL (`sh:minCount`), and only the genuine taxonomy
-(subclass, domain/range, inverse, union, key) goes to OWL.
+`required`, `unique`, `range` and enum `values` are closed-world constraint
+checks, so they are emitted as SHACL (`sh:minCount`) rather than OWL
+cardinality, which entails existence rather than reporting a violation. Only
+subclass, domain/range, inverse, union and key go to OWL.
 
-Property IRIs are qualified by their owning EntityType (`ex:Well.gas_rate`)
-because henosis does not guarantee that same-named properties on different
-types are the same property with a compatible range.
+Property IRIs are qualified by their owning EntityType (`ex:Well.gas_rate`),
+since same-named properties on different types are not guaranteed to share a
+compatible range.
 """
 
 from __future__ import annotations

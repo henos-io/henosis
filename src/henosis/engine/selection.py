@@ -1,24 +1,22 @@
 """CEL-based entity selection.
 
 Evaluates a Common Expression Language string against the ontology to select a
-*subset* of entities — the same contract the Canvas filter panel builds visually
+subset of entities — the same contract the Canvas filter panel builds visually
 and an MCP agent emits as a string.
 
-Two-phase:
-  1. Narrow which EntityTypes to scan (from `entity.type == '...'` literals, or
-     a caller-supplied `types`, or all non-abstract types), and lift top-level
-     string equality / IN predicates to source-side `list_entities` filters so
-     the source does the filtering (scales to any volume — no scan cap).
-  2. Evaluate the full expression per candidate over that already-narrowed set —
+Two phases:
+  1. Narrow which EntityTypes to scan (from `entity.type == '...'` literals, a
+     caller-supplied `types`, or all non-abstract types), and lift top-level
+     string equality and IN predicates to source-side `list_entities` filters
+     so the source does the filtering.
+  2. Evaluate the full expression per candidate over that narrowed set —
      attribute checks plus the domain functions has_obs/latest/avg/related — up
-     to a generous `limit` (the per-entity fallback bound; no hard error).
+     to `limit`.
 
 CEL's `&&` short-circuits, so a cheap attribute clause placed before an
-observation clause gates the expensive per-entity observation call for free.
+observation clause gates the per-entity observation call.
 
-All CEL-library interaction is isolated here so the implementation
-(`common-expression-language`, a Rust-backed CEL) can be swapped without
-touching the engine.
+All CEL-library interaction is isolated here.
 """
 
 from __future__ import annotations

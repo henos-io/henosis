@@ -1,17 +1,15 @@
 """Env-gated per-call instrumentation for the engine MCP server.
 
-When ``HENOSIS_BENCH_LOG=<path>`` is set, every tool call appends one JSONL
-line — ``{run_id, ts, server, tool, args, result_bytes, engine_ms,
-serialization_ms, is_error}`` — so the benchmark harness can decompose cost
-and latency it cannot see from the model's side. Result
-*token* counts are NOT computed here (that needs the model/API key); the
-harness fills them in during post-processing from ``result_bytes`` context
-(bench/tokens.py).
+When ``HENOSIS_BENCH_LOG=<path>`` is set, every tool call appends one JSONL line
+— ``{run_id, ts, server, tool, args, result_bytes, engine_ms,
+serialization_ms, is_error}``. Result token counts are not computed here, since
+that needs the model and API key; the harness fills them in during
+post-processing from ``result_bytes`` context (bench/tokens.py).
 
-OFF by default → zero overhead in normal serving: `enabled()` is a single
-env check and, when unset, `_safe` takes exactly its original path. The
-engine-vs-serialization latency split works by having `_asdict` accumulate
-its own time into a context var that `record()` reads back.
+Off by default: `enabled()` is a single env check and, when unset, `_safe`
+takes its original path. The engine-versus-serialization latency split works by
+having `_asdict` accumulate its own time into a context var that `record()`
+reads back.
 """
 
 from __future__ import annotations

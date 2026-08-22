@@ -1,25 +1,18 @@
 """The built-in `pi_web_api` fallback connector — OSIsoft / AVEVA PI, read
 through PI Web API (REST/JSON over HTTPS).
 
-PI is the historian nearly every upstream operator keeps SCADA time-series in,
-so this is the credible SCADA-federation source for the Cooper Basin demo:
-entities stay in the asset registry, observations come
-from PI. Like `rest.py` it is view-registration-shaped, not ATTACH-shaped — it
-*fetches* a tag's recorded values and (slice 2) registers them as a session
-DuckDB view so observations flow through planner.py's ordinary SQL builders,
-never writing to ontology.duckdb (federation).
+View-registration-shaped rather than ATTACH-shaped: it fetches a tag's recorded
+values and registers them as a session DuckDB view, so observations flow
+through `planner.py`'s ordinary SQL builders.
 
-Tag resolution: an observation binding carries a `tag_template` (flat PI point
-naming), e.g. `MOOMBA.WELL_{entity_id}.GAS_RATE`. `{entity_id}` is substituted
-with the prefix-stripped, upper-cased raw id. PI Web API addresses every
-resource by an opaque `WebId`, so the connector resolves tag → WebId once and
-caches it (a PI deployment has thousands of tags but a bounded set per query).
+Tag resolution: an observation binding carries a `tag_template` for flat PI
+point naming, e.g. `MOOMBA.WELL_{entity_id}.GAS_RATE`, where `{entity_id}` is
+substituted with the prefix-stripped, upper-cased raw id. PI Web API addresses
+every resource by an opaque `WebId`, so tag-to-WebId lookups are cached.
 
-Scope (slice 1, this cut): connect/auth, a base-URL `health_check` (so
-`test_connection` works before any binding exists), and the tag-series fetch
-primitives (`resolve_web_id`, `fetch_series`, `fetch_latest`). The engine seam
-that turns a `tag_template` observation binding into a registered view — so
-`get_observations`/derived-state read PI — is slice 2.
+Provides connect and auth, a base-URL `health_check` that works before any
+binding exists, and the tag-series fetch primitives `resolve_web_id`,
+`fetch_series` and `fetch_latest`.
 """
 
 from __future__ import annotations

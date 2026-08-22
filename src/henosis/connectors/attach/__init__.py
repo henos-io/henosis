@@ -1,16 +1,11 @@
 """Built-in `DuckDBAttachConnector` implementations, one module per source
 mechanism.
 
-This package is the contribution surface for a built-in connection type: to
-add one, drop a module here implementing a `DuckDBAttachConnector` subclass
-(see `connectors/attach_base.py` for the interface) and append an instance to
-`BUILTIN_CONNECTORS` below. The registry glue that turns this list into
-`get_connector`/`SUPPORTED_TYPES`/`attach_connection` lives in the parent
-`connectors/duckdb_ext.py` facade and needs no edit.
-
-A *third-party* type ships in its own package via a `henosis.attach_connectors`
-entry point instead — it neither lives here nor edits this list (see
-`attach_base.py`)."""
+To add a built-in connection type, add a module here implementing a
+`DuckDBAttachConnector` subclass (interface in `connectors/attach_base.py`) and
+append an instance to `BUILTIN_CONNECTORS` below. A third-party type ships in
+its own package via a `henosis.attach_connectors` entry point instead.
+"""
 
 from __future__ import annotations
 

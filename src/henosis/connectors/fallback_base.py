@@ -1,16 +1,14 @@
-"""The Python-fallback connector runtime — for sources that are not
-`ATTACH ... AS alias`-shaped (REST today; Arrow Flight / ADBC later).
+"""The Python-fallback connector runtime, for sources that are not
+`ATTACH ... AS alias`-shaped (REST today).
 
-Where an ATTACH connector (`connectors/attach_base.py`) hands DuckDB a live
-catalog/table function to query in place, a fallback connector **fetches**
-rows itself and registers them as an in-memory DuckDB view at query time
-(`con.register(name, record_batch)`). The view is session-scoped and dropped
-on close — nothing is written to `ontology.duckdb` (federation).
+Where an ATTACH connector hands DuckDB a live catalog to query in place, a
+fallback connector fetches rows itself and registers them as an in-memory
+DuckDB view at query time (`con.register(name, record_batch)`). The view is
+session-scoped and dropped on close.
 
-To keep `planner.py` source-agnostic, a fallback connection is still exposed
-to the planner as an `AttachedConnection`: `ViewAttachedConnection.from_clause`
-returns the registered view name, exactly as `CatalogAttachedConnection`
-returns `alias.table`.
+A fallback connection is still exposed to the planner as an
+`AttachedConnection`: `ViewAttachedConnection.from_clause` returns the
+registered view name where `CatalogAttachedConnection` returns `alias.table`.
 """
 
 from __future__ import annotations

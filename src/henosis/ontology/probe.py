@@ -1,42 +1,23 @@
 """Compile-time DuckDB probe for `expr:` transforms and `derived_from.expr`.
 
-Each referenced `connection` is attached and the expression probed directly
-against the bound table.
+Each referenced `connection` is attached and the expression probed against the
+bound table, using a short-lived in-memory connection and the same
+`DuckDBAttachConnector` registry the engine uses at runtime. `${ENV_VAR}`
+credential templates resolve via `security/` at ATTACH time.
 
-This is a minimal, self-contained prober — its own short-lived in-memory
-connection, no session lifecycle management — but it now shares the exact
-same `DuckDBAttachConnector` objects `connectors/duckdb_ext.py` uses at
-engine runtime (`connectors/attach_base.py`'s registry), so a connection
-type's attach logic and severity tier live in exactly one place. It
-resolves `${ENV_VAR}` credential templates via `security/` (the same
-backend `connectors/registry.py` uses), at ATTACH time here too, not
-during `Project` parsing.
+Severity follows the connector's registered `probe_tier`:
 
-Scope, still deliberately narrow — but now driven by the registry rather
-than a hardcoded frozenset:
+- `required` (sqlite, csv, parquet_directory, file — all DuckDB core, no
+  network `INSTALL`): attach failures are errors.
+- `best_effort` (postgres, mysql, snowflake): attach failures are warnings,
+  since a network `INSTALL` can legitimately fail offline.
+- No registered connector (bigquery, mongodb, mssql, rest, pi_web_api, ...):
+  skipped with an informational note.
 
-- A connector with `probe_tier="required"` (sqlite, csv, parquet_directory,
-  file — all DuckDB core, zero network `INSTALL`): attach failures are
-  errors. `sqlite` is required rather than best-effort because it's the
-  only entity connection type cooper_basin_demo.yaml uses, carrying every
-  `expr:` transform in the pressure test — treating it as best-effort
-  would mean those exprs never actually get probed in an offline/sandboxed
-  run.
-- A connector with `probe_tier="best_effort"` (postgres, mysql, snowflake):
-  a genuine network `INSTALL` of a community/core extension can
-  legitimately fail in sandboxed/offline environments; attach failures
-  here are warnings, not errors.
-- A type with **no registered connector at all** (bigquery, mongodb,
-  mssql, rest, pi_web_api, mqtt, arrow_flight, adbc, ...): skipped with an
-  informational note, not a failure — registering a connector for one of
-  these (built-in or via a third-party entry point) makes it probed
-  automatically, no change needed here.
-
-`derived_from.expr` cannot be probed "against the bound table" the way
-`columns.expr` can — its identifiers are `inputs` names (aggregates the
-engine computes at query time), which exist on no table. This does a
-syntax-only check instead, against a synthetic single-row table typed from
-the declared input names. See the module-level note on `_probe_derived_expr`.
+`derived_from.expr` cannot be probed against the bound table — its identifiers
+are `inputs` names the engine computes at query time, which exist on no table.
+It gets a syntax-only check against a synthetic single-row table typed from the
+declared input names.
 """
 
 from __future__ import annotations

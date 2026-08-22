@@ -1,23 +1,16 @@
 """Dispatches MCP tool calls to `HenosisEngine`, independent of the `mcp`
-package — every function here takes plain, JSON-safe parameters and
-returns a plain dict, so it's unit-testable with zero `mcp` import (same
-fixture pattern as `tests/unit/engine/test_engine.py`). `server.py` is the
-only module that knows about MCPServer; it just forwards params here.
+package — every function takes plain, JSON-safe parameters and returns a plain
+dict, so it is unit-testable with no `mcp` import. `server.py` is the only
+module that knows about MCPServer and forwards params here.
 
 Every function catches `HenosisError` (the full catalogue), the two bare
-exception types the engine is documented to raise outside that catalogue
-(`NotImplementedError` for traverse's inbound direction and other deferred
-paths, `ValueError` for a bad `direction`, range-filter operator, or a
-malformed `at` string),
-and a final bare `Exception` — returning `{"error": ..., "message": ...}`
-instead of raising. This is a deliberate system-boundary decision, not
-defensive-for-its-own-sake: MCPServer already prevents an uncaught exception
-from crashing the process (wraps it in an opaque `ToolError` string), so
-this layer's job is giving the calling model a *structured, typed* error
-instead of undifferentiated prose. Because errors are returned, not raised,
-the MCP transport's `isError` stays False even for a logical failure; the
-dict payload is self-describing instead (a plain dict return can't set
-`isError` itself).
+exception types the engine raises outside it (`NotImplementedError` for
+traverse's inbound direction and other deferred paths, `ValueError` for a bad
+`direction`, range-filter operator or malformed `at` string), and a final bare
+`Exception`, returning `{"error": ..., "message": ...}` instead of raising.
+
+Because errors are returned rather than raised, the MCP transport's `isError`
+stays False even for a logical failure and the dict payload is self-describing.
 """
 
 from __future__ import annotations

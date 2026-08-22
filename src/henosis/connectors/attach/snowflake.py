@@ -4,10 +4,9 @@ NOT a DuckDB ATTACH or community extension.
 `SnowflakeConnector.attach` opens a snowflake-connector-python session; the
 returned `SnowflakeAttachedConnection` fetches pushed native SQL as Arrow and
 registers it as session-scoped local DuckDB relations (`con.register`), the
-same fetch-and-register shape as the REST fallback. There is deliberately no
-ATTACH and no extension in the query path — the community extension's
-`snowflake_query()` pass-through SEGFAULTS under an outer projection (verified
-against a live account)."""
+same fetch-and-register shape as the REST fallback. No ATTACH and no extension
+sit in the query path: the community extension's `snowflake_query()`
+pass-through segfaults under an outer projection."""
 
 from __future__ import annotations
 
@@ -75,19 +74,17 @@ class SnowflakeAttachedConnection(AttachedConnection):
     """A first-party Snowflake source: rows are fetched over a live
     snowflake-connector-python session and registered as session-scoped DuckDB
     relations (`con.register`), the same fetch-and-register shape as the REST
-    fallback (fallback_base.ViewAttachedConnection). There is deliberately NO
-    DuckDB ATTACH and NO community extension in the query path — the extension's
-    `snowflake_query()` pass-through SEGFAULTS when DuckDB wraps it in an outer
-    projection (verified against a live account), so instead the native SQL runs
-    in Snowflake proper, arrives as Arrow, and the planner's outer SELECT reads
-    the LOCAL registered relation.
+    fallback (fallback_base.ViewAttachedConnection). No DuckDB ATTACH and no
+    community extension sit in the query path: the extension's
+    `snowflake_query()` pass-through segfaults when DuckDB wraps it in an outer
+    projection. The native SQL runs in Snowflake, arrives as Arrow, and the
+    planner's outer SELECT reads the local registered relation.
 
-    `scan()` (the primary read methods: get_entity/list/count/search/facet/
-    observations) pushes the predicate/limit/roll-up into Snowflake — the
-    dominant transfer win. `from_clause()` (relationship / derived / history /
-    bulk-edge-sync builders) materialises the WHOLE table, cached per table;
-    those paths are unpushed for now (a full-table transfer, same order as the
-    old extension catalog managed) and are the next optimisation target."""
+    `scan()` (get_entity/list/count/search/facet/observations) pushes the
+    predicate, limit and roll-up into Snowflake. `from_clause()` (relationship,
+    derived, history and bulk-edge-sync builders) materialises the whole table,
+    cached per table.
+    """
 
     pushes_down = True
 
@@ -223,19 +220,19 @@ class SnowflakeAttachedConnection(AttachedConnection):
 
 
 class SnowflakeConnector(DuckDBAttachConnector):
-    """A first-party, native-driver Snowflake connector — NOT a DuckDB ATTACH.
+    """A first-party, native-driver Snowflake connector, not a DuckDB ATTACH.
     `attach()` opens a snowflake-connector-python session; the returned
     SnowflakeAttachedConnection fetches pushed native SQL as Arrow and registers
-    it locally (see that class). snowflake-connector-python is an OPTIONAL
-    dependency (Principle VI, lean core) — `pip install henosis-engine[snowflake]` — so
-    attach lazy-imports it and raises a clear OSError if it is absent.
+    it locally (see that class). snowflake-connector-python is an optional
+    dependency — `pip install henosis-engine[snowflake]` — so attach
+    lazy-imports it and raises a clear OSError if it is absent.
 
     Connection failures (missing package, bad credentials, unreachable account)
     are raised as OSError so both the attach loop and `test_connection`'s probe
-    (which catch duckdb.Error/OSError) funnel them through the ConnectorError
-    catalogue with credential redaction. CI has no live account, so coverage is
-    scoped to the native-SQL rendering, the fetch-and-register round trip
-    (against a fake session), and the missing-dep/unreachable error path.
+    funnel them through the ConnectorError catalogue with credential redaction.
+    CI has no live account, so coverage is scoped to the native-SQL rendering,
+    the fetch-and-register round trip against a fake session, and the
+    missing-dependency and unreachable error paths.
     """
 
     type_name = "snowflake"

@@ -1,16 +1,11 @@
 """Compiles validated Project/EntityType models into ontology.duckdb.
 
-Pure mapping — this module contains zero SQL. All DuckDB access goes
-through store.py's insert_* functions, wrapped here in one
-BEGIN/COMMIT/ROLLBACK transaction so a failure partway through never
-leaves ontology.duckdb in a half-rebuilt state (verified empirically that
-DuckDB's transaction rollback restores prior state correctly across mixed
-DDL+DML).
+Contains no SQL of its own: all DuckDB access goes through store.py's
+`insert_*` functions, wrapped here in one BEGIN/COMMIT/ROLLBACK transaction so
+a failure partway through never leaves ontology.duckdb half-rebuilt.
 
-Scope: ontology tables only. Entity instances and their relationships are
-not touched here — Entity documents aren't stored in ontology.duckdb at
-all, and loading their relationships into the graph tables is henosis
-sync's job, not compile's.
+Ontology tables only. Entity documents are not stored in ontology.duckdb, and
+loading their relationships into the graph tables is `henosis sync`'s job.
 """
 
 from __future__ import annotations

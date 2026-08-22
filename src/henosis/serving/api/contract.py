@@ -1,22 +1,18 @@
 """The REST API contract as a machine-readable OpenAPI document.
 
 henosis publishes this document so out-of-repo clients can generate typed
-bindings against a fixed contract instead of hand-copying response shapes.
-The Canvas UI lives in a *separate repository* and pins a copy of
+bindings against a fixed contract instead of hand-copying response shapes. The
+Canvas UI lives in a separate repository and pins a copy of
 ``contracts/openapi.json`` to generate its wire types; a unit test
-(``tests/unit/serving/api/test_openapi_contract.py``) asserts the committed
-copy matches what the live route table produces, so the published contract
-can never silently drift from the code.
+(``tests/unit/serving/api/test_openapi_contract.py``) asserts the committed copy
+matches what the live route table produces.
 
-Regenerate the committed copy after any route/request-schema change::
+Regenerate the committed copy after any route or request-schema change::
 
     python -m henosis.serving.api.contract --write
 
-Scope today: the *request* surface (paths, path/query params, request bodies,
-status codes) is fully described. Route handlers still return ``dict[str, Any]``,
-so response bodies are unconstrained in the schema — typing them route by route
-with Pydantic ``response_model``s enriches this contract in place, and the
-Canvas typegen picks the new shapes up on its next contract sync.
+The document describes the request surface: paths, path and query parameters,
+request bodies and status codes.
 """
 
 from __future__ import annotations

@@ -1,17 +1,15 @@
-"""Snowflake secrets backend — resolves ${VAR} from Snowflake SECRET objects
-that Snowpark Container Services mounts into the engine container.
+"""Snowflake secrets backend — resolves ${VAR} from Snowflake SECRET objects that
+Snowpark Container Services mounts into the engine container.
 
-In a Native App the consumer grants a SECRET reference and the SPCS service
-specification mounts it into the container at a directory path
-(`containers.secrets` -> `directoryPath`, see snowflake/service_spec.yaml). Each
-${VAR} names a file in that directory holding the decrypted value, so henosis
-reads the mounted file rather than an environment variable. The base directory
-defaults to /snowflake/secrets and is overridable via HENOSIS_SECRETS_DIR (for
-local testing and non-default mount paths).
+The SPCS service specification mounts a granted SECRET reference into the
+container at a directory path (`containers.secrets` -> `directoryPath`, see
+snowflake/service_spec.yaml). Each ${VAR} names a file in that directory
+holding the decrypted value, so henosis reads the mounted file rather than an
+environment variable. The base directory defaults to /snowflake/secrets and is
+overridable via HENOSIS_SECRETS_DIR.
 
-This is the Path-B credential path (feature 012, external federation via EAI).
 In-account Snowflake sources authenticate with the ambient service token
-(SnowflakeConnector `use_spcs_session`) and never reach a SecretsBackend at all.
+(SnowflakeConnector `use_spcs_session`) and never reach a SecretsBackend.
 """
 
 from __future__ import annotations

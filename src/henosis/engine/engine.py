@@ -305,9 +305,10 @@ class HenosisEngine:
         ids: list[str] | None = None,
     ) -> None:
         """For a Python-fallback source (REST), fetch rows now and register them
-        as the session-scoped in-memory view the planner's `from_clause` reads —
-        nothing is persisted (federation Principle I). A no-op for ATTACH-catalog
-        sources, whose `from_clause` addresses a live `alias.table`."""
+        as the session-scoped in-memory view the planner's `from_clause` reads;
+        nothing is persisted. A no-op for ATTACH-catalog sources, whose
+        `from_clause` addresses a live `alias.table`.
+        """
         if not isinstance(attached, ViewAttachedConnection) or attached.connector is None:
             return
         batch = attached.connector.fetch(
@@ -987,10 +988,11 @@ class HenosisEngine:
 
         A `tag_template` (historian) binding fetches the tag's recorded values
         over the [from_, to] window and registers them as a session DuckDB view
-        (the connector's Arrow batch → `con.register`, nothing persisted —
-        Principle I); its view columns are the connector's fixed `ts`/`value`.
-        Every other binding (`path_template`/`table`) resolves as before and
-        carries its own timestamp/value column names (from_/to unused)."""
+        (the connector's Arrow batch to `con.register`, nothing persisted); its
+        view columns are the connector's fixed `ts`/`value`. Every other binding
+        (`path_template`/`table`) carries its own timestamp and value column
+        names (from_/to unused).
+        """
         assert prop.data_source is not None
         ds = prop.data_source
         if "tag_template" in ds:

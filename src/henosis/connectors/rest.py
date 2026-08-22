@@ -1,19 +1,15 @@
 """The built-in `rest` fallback connector.
 
-A REST API is view-registration-shaped, not ATTACH-shaped (attach_base.py's
-module docstring), so it rides the Python-fallback path: this connector
-*fetches* JSON rows and registers them as a session-scoped in-memory DuckDB
-view at query time (`ViewAttachedConnection`), never writing to
-ontology.duckdb (federation).
+A REST API is view-registration-shaped rather than ATTACH-shaped, so this
+connector fetches JSON rows and registers them as a session-scoped in-memory
+DuckDB view at query time (`ViewAttachedConnection`).
 
-HTTP is dlt's `RESTClient` (`dlt.sources.helpers.rest_client`) used
-CLIENT-ONLY — its paginators + auth strategies, never its pipeline/destination
-(which persist). This client-only boundary is enforced by
-tests/unit/test_dlt_import_boundary.py.
+HTTP goes through dlt's `RESTClient` (`dlt.sources.helpers.rest_client`) for its
+paginators and auth strategies; `tests/unit/test_dlt_import_boundary.py`
+enforces that dlt's pipeline and destination modules are never imported.
 
-The `_build_auth` builder here turns a resolved connection config's `auth`
-block into a dlt auth object; it is deliberately shared by the source fetch
-and the REST action dispatch so both halves authenticate one way.
+`_build_auth` turns a resolved connection config's `auth` block into a dlt auth
+object, shared by the source fetch and REST action dispatch.
 """
 
 from __future__ import annotations

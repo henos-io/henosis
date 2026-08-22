@@ -1,14 +1,13 @@
-"""Attaches every connection declared in the compiled ontology store into
-the engine's DuckDB session, resolving credentials via security/ first.
+"""Attaches every connection declared in the compiled ontology store into the
+engine's DuckDB session, resolving credentials via `security/` first.
 
-Reads `project_settings` (for the configured secrets backend) and
-`connections` from the already-open ontology.duckdb session — never
-re-parses the project's YAML.
+Reads `project_settings` (for the configured secrets backend) and `connections`
+from the already-open ontology.duckdb session, never re-parsing the project's
+YAML.
 
-Also owns `test_connection`: an on-demand, throwaway-connection probe of
-one declared connection (REST `/v1/connections/{name}/test`, the explorer
-Sources tab) — deliberately separate from `attach_all_connections`'s
-long-lived engine session, so a bad test can never corrupt or block it.
+Also owns `test_connection`: an on-demand, throwaway-connection probe of one
+declared connection, used by `/v1/connections/{name}/test` and the explorer's
+Sources tab, kept separate from `attach_all_connections`'s long-lived session.
 """
 
 from __future__ import annotations

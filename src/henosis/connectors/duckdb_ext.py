@@ -1,23 +1,15 @@
 """ATTACH-connector dispatch for the engine's long-lived query session — the
 facade over the built-in connectors in `connectors/attach/`.
 
-The concrete connector classes now live one-per-mechanism under
-`connectors/attach/` (that package is the place to add a new built-in type);
-this module keeps only the registry glue: it merges the built-in list with any
-entry-point-discovered third-party connectors (`build_registry`) and exposes
-the lookup/dispatch surface (`get_connector`, `SUPPORTED_TYPES`,
-`attach_connection`) that the engine, planner, and probe import.
+Merges the built-in list with entry-point-discovered third-party connectors
+(`build_registry`) and exposes the lookup and dispatch surface
+(`get_connector`, `SUPPORTED_TYPES`, `attach_connection`) used by the engine,
+planner and probe.
 
-Independent of ontology/probe.py, which is a compile-time validation prober
-with its own short-lived in-memory connection — both share the same
-`DuckDBAttachConnector` objects, so a connector registered here (built-in or
-third-party entry point) is automatically validated at compile time too, with
-no separate code path to keep in sync.
-
-`config` values passed to `attach()` here must already have credentials
-resolved (registry.py's job) — this module never touches `${VAR}` templates.
-The Snowflake read-path symbols are re-exported for callers that import them
-from here (planner, tests)."""
+`config` values passed to `attach()` must already have credentials resolved —
+that is `registry.py`'s job; this module never touches `${VAR}` templates. The
+Snowflake read-path symbols are re-exported for callers that import them here.
+"""
 
 from __future__ import annotations
 

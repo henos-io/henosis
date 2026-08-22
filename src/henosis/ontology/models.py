@@ -669,9 +669,10 @@ class ObservationProperty(HenosisModel):
 
 
 class ActionParameter(HenosisModel):
-    """One declared input to an action verb. Kept deliberately small for the
-    prototype — a scalar type + whether it's required. Values are bound into
-    the action's `execute` statement as SQL literals (see engine.perform_action)."""
+    """One declared input to an action verb: a scalar type and whether it is
+    required. Values are bound into the action's `execute` statement as SQL
+    literals (see engine.perform_action).
+    """
 
     type: Literal["string", "integer", "float", "boolean"] = "string"
     required: bool = False

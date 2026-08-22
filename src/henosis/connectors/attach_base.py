@@ -3,23 +3,15 @@ implementation per connection `type` that DuckDB can register as a native
 catalog (sqlite, postgres, mysql, snowflake, ...), plus the two
 `AttachedConnection` shapes `planner.py` needs to build FROM clauses.
 
-Registered two ways: built-ins (`connectors/duckdb_ext.py`) and, for a
-type henosis doesn't ship, a third party's own package via a
-`pyproject.toml` entry point:
+Built-ins register in `connectors/duckdb_ext.py`; a third party registers its
+own via a `pyproject.toml` entry point:
 
     [project.entry-points."henosis.attach_connectors"]
     my_db = "my_package.connectors:MyDbConnector"
 
-mirroring `HenosisConnector`'s own registration exactly — adding a type is
-"write a class, register it," not an edit to `duckdb_ext.py`'s dispatch,
-`ontology/probe.py`'s validation tiers, and `registry.py`'s credential
-redaction set all at once (the three-places problem this module replaces).
-
-Not every source type fits this interface: it assumes ATTACH-as-a-catalog
-semantics (`alias.table` addressing), which genuinely covers relational
-databases but not table-function/view-registration-shaped sources like
-REST APIs — those stay on the separate Python fallback connector path,
-unaffected by this module.
+The interface assumes ATTACH-as-a-catalog semantics (`alias.table` addressing),
+which covers relational databases. Table-function and view-registration-shaped
+sources such as REST APIs use the Python fallback connector path instead.
 """
 
 from __future__ import annotations

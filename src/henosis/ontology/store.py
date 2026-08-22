@@ -1,27 +1,20 @@
-"""Read/write interface to `<project>/.henosis/ontology.duckdb`'s ontology
-tables — the only module that touches them directly. Owns all DDL and all
-SQL; compiler.py contains no SQL of its own and calls the `insert_*`
-functions here.
+"""Read/write interface to `<project>/.henosis/ontology.duckdb`'s ontology tables
+— the only module that touches them directly. Owns all DDL and all SQL;
+compiler.py calls the `insert_*` functions here.
 
-Two tiers, matters for `rebuild_ontology_schema`'s drop/create order
-(DuckDB has no FK CASCADE — dropping a table another table still REFERENCES
-raises a Catalog Error, verified empirically):
+Two tiers, which set `rebuild_ontology_schema`'s drop/create order (DuckDB has
+no FK CASCADE, so dropping a table another still REFERENCES raises a Catalog
+Error):
 
-- Root tables: `connections`, `entity_types`, `project_settings` — nothing
-  else they depend on. `project_settings` holds the one row of
-  Project-level config (currently just `security.secrets_backend` and its
-  Vault settings) that the engine session needs at ATTACH time without
-  re-parsing the project's YAML — mirrors why `connections` itself is
-  compiled once and re-read at query time instead.
-- Child tables: everything else in the ontology proper, each with a
-  `REFERENCES entity_types(name)` (and `entity_data_sources` additionally
-  `REFERENCES connections(name)`).
+- Root tables: `connections`, `entity_types`, `project_settings`.
+  `project_settings` holds the one row of Project-level config the engine
+  session needs at ATTACH time without re-parsing the project's YAML.
+- Child tables: everything else, each with a `REFERENCES entity_types(name)`,
+  and `entity_data_sources` additionally `REFERENCES connections(name)`.
 
-`sync_state`/`graph_nodes`/`graph_edges` are separate: `CREATE ... IF NOT
-EXISTS` only, never dropped by `rebuild_ontology_schema` — see
-`ensure_sync_and_graph_tables`. That split is the entire reason
-`sync_state` exists as its own table rather than a column on
-`entity_data_sources`.
+`sync_state`, `graph_nodes` and `graph_edges` are `CREATE ... IF NOT EXISTS`
+only and are never dropped by `rebuild_ontology_schema` — see
+`ensure_sync_and_graph_tables`.
 """
 
 from __future__ import annotations

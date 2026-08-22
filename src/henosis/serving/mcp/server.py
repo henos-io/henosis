@@ -1,26 +1,20 @@
-"""Wires `HenosisEngine` into a MCPServer server. Generic tools mirror the
-engine's own method names exactly (see `handlers.py`) rather than one tool
-per EntityType — the ontology is user-authored YAML with no fixed type
-vocabulary, so a fixed per-type tool surface can't be generated statically
-and would need regenerating (and reconnecting clients) on every recompile.
-`list_types`/`get_type` let the calling model discover valid `type` values
-and field paths instead.
+"""Wires `HenosisEngine` into an MCPServer server. Generic tools mirror the
+engine's own method names (see `handlers.py`) rather than one tool per
+EntityType: the ontology is user-authored YAML with no fixed type vocabulary,
+so a per-type tool surface cannot be generated statically and would need
+regenerating, and clients reconnecting, on every recompile. `list_types` and
+`get_type` let the calling model discover valid `type` values and field paths.
 
-Coverage: the query surface (get_entity, list_entities, count_entities,
+Covers the query surface (get_entity, list_entities, count_entities,
 search_entities, select, aggregate, get_facet_values, get_relationships,
 traverse, get_observations, get_latest_observation, get_entity_history,
-get_document, list_types, get_type) plus `perform_action`, which dispatches a declared
-action to the source system (henosis stores nothing itself). Deliberately
-excluded: connection introspection (list_connections/test_connection — ops
-surface), network_graph (widget-oriented, REST only), and admin/lifecycle
-(sync/graph_report).
+get_document, list_types, get_type) plus `perform_action`, which dispatches a
+declared action to the source system. Excluded: connection introspection
+(list_connections, test_connection), network_graph (REST only), and
+admin/lifecycle (sync, graph_report).
 
-The engine is opened once for the server's lifetime via MCPServer's
-lifespan hook (not per-call) — confirmed via `mcp.shared.memory`'s
-in-memory test harness that this is the SDK's actual first-class DI
-mechanism (`ctx.request_context.lifespan_context`), not something this
-module needs to reinvent with module-level globals or closures over a
-live engine instance.
+The engine is opened once for the server's lifetime via MCPServer's lifespan
+hook (`ctx.request_context.lifespan_context`), not per call.
 """
 
 from __future__ import annotations

@@ -1,18 +1,15 @@
-"""Document byte retrieval, by connection type — the extension seam for
-document stores.
+"""Document byte retrieval, by connection type.
 
-A *byte-store* connection holds document content rather than queryable
-rows, so it is never ATTACHed to DuckDB (registry.attach_all_connections
-skips types listed in READER_TYPES). Adding a new store (e.g. `s3`,
-`azure_blob`) means one entry here: a reader taking the connection's
-config and an already-template-resolved relative path, returning bytes.
-Credential handling for a future remote store follows the same rule as
-every connector: `${VAR}` templates resolved only at access time via
-security/credentials.py — never logged or persisted resolved.
+A byte-store connection holds document content rather than queryable rows, so
+it is never ATTACHed to DuckDB (`registry.attach_all_connections` skips types
+listed in `READER_TYPES`). Adding a store means one reader here, taking the
+connection config and an already-template-resolved relative path and returning
+bytes. `${VAR}` templates resolve only at access time via
+`security/credentials.py`.
 
-Errors are deliberately engine-agnostic: readers raise FileNotFoundError
-(no document there) and ValueError (bad config / traversal / size); the
-engine maps them to the DocumentNotFound / ValueError catalogue entries.
+Readers raise `FileNotFoundError` (no document there) and `ValueError` (bad
+config, traversal, or size); the engine maps them to its `DocumentNotFound` and
+`ValueError` catalogue entries.
 """
 
 from __future__ import annotations

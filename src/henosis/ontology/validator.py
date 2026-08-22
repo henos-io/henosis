@@ -509,9 +509,9 @@ def _check_no_literal_credentials(
     project: Project | None, project_doc: ParsedDocument | None
 ) -> list[ValidationIssue]:
     """Warns loudly if a connection config appears to contain a literal
-    credential: flags any field whose *name* looks credential-shaped and
-    whose *value* isn't a ${VAR} template. Deliberately excludes `auth` (an
-    auth *scheme* name like "kerberos", not a secret value).
+    credential: flags any field whose *name* looks credential-shaped and whose
+    *value* isn't a ${VAR} template. Excludes `auth`, which names an auth scheme
+    such as "kerberos" rather than holding a secret value.
     """
     if project is None or project_doc is None:
         return []

@@ -1,17 +1,12 @@
-"""Tier-1/2 worker entry point: `python -m henosis.components.component_runner`.
+"""Worker entry point: `python -m henosis.components.component_runner`.
 
 Reads a `ComponentJob` as JSON on stdin, reconstructs the `ComponentContext`
-locally (the context constructs its *own* read-only engine from the compiled
-ontology store), runs the component, and writes a `ComponentResult` as JSON on
-stdout. This is exactly what `InProcessLauncher` does — same context, same
-handler — only in a separate process/venv/container. That identity is why an
-isolation tier is a launcher swap, not a code change.
+locally, runs the component, and writes a `ComponentResult` as JSON on stdout.
 
 The project directory comes from `HENOSIS_PROJECT_DIR`; an optional
 `HENOSIS_COMPONENT_OUTPUT_ROOT` overrides where owned stores are written.
-Because component resolution here goes through the `henosis.components`
-entry-point group, the component must be installed in this process's
-environment (the whole point of tier 1 — its own dependency set).
+Component resolution goes through the `henosis.components` entry-point group,
+so the component must be installed in this process's environment.
 """
 
 from __future__ import annotations
