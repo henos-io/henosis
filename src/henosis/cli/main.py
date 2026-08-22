@@ -40,7 +40,7 @@ def _root(
         help="Show the installed henosis version and exit",
     ),
 ) -> None:
-    """henosis — an open-source asset intelligence context framework."""
+    """henosis — an open-source context engine for physical assets."""
 
 
 app.command("init")(init_command)

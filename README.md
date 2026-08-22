@@ -34,7 +34,7 @@ henosis defines these roles up front. It knows that a location belongs on a map 
 an observation belongs on a timeline, so the same model can power visual tools,
 APIs, and agent workflows without rebuilding that meaning for every interface.
 
-## Three surfaces, one model
+## One model, three interfaces
 
 The same compiled model is served three ways, so a person, an application, and an AI
 agent all reason over exactly the same context:
@@ -91,8 +91,8 @@ henosis sits *on top of* your data foundation — it doesn't replace the work be
 - **Not a dashboard.** The Canvas is a surface onto the model, not the point. The
   value is the shared model underneath, not the charts on top.
 - **Not a generic data catalogue or ontology.** It doesn't just document where data
-  lives or model everything as nodes and edges — it's a live, queryable, opinionated
-  model of your assets that people and agents can act on.
+  lives or model everything as nodes and edges — the roles are typed up front, so
+  it's a live, queryable model of your assets that people and agents can act on.
 
 Your systems of record stay authoritative; henosis stores schema and routing only,
 never your data.
