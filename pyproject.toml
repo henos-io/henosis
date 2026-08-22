@@ -1,38 +1,51 @@
 [project]
 name = "henosis-engine"
 version = "0.1.0"
-description = "An open-source asset intelligence context framework."
+description = "An open-source context engine for physical assets."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Chris Bouras", email = "chris.bouras@henos.io" }]
+keywords = [
+    "ontology",
+    "knowledge-graph",
+    "asset-management",
+    "digital-twin",
+    "mcp",
+    "model-context-protocol",
+    "data-federation",
+    "duckdb",
+    "historian",
+    "industrial",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Database",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
 requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.7",
     "pyyaml>=6.0",
     "duckdb>=1.0",
     "typer>=0.12",
-    # Required by DuckDB's Python client to convert TIMESTAMPTZ columns
-    # (sync_state.last_sync_at, graph_edges.valid_from/valid_to) to Python
-    # datetimes on fetch — not imported directly by henosis code.
     "pytz",
-    # Floored at 2.0: `mcp.server.mcpserver` (1.x called it fastmcp.FastMCP)
-    # doesn't exist in 1.x, so a lower floor resolves to an import error.
     "mcp>=2",
     "fastapi>=0.115",
     "uvicorn>=0.30",
-    # Common Expression Language — the selection-language evaluator
-    # (SELECTION_LANGUAGE.md). Non-Turing-complete/bounded by design, so it fits
-    # the scope-discipline principle; henosis registers domain functions
-    # (has_obs/latest/avg) and does the SQL-vs-per-entity split. Isolated in
-    # engine/selection.py so the impl can be swapped (e.g. for cel-expr-python).
     "common-expression-language>=0.7",
-    # REST source + action HTTP: dlt's RESTClient (dlt.sources.helpers.rest_client)
-    # is used CLIENT-ONLY — its paginators + auth strategies drive the built-in
-    # `rest` connector and REST action dispatch. dlt's pipeline/destination path
-    # (which persists data) MUST NEVER be imported — that would breach Principle I
-    # (federation, no instance storage). Enforced by tests/unit/test_dlt_import_boundary.py.
     "dlt>=1.4",
-    # The Python-fallback connector (connectors/rest.py) materializes fetched
-    # JSON rows as an Arrow RecordBatch that DuckDB registers as a session-scoped
-    # in-memory view (con.register) — the source-agnostic query surface the
-    # planner reads. duckdb's Arrow interop needs pyarrow present at runtime.
     "pyarrow>=14",
 ]
 
@@ -44,8 +57,6 @@ dev = [
     "mypy",
     "types-pyyaml",
     "httpx>=0.27",
-    # Powers the optional `owl` extra below (RDF/OWL/SHACL export); in dev so
-    # tests/unit/ontology/test_owl_export.py runs without the extra installed.
     "rdflib>=7.0",
 ]
 
@@ -56,34 +67,15 @@ Repository = "https://github.com/henos-io/henosis"
 Issues = "https://github.com/henos-io/henosis/issues"
 
 [project.optional-dependencies]
-# `henosis export --owl` — an RDF/OWL + SHACL interop view of the compiled
-# ontology taxonomy. Deliberately NOT a core dependency (Principle VI, lean
-# core): rdflib is only needed by those who want the export, installed via
-#   pip install henosis-engine[owl]
-# cmd_export.py lazy-imports rdflib and prints an install hint if it's absent.
 owl = [
     "rdflib>=7.0",
 ]
-# The `snowflake` connection type (connectors/duckdb_ext.py). Deliberately NOT
-# a core dependency (Principle VI, lean core): only projects binding a Snowflake
-# warehouse need the driver, installed via
-#   pip install henosis-engine[snowflake]
-# SnowflakeConnector.attach lazy-imports it and raises a clear OSError with this
-# hint if it is absent. The connector fetches pushed native SQL as Arrow and
-# registers it as a local DuckDB relation — the extension is never in the query
-# path (its projection-pushdown segfaults), so no DuckDB `snowflake` extension.
-# The `[pandas]` extra pulls snowflake-connector-python's Arrow result bridge
-# (pyarrow) — required by `cursor.fetch_arrow_all()`, which the connector uses to
-# register results as local DuckDB relations. Without it the driver raises
-# "Missing optional dependency: pandas" at fetch time.
 snowflake = [
     "snowflake-connector-python[pandas]>=3.0",
 ]
 
 [project.scripts]
 henosis = "henosis.cli.main:main"
-# Alias matching the distribution name, so `uvx henosis-engine --help` works
-# without `--from` (uvx looks for a command named after the package).
 henosis-engine = "henosis.cli.main:main"
 
 [build-system]
@@ -93,8 +85,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/henosis"]
 
-# Ships the example templates (henosis/_examples/…) so `henosis init` works
-# from an installed wheel. File list: src/henosis/scaffold/catalog.py.
 [tool.hatch.build.targets.wheel.hooks.custom]
 path = "hatch_build.py"
 
@@ -106,11 +96,7 @@ target-version = "py311"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.per-file-ignores]
-# typer.Option(...)/typer.Argument(...) as a parameter default is the
-# framework's own idiom, not the mutable-default-argument bug B008 flags.
 "src/henosis/cli/*.py" = ["B008"]
-# Depends(...) as a parameter default is FastAPI's own DI idiom, same
-# reasoning as typer.Option above.
 "src/henosis/serving/api/routes/*.py" = ["B008"]
 
 [tool.mypy]
@@ -121,24 +107,14 @@ strict = false
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-# snowflake-connector-python is an optional dependency (the `snowflake` extra),
-# lazy-imported in connectors/duckdb_ext.py. It ships no type stubs and is not
-# installed in the lean dev/CI env, so mypy can't resolve it — the connector
-# guards the import and raises a clear OSError when the package is absent.
 module = ["snowflake.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# pyarrow ships no type stubs and no py.typed marker. It is a runtime
-# dependency (duckdb's Arrow interop — see the `pyarrow` entry above), not an
-# optional one, so this silences an unfixable import error rather than hiding
-# a missing install.
 module = ["pyarrow.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# Build backend — only ever installed in the isolated build env, so mypy
-# can't resolve hatch_build.py's import.
 module = ["hatchling.*"]
 ignore_missing_imports = true
 
