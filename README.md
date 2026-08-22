@@ -213,6 +213,12 @@ serving, CLI, dev explorer, and the Canvas (in `henosis-canvas`) are built and
 verified against the worked example; APIs may still change before a tagged
 release.
 
+## Security
+
+The engine ships no built-in authentication — `serve` binds to `127.0.0.1`, and
+anything reachable beyond localhost needs auth and TLS in front of it. To report
+a vulnerability, see [SECURITY.md](SECURITY.md).
+
 ## License
 
 [MIT License](LICENSE).
