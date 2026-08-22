@@ -205,8 +205,6 @@ def _check_relationship_targets(
             base = (
                 f"{doc_by_name[name].source_path}#/EntityType[{name}]/relationships/{rel_name}"
             )
-            # Every declared target (one, or several when polymorphic) must
-            # resolve to a concrete EntityType.
             for target in rel.targets:
                 target_et = entity_types.get(target)
                 if target_et is None:
@@ -242,7 +240,7 @@ def _check_polymorphic_binding(
     PRESENT (bare FK values need a prefix to become entity ids)."""
     ds = getattr(et, "data_source", None)
     binding = ds.relationships.get(rel_name) if ds is not None else None
-    if binding is None:  # hand-authored-only relationship (graph-store synced)
+    if binding is None:
         return []
     prefix_attr = "id_prefix" if hasattr(binding, "column") else "via_to_prefix"
     has_prefix = getattr(binding, prefix_attr, None) is not None
@@ -273,14 +271,10 @@ def _check_polymorphic_binding(
 def _check_derived_from_inverse_refs(
     entity_types: dict[str, EntityType], doc_by_name: dict[str, ParsedDocument]
 ) -> list[ValidationIssue]:
-    # (target_type, inverse_name) -> source_type
     inverse_index: dict[tuple[str, str], str] = {}
     for name, et in entity_types.items():
         for rel in et.relationships.values():
             if rel.inverse:
-                # A polymorphic relationship declares the same inverse for every
-                # target — index each so a reverse-traversal input resolves from
-                # whichever target type owns it.
                 for target in rel.targets:
                     inverse_index[(target, rel.inverse)] = name
 
@@ -632,7 +626,6 @@ def _check_actions(
     subject type to anchor against."""
     issues: list[ValidationIssue] = []
 
-    # (name, decl, owner_type, path) for every action, entity-scoped + top-level.
     all_actions: list[tuple[str, ActionDecl, str | None, str]] = []
     for name, et in entity_types.items():
         for a_name, decl in et.actions.items():

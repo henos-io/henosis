@@ -111,13 +111,6 @@ def _ensure_attached(
         attached[conn_name] = result
         return result
     except (duckdb.Error, OSError, CredentialError) as e:
-        # OSError is the native-driver connection-failure contract (Snowflake:
-        # missing snowflake-connector-python, or an unreachable account); a
-        # best-effort tier turns it into a warning, same as an ATTACH duckdb.Error.
-        # CredentialError's message names the missing env var, never a resolved
-        # secret value — it is raised before resolution succeeds, so it is safe to
-        # include verbatim. See connectors/registry.py for the duckdb.Error case,
-        # which can echo a resolved secret and is redacted there.
         severity: Literal["error", "warning"] = (
             "error" if connector.probe_tier == "required" else "warning"
         )
@@ -247,10 +240,6 @@ def _probe_rest_source(
             )
         ]
 
-    # Reachability is proven by the sample fetch itself; a base-URL liveness GET
-    # is unreliable because many API roots legitimately 404. A connection/HTTP
-    # failure here is a warning (best-effort tier); requests' errors subclass
-    # OSError, so the one except covers unreachable, refused, and HTTP-error.
     try:
         sample = connector.sample(entity_type_name, max_pages=1)
     except (ConnectorError, OSError) as e:
@@ -307,10 +296,7 @@ def probe_expressions(
             for section, ds in et.iter_data_sources():
                 conn_def = project.connections.get(ds.connection)
                 if conn_def is None:
-                    continue  # already reported by _check_connection_references
-                # REST sources are fetched, not ATTACHed — probe reachability and
-                # mapped-field presence over an HTTP sample rather than an expr
-                # SELECT (best-effort tier: network failures are warnings).
+                    continue
                 if isinstance(ds, EntityDataSource) and ds.rest is not None:
                     issues += _probe_rest_source(ds, conn_def, project_dir, et.name, backend)
                     continue

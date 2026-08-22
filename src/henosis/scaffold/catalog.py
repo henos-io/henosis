@@ -9,8 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# Everything a scaffolded project regenerates: seeded sources, the compiled
-# ontology, component-owned stores.
 PROJECT_GITIGNORE = """\
 data/
 .henosis/
@@ -79,7 +77,6 @@ ENERGY_DISTRIBUTOR = Example(
     docs=("README.md",),
 )
 
-# Only self-contained examples — ones that seed and run with no external input.
 EXAMPLES: tuple[Example, ...] = (COOPER_BASIN, ENERGY_DISTRIBUTOR)
 
 

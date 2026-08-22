@@ -32,7 +32,7 @@ def apply_format(result: Any, fmt: str) -> Any:
     row-shaped dict) returns the input unchanged / falls back with a note."""
     if fmt == _JSON or not isinstance(result, dict):
         return result
-    if "error" in result:  # structured error dicts pass through untouched
+    if "error" in result:
         return result
     extracted = _extract_rows(result)
     if extracted is None:
@@ -45,9 +45,6 @@ def apply_format(result: Any, fmt: str) -> Any:
     return {**scalars, "format": fmt, "row_key": list_key, "columns": columns, "rows": body}
 
 
-# --- shape classification ----------------------------------------------------
-
-
 def _extract_rows(result: dict[str, Any]) -> tuple[str, list[dict[str, Any]]] | None:
     """A result is row-shaped iff it has EXACTLY ONE key whose value is a list.
     Returns (key, rows) or None. Two lists (nodes+edges) or zero lists are not
@@ -57,14 +54,9 @@ def _extract_rows(result: dict[str, Any]) -> tuple[str, list[dict[str, Any]]] | 
         return None
     key = list_keys[0]
     rows = result[key]
-    # An empty list is still a (0-row) table; a list of non-dict scalars is
-    # wrapped into a single "value" column.
     if rows and not all(isinstance(r, dict) for r in rows):
         rows = [{"value": r} for r in rows]
     return key, rows
-
-
-# --- flattening --------------------------------------------------------------
 
 
 def _flatten(row: dict[str, Any], prefix: str = "") -> dict[str, Any]:
@@ -89,9 +81,6 @@ def _columns(rows: list[dict[str, Any]]) -> list[str]:
     return list(seen)
 
 
-# Decimal places kept for float cells in the compact (tsv/md) formats, which
-# trim a long float tail (82.45678913… → 82.4568). The json path is byte-exact
-# and never passes through _cell.
 _COMPACT_DECIMALS = 4
 
 
@@ -116,9 +105,6 @@ def _round_float(x: float) -> str:
     return f"{r:.{_COMPACT_DECIMALS}f}".rstrip("0").rstrip(".")
 
 
-# --- writers -----------------------------------------------------------------
-
-
 def _to_tsv(columns: list[str], rows: list[dict[str, Any]]) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf, dialect="excel-tab", lineterminator="\n")
@@ -129,7 +115,6 @@ def _to_tsv(columns: list[str], rows: list[dict[str, Any]]) -> str:
 
 
 def _to_md(columns: list[str], rows: list[dict[str, Any]]) -> str:
-    # Unpadded: no per-column width alignment — just single spaces.
     def line(cells: list[str]) -> str:
         return "| " + " | ".join(cells) + " |"
 
@@ -140,8 +125,6 @@ def _to_md(columns: list[str], rows: list[dict[str, Any]]) -> str:
 
 
 def _md_escape(text: str) -> str:
-    # A literal pipe would break the column split; escape it. Newlines become
-    # spaces so a cell stays on one row.
     return text.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
 
 

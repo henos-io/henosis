@@ -52,7 +52,7 @@ def compile_command(
 
     proj, entity_types = extract_project_and_entity_types(docs)
     actions = extract_actions(docs)
-    assert proj is not None  # guaranteed by result.ok: a Project doc must have parsed
+    assert proj is not None
 
     ontology_path = default_ontology_path(project)
     compile_result = compile_project(proj, entity_types, ontology_path, actions)

@@ -51,16 +51,10 @@ def attach_all_connections(
 
     attached: dict[str, AttachedConnection] = {}
     for info in store.list_connections(con):
-        # Byte-store connections (documents.READER_TYPES, e.g. `file`) hold
-        # document content, not queryable rows — nothing to ATTACH; they're
-        # consumed by engine.get_document via connectors/documents.py.
         if info.connection_type in documents.READER_TYPES:
             continue
         connector = duckdb_ext.get_connector(info.connection_type)
         if connector is None:
-            # Not an ATTACH-catalog type — try the Python-fallback (fetch +
-            # view-registration) path (REST today). Its rows materialise lazily
-            # at query time, so attach only builds the authenticated client.
             fallback_cls = rest.get_fallback_connector(info.connection_type)
             if fallback_cls is not None:
                 resolved_config = _resolve_or_raise(info.config, backend, info.name)
@@ -85,9 +79,6 @@ def attach_all_connections(
         try:
             attached[info.name] = connector.attach(con, info.name, resolved_config, project_dir)
         except (duckdb.Error, OSError) as e:
-            # OSError is the native-driver connection-failure contract (e.g.
-            # Snowflake: missing snowflake-connector-python, bad credentials, or
-            # an unreachable account), the same shape round_trip_check raises.
             if connector.embeds_credentials_in_errors:
                 logger.error(
                     "failed to attach connection %r (%s): %s",
@@ -113,8 +104,6 @@ def test_connection(
     if info is None:
         raise ConnectionNotFound(f"no connection named {name!r} is declared")
 
-    # Byte-store connections (document readers) have no DuckDB connector to
-    # probe — their health is simply whether the base directory resolves.
     if info.connection_type in documents.READER_TYPES:
         start = time.monotonic()
         base = Path(str(info.config.get("path", "")))

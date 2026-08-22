@@ -26,8 +26,6 @@ from henosis.connectors.attach.snowflake import (
 from henosis.connectors.attach.sqlite import SqliteConnector
 from henosis.connectors.attach_base import DuckDBAttachConnector
 
-# The built-in connectors, in registration order. Adding a built-in type =
-# add its module in this package and append an instance here.
 BUILTIN_CONNECTORS: tuple[DuckDBAttachConnector, ...] = (
     SqliteConnector(),
     PostgresConnector(),

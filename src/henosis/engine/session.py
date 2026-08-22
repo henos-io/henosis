@@ -24,16 +24,9 @@ from henosis.ontology import store
 class EngineSession:
     con: duckdb.DuckDBPyConnection
     attached: dict[str, AttachedConnection]
-    # Anchors relative byte-store paths (connectors/documents.py) the same
-    # way attach_all_connections anchors relative DB/file paths.
     project_dir: Path
 
     def close(self) -> None:
-        # Tear down each attached connection (e.g. a Snowflake native-driver
-        # session unregistering its views and closing the warehouse session)
-        # BEFORE the DuckDB connection — an override may still need to touch it
-        # (con.unregister). A misbehaving close() must not block the others or
-        # leak the DuckDB connection.
         for attached in self.attached.values():
             try:
                 attached.close()
@@ -43,8 +36,6 @@ class EngineSession:
 
 
 def open_session(project_dir: Path, *, read_only: bool = True) -> EngineSession:
-    # Serving opens ontology read-only (it never mutates the store). `henosis
-    # sync` opens it writable to materialise the graph tables.
     con = store.open_store(store.default_ontology_path(project_dir), read_only=read_only)
     try:
         attached = registry.attach_all_connections(con, project_dir)

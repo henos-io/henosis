@@ -13,11 +13,6 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 
 _STATIC_DIR = Path(__file__).parent / "static"
-# The explorer is a dev surface served straight off the source tree, so an
-# edited asset must show up on the next refresh. StaticFiles sends only
-# etag/last-modified, and with no cache-control a browser may reuse a cached
-# main.js/main.css *without revalidating* (heuristic freshness) — which shows
-# up as new markup driven by stale styles and script.
 _NO_STORE = "no-store, must-revalidate"
 
 
@@ -41,8 +36,6 @@ def register(app: FastAPI) -> None:
             _STATIC_DIR / "index.html", headers={"Cache-Control": _NO_STORE}
         )
 
-    # The base URL is what the README and `henosis init` tell people to open,
-    # so it lands on the explorer rather than a bare 404.
     @app.get("/", include_in_schema=False)
     def _root() -> RedirectResponse:
         return RedirectResponse("/explorer")

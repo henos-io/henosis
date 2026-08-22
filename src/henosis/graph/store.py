@@ -14,12 +14,6 @@ def delete_nodes_for_type(con: duckdb.DuckDBPyConnection, entity_type: str) -> N
     con.execute("DELETE FROM graph_nodes WHERE entity_type = ?", [entity_type])
 
 
-# Streaming sync stages each scan batch into a constraint-free TEMP table (bulk
-# appends, prefix built in SQL, no per-batch dedup) and flushes once at the end
-# with a single DISTINCT + ON CONFLICT insert into the real table. Memory stays
-# bounded to one batch — the stage spills to disk.
-
-
 def stage_nodes(
     con: duckdb.DuckDBPyConnection, stage: str, src: str, id_prefix: str, id_col_sql: str
 ) -> None:

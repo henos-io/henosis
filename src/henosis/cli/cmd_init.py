@@ -16,8 +16,6 @@ from henosis.cli.cmd_sync import sync_command
 from henosis.cli.progress import phase
 from henosis.scaffold import EXAMPLES, Example, TemplateNotFound, by_slug, scaffold
 
-# Seed, compile, sync — the work `init` does after scaffolding. Scaffolding
-# itself is instant and reports its own line, so it is not a numbered step.
 _STEPS = 3
 
 
@@ -33,16 +31,12 @@ def _print_catalog() -> None:
 
 def _run_seed(example: Example, project_dir: Path) -> None:
     assert example.seed_script is not None
-    # own_output: the seed script is a subprocess reporting its own phases.
     with phase(
         f"seeding — {example.seed_script} builds this example's stand-in source systems",
         index=1,
         total=_STEPS,
         own_output=True,
     ):
-        # cwd = the project dir: seed scripts resolve fixtures and sibling
-        # imports relative to themselves. Output is inherited so progress
-        # shows live.
         completed = subprocess.run(  # noqa: S603 - fixed argv, no shell
             [sys.executable, example.seed_script],
             cwd=project_dir,

@@ -45,15 +45,10 @@ if TYPE_CHECKING:
 
     from henosis.ontology.models import Project
 
-# henosis's own vocabulary namespace — carries the built-in base classes and
-# the annotation properties for concepts outside standard OWL/SHACL.
 HEN = Namespace("https://henosis.dev/ns#")
 
-# Default per-project namespace base; overridable via `base_iri`.
 _DEFAULT_BASE = "https://henosis.dev/o/"
 
-# henosis property `type:` / `value_type:` → XSD datatype. `float` maps to
-# xsd:double (SQL/DuckDB DOUBLE); enum and geometry are handled specially.
 _XSD_FOR = {
     "string": XSD.string,
     "integer": XSD.integer,
@@ -63,8 +58,6 @@ _XSD_FOR = {
     "datetime": XSD.dateTime,
 }
 
-# rdfs:comment for the built-in base classes, so the emitted upper ontology
-# is self-describing.
 _BUILTIN_COMMENTS = {
     "PhysicalAsset": "A thing in the world with physical presence.",
     "Location": "A place; can be a point, area, or hierarchical container.",
@@ -132,7 +125,6 @@ def build_graphs(
     _bind_prefixes(onto, ns)
     _bind_prefixes(shapes, ns)
 
-    # Ontology header.
     onto_iri = URIRef(base.rstrip("#"))
     onto.add((onto_iri, RDF.type, OWL.Ontology))
     if project.description:
@@ -160,7 +152,6 @@ def _emit_builtins(onto: Graph, entity_types: dict[str, EntityType]) -> None:
         onto.add((cls, HEN.abstract, Literal(True)))
         if name in _BUILTIN_COMMENTS:
             onto.add((cls, RDFS.comment, Literal(_BUILTIN_COMMENTS[name])))
-    # Event reserves `occurred_at` on every subtype.
     if "Event" in referenced:
         occurred = HEN["Event.occurred_at"]
         onto.add((occurred, RDF.type, OWL.DatatypeProperty))
@@ -181,7 +172,6 @@ def _emit_class(
     if et.abstract:
         onto.add((cls, HEN.abstract, Literal(True)))
 
-    # Identity + state → datatype properties. Uniqueness → owl:hasKey.
     for prop_name, prop in _effective_identity(et).items():
         p = _datatype_property(onto, et, prop_name, prop.type, ns, values=prop.values)
         if prop.unit:
@@ -194,19 +184,15 @@ def _emit_class(
         if sprop.derived_from is not None:
             onto.add((p, HEN.derived, Literal(True)))
 
-    # Observations → time-series datatype properties, marked as such (their
-    # values are federated, never materialized into the RDF graph).
     for prop_name, obs in et.observations.items():
         p = _datatype_property(onto, et, prop_name, obs.value_type, ns)
         onto.add((p, HEN.observation, Literal(True)))
         if obs.unit:
             onto.add((p, HEN.unit, Literal(obs.unit)))
 
-    # Relationships → object properties.
     for rel_name, rel in et.relationships.items():
         _emit_object_property(onto, et, rel_name, rel, ns, entity_types)
 
-    # Documents → object properties to hen:Document.
     for doc_name, doc in et.documents.items():
         p = ns[f"{et.name}.{doc_name}"]
         onto.add((p, RDF.type, OWL.ObjectProperty))
@@ -258,7 +244,7 @@ def _emit_object_property(onto, et, rel_name, rel, ns, entity_types) -> None:
     target_iris = [_class_iri(t, ns, entity_types) for t in rel.targets]
     if len(target_iris) == 1:
         onto.add((p, RDFS.range, target_iris[0]))
-    else:  # polymorphic → owl:unionOf
+    else:
         union = BNode()
         onto.add((union, RDF.type, OWL.Class))
         onto.add((union, OWL.unionOf, _rdf_list(onto, target_iris)))
@@ -269,8 +255,6 @@ def _emit_object_property(onto, et, rel_name, rel, ns, entity_types) -> None:
     if rel.kind:
         onto.add((p, HEN.kind, Literal(rel.kind)))
 
-    # Inverse — best effort: resolvable only for a monomorphic target whose
-    # type declares the named inverse relationship (otherwise kept as a hint).
     if rel.inverse:
         if not rel.is_polymorphic and rel.targets[0] in entity_types:
             target_et = entity_types[rel.targets[0]]
@@ -316,7 +300,7 @@ def _emit_shape(
         target_iris = [_class_iri(t, ns, entity_types) for t in rel.targets]
         if len(target_iris) == 1:
             shapes.add((ps, SH["class"], target_iris[0]))
-        else:  # sh:or ( [sh:class A] [sh:class B] )
+        else:
             alts = []
             for iri in target_iris:
                 alt = BNode()

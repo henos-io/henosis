@@ -17,8 +17,6 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
     from henosis.engine.engine import HenosisEngine
 
 
-# Engine methods that mutate a source system. The read-only facade denies exactly
-# this set, so one action can never recurse into another.
 _WRITE_METHODS = frozenset({"perform_action"})
 
 
@@ -69,7 +67,7 @@ class ComponentResult:
     """
 
     run_id: str
-    status: str  # "completed" | "running" | "failed"
+    status: str
     output_store: str | None = None
     rows_written: int | None = None
     message: str | None = None
@@ -170,8 +168,6 @@ class ComponentContext:
         self.project_dir = project_dir
         self._engine = engine
         self._owns_engine = False
-        # Component-owned stores live under the project by default; a store
-        # name maps to `<output_root>/<store>.parquet`.
         self._output_root = output_root or (project_dir / "components")
 
     def open_engine(self, *, read_only: bool = True) -> ReadOnlyEngine:

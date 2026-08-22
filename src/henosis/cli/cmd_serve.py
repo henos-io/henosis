@@ -37,8 +37,6 @@ def serve_command(
     if stdio:
         if mcp:
             raise typer.BadParameter("--stdio and --mcp are mutually exclusive")
-        # stdout is the MCP JSON-RPC stream once run_server() takes over —
-        # startup diagnostics must go to stderr instead.
         typer.echo(f"starting henosis MCP server for {project} (stdio transport)", err=True)
         run_server(project)
         return

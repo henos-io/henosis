@@ -36,14 +36,11 @@ from henosis.connectors.fallback_base import (
 )
 from henosis.engine.types import ConnectorError
 
-if TYPE_CHECKING:  # pyarrow is a transitive (duckdb) dep; keep the import lazy.
+if TYPE_CHECKING:
     import pyarrow as pa
 
 _DEFAULT_TIMEOUT_SECONDS = 15
 
-# PI Web API summary types keyed by the henosis aggregation name — used when a
-# resolution/aggregation is requested (slice 2). `last`/`first` map to the
-# recorded-value endpoints instead.
 _PI_SUMMARY_TYPE = {
     "avg": "Average",
     "min": "Minimum",
@@ -75,8 +72,6 @@ def _apply_auth(session: requests.Session, config: dict[str, Any], name: str) ->
             raise ConnectorError(f"pi_web_api connection {name!r} auth 'bearer' requires a 'token'")
         session.headers["Authorization"] = f"Bearer {token}"
         return
-    # `kerberos` is a real PI mode but needs requests_kerberos (optional dep);
-    # surface a clear error rather than silently downgrading auth.
     raise ConnectorError(
         f"pi_web_api connection {name!r} auth {auth!r} is unsupported "
         f"(expected one of basic / bearer / none)"
@@ -146,8 +141,6 @@ class PiWebApiConnector(HenosisConnector):
         resp.raise_for_status()
         items = resp.json().get("Items", [])
         if not items:
-            # User-facing message stays clean; the offending tag is kept on
-            # `cause` so a misconfigured binding is still diagnosable from logs.
             raise ConnectorError(
                 "No Data Available", cause=LookupError(f"PI point not found: {tag!r}")
             )
@@ -209,9 +202,6 @@ class PiWebApiConnector(HenosisConnector):
         raw_id = entity_id.split(":", 1)[-1].replace("-", "_").upper()
         return template.replace("{entity_id}", raw_id)
 
-    # --- HenosisConnector entity-source surface: not applicable to PI ---------
-    # PI is an observation-only source — entities and relationships come from the
-    # asset registry, not the historian. These raise rather than serve rows.
 
     def fetch(self, request: FetchRequest) -> pa.RecordBatch:
         raise ConnectorError(
@@ -236,6 +226,6 @@ def _numeric_value(item: dict[str, Any]) -> float | None:
     if item.get("Good") is False:
         return None
     raw = item.get("Value")
-    if isinstance(raw, dict):  # a digital state, not a number
+    if isinstance(raw, dict):
         raw = raw.get("Value")
     return float(raw) if isinstance(raw, (int, float)) else None

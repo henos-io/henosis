@@ -81,7 +81,6 @@ def connection_config(conn: Connection) -> dict[str, Any]:
     `ontology/probe.py`'s compile-time attach path so probe-time and
     runtime (`store.list_connections`) configs are guaranteed identical
     in shape, not just similar."""
-    # connection_type has its own column — don't duplicate `type` in config.
     return conn.model_dump(mode="json", exclude={"type"}, exclude_none=True)
 
 
@@ -290,8 +289,6 @@ def _action_row(
             p_name: p.model_dump(mode="json", exclude_none=True)
             for p_name, p in action.parameters.items()
         },
-        # by_alias so Form B's `from` field serialises under its YAML key,
-        # matching how derived_from inputs are stored.
         inputs={
             i_name: spec.model_dump(mode="json", by_alias=True, exclude_none=True)
             for i_name, spec in action.inputs.items()
@@ -311,7 +308,7 @@ def _compile_actions(con, et: EntityType) -> None:
             subject_required = True
         else:
             targets = action.subject.target_types()
-            subject_target = targets or None  # [] (target: None) → any concrete type
+            subject_target = targets or None
             subject_required = action.subject.required
         store.insert_action(
             con,
@@ -373,10 +370,6 @@ def _compile_data_sources(con, et: EntityType) -> int:
     for section, binding in et.iter_data_sources():
         column_mapping = _serialize_column_mapping(binding.columns)
         if isinstance(binding, EntityDataSource):
-            # A rest binding has no `table`; its collection path is the stable
-            # key the engine registers the fetched in-memory view under and the
-            # planner's from_clause looks up (source_table). See store.py's
-            # entity_data_sources.rest column + connectors/rest.py.
             rest = binding.rest or {}
             source_table = binding.table if binding.table is not None else rest["collection"]
             store.insert_entity_data_source(
@@ -395,7 +388,7 @@ def _compile_data_sources(con, et: EntityType) -> int:
                     rest=binding.rest,
                 ),
             )
-        else:  # SectionOverrideDataSource — no id_column/id_prefix/relationships
+        else:
             assert isinstance(binding, SectionOverrideDataSource)
             store.insert_entity_data_source(
                 con,

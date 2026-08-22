@@ -52,9 +52,6 @@ def open_store(path: Path, *, read_only: bool = False) -> duckdb.DuckDBPyConnect
     try:
         return duckdb.connect(str(path), read_only=read_only)
     except duckdb.IOException as exc:
-        # DuckDB allows one writer per database file, so a running `henosis
-        # serve` blocks compile/sync. Its own error is a wall of lock detail —
-        # say what to do about it instead.
         if "lock" not in str(exc).lower():
             raise
         raise StoreLockedError(
@@ -63,10 +60,6 @@ def open_store(path: Path, *, read_only: bool = False) -> duckdb.DuckDBPyConnect
             f"only one writer per store."
         ) from exc
 
-
-# ---------------------------------------------------------------------------
-# DDL
-# ---------------------------------------------------------------------------
 
 _DDL_CONNECTIONS = """
 CREATE TABLE connections (
@@ -247,7 +240,6 @@ _DDL_GRAPH_INDEXES = (
     "CREATE INDEX IF NOT EXISTS idx_edges_to   ON graph_edges (to_id,   relationship)",
 )
 
-# Leaf-first for DROP, matching root-first CREATE order below in reverse.
 _CHILD_TABLES = (
     "entity_data_sources",
     "entity_properties",
@@ -296,11 +288,6 @@ def ensure_sync_and_graph_tables(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(_DDL_GRAPH_EDGES)
     for ddl in _DDL_GRAPH_INDEXES:
         con.execute(ddl)
-
-
-# ---------------------------------------------------------------------------
-# Write side — one row dataclass + insert_* function per table
-# ---------------------------------------------------------------------------
 
 
 def _dumps(value: dict[str, Any] | list[Any] | None) -> str | None:
@@ -476,7 +463,6 @@ class ActionRow:
     parameters: dict[str, Any] | None = None
     inputs: dict[str, Any] | None = None
     description: str | None = None
-    # Display-friendly name for UI action pickers; None → caller prettifies `name`.
     label: str | None = None
 
 
@@ -505,8 +491,6 @@ class RelationshipTypeRow:
     entity_type_name: str
     name: str
     target_type: str
-    # Full target list for a polymorphic relationship; None = monomorphic
-    # (targets() then falls back to [target_type]).
     target_types: tuple[str, ...] | None = None
     cardinality: str = "one"
     temporal: bool = True
@@ -561,7 +545,6 @@ class EntityDataSourceRow:
     relationship_mapping: dict[str, Any] | None = None
     valid_from_column: str | None = None
     valid_to_column: str | None = None
-    # REST source binding sub-block (None for ATTACH-catalog `table` sources).
     rest: dict[str, Any] | None = None
 
 
@@ -589,11 +572,6 @@ def insert_entity_data_source(con: duckdb.DuckDBPyConnection, row: EntityDataSou
             _dumps(row.rest),
         ],
     )
-
-
-# ---------------------------------------------------------------------------
-# Read side
-# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -634,8 +612,6 @@ class PrimaryBinding:
     config: dict[str, Any]
     valid_from_column: str | None = None
     valid_to_column: str | None = None
-    # REST source binding sub-block (None for ATTACH-catalog `table` sources).
-    # For a rest source, `source_table` holds the collection path.
     rest: dict[str, Any] | None = None
 
 
@@ -867,13 +843,6 @@ def resolve_relationship(
     )
 
 
-# ---------------------------------------------------------------------------
-# Ontology introspection (list_types/get_type) — pure reads, no connectors.
-# Reads whose shape matches a single table exactly reuse the write-side row
-# dataclasses above directly.
-# ---------------------------------------------------------------------------
-
-
 def list_entity_types(con: duckdb.DuckDBPyConnection) -> list[EntityTypeRow]:
     rows = con.execute(
         "SELECT name, extends, abstract, description FROM entity_types ORDER BY name"
@@ -1016,8 +985,6 @@ def resolve_inverse_relationship(
     full `PrimaryBinding` (FK column/id_prefix via `.relationship_mapping`,
     or `via_table` — unresolvable without the graph store).
     """
-    # Match monomorphic (target_type) or polymorphic (target appears in the
-    # target_types list) relationships whose declared inverse points back here.
     row = con.execute(
         f"SELECT {_RELATIONSHIP_TYPE_COLUMNS} FROM relationship_types "
         "WHERE inverse = ? AND (target_type = ? OR json_contains(target_types, ?)) LIMIT 1",

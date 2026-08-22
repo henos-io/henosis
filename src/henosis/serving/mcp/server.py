@@ -41,9 +41,6 @@ from henosis.serving.mcp import handlers
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)
 
-# Opt-in tabular output for the homogeneous-list tools. `json` is the default;
-# `tsv`/`md` re-serialise the row list to cut result tokens. Requesting a compact
-# format on a nested/graph/single tool falls back to JSON with a note.
 _Format = Literal["json", "tsv", "md"]
 
 _INSTRUCTIONS = (
@@ -108,11 +105,6 @@ _INSTRUCTIONS = (
     "caveat materially changes the answer."
 )
 
-# Instruction-block variants, selected by `_INSTRUCTIONS_ENV` on both the live
-# server and the bench's inspect_api driver:
-#   full    — the whole block.
-#   trimmed — intro + DISCOVER-FIRST only; drops the set-call and traverse prose.
-#   minimal — one line.
 _INSTRUCTIONS_ENV = "HENOSIS_MCP_INSTRUCTIONS"
 
 
@@ -128,10 +120,6 @@ def instructions_for(variant: str | None) -> str:
     return _INSTRUCTIONS
 
 
-# Tool-profile variants, selected by `_TOOL_PROFILE_ENV` the same way as the
-# instruction block. `lean` keeps discovery, select, direct lookups, graph and
-# latest-observation, and drops full time-series, history, documents, facets,
-# free-text search and actions. Default is `full`.
 _TOOL_PROFILE_ENV = "HENOSIS_MCP_TOOL_PROFILE"
 _LEAN_TOOLS = frozenset(
     {
@@ -194,8 +182,6 @@ def create_server(
             with HenosisEngine(project_dir) as engine:
                 yield AppContext(engine=engine)
 
-    # The instruction block is fixed for a server's lifetime; the variant comes
-    # from the server's env (see instructions_for).
     import os
 
     instructions = instructions_for(os.environ.get(_INSTRUCTIONS_ENV))
@@ -537,8 +523,6 @@ def run_server(project_dir: Path) -> None:
     """Serve MCP over stdio (the `serve --stdio` transport). For MCP over
     HTTP, the combined app in serving/api/app.py mounts this same tool
     surface at `/mcp` sharing the REST engine — see `create_app(with_mcp=)`."""
-    # Match the HTTP path (create_app): register project-declared components
-    # so `python`-form actions dispatch in this process too.
     from henosis.components import register_project_components
 
     register_project_components(project_dir)

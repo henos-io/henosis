@@ -16,10 +16,6 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-# ---------------------------------------------------------------------------
-# Shared constants
-# ---------------------------------------------------------------------------
-
 RESERVED_PROPERTY_NAMES = frozenset(
     {"type", "id", "external_ids", "metadata", "valid_from", "valid_to", "source", "t", "v"}
 )
@@ -50,11 +46,6 @@ class HenosisModel(BaseModel):
     model_config = ConfigDict(extra="forbid", validate_default=True)
 
 
-# ---------------------------------------------------------------------------
-# Project manifest
-# ---------------------------------------------------------------------------
-
-
 class ConnectionType(StrEnum):
     sqlite = "sqlite"
     postgres = "postgres"
@@ -65,9 +56,6 @@ class ConnectionType(StrEnum):
     mssql = "mssql"
     parquet_directory = "parquet_directory"
     csv = "csv"
-    # Geospatial HTTP sources read through DuckDB's `spatial` extension (GDAL
-    # OGR): `arcgis` = an ArcGIS MapServer/FeatureServer, `wfs` = an OGC WFS.
-    # Table-function-shaped like csv/parquet_directory (no ATTACH catalog).
     arcgis = "arcgis"
     wfs = "wfs"
     rest = "rest"
@@ -121,8 +109,6 @@ class ServeConfig(HenosisModel):
 class SecretsBackendName(StrEnum):
     env = "env"
     vault = "vault"
-    # Snowpark Container Services: resolves ${VAR} from Snowflake SECRET objects
-    # mounted into the engine container.
     snowflake = "snowflake"
 
 
@@ -149,10 +135,6 @@ class Project(HenosisModel):
     instances: InstancesConfig = Field(default_factory=InstancesConfig)
     serve: ServeConfig = Field(default_factory=ServeConfig)
     security: SecurityConfig = Field(default_factory=SecurityConfig)
-    # Project-local logic components, name → "module.path:ClassName", imported
-    # with the project directory on sys.path. Registers an in-repo, non-installed
-    # project's components into the serving process; a pip-installed deployment
-    # uses a `henosis.components` entry point instead. See components/registry.py.
     components: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("type")
@@ -196,12 +178,6 @@ class Project(HenosisModel):
                 f"component(s) must map to a 'module.path:ClassName' spec: {bad_specs}"
             )
         return v
-
-
-# ---------------------------------------------------------------------------
-# EntityType — identity / spatial / relationships / observations / state /
-# documents / lifecycle
-# ---------------------------------------------------------------------------
 
 
 class PropertyType(StrEnum):
@@ -248,12 +224,7 @@ class SpatialFrame(StrEnum):
 class SpatialConfig(HenosisModel):
     geometry: GeometryType
     frame: SpatialFrame = SpatialFrame.geographic
-    # geographic frame only; defaulted there, forbidden for local frames
-    # (a model-local coordinate system has no CRS by definition).
     crs: str | None = None
-    # local frame only — names the cardinality-one relationship on this
-    # EntityType whose target entity's model document defines the
-    # coordinate frame (e.g. a Defect positioned on its asset's 3D model).
     frame_of: str | None = None
 
     @model_validator(mode="after")
@@ -277,23 +248,11 @@ class Cardinality(StrEnum):
 
 
 class RelationshipDecl(HenosisModel):
-    # A single EntityType name, or a list for a POLYMORPHIC link whose
-    # instances may point at any of several types. With a list, the binding's
-    # FK/via_to column holds fully-qualified ids (each id's own prefix names
-    # its type) and omits id_prefix/via_to_prefix — see
-    # _validate_relationship_binding.
     target: str | list[str]
     cardinality: Cardinality = Cardinality.one
     temporal: bool = True
     inverse: str | None = None
-    # Semantic class of the link, declaration-level rather than a binding
-    # attribute. Optional; absent = an ordinary relationship. `network` marks a
-    # flow/conveyance path a Schematic widget can trace directionally, and is the
-    # only value any widget interprets. Free string.
     kind: str | None = None
-    # Instances also carry the *target's* pose (position + rotation) in
-    # *this* entity's local model/scene frame. Bound via the relationship
-    # binding's pose_column.
     pose: bool = False
     description: str | None = None
 
@@ -325,8 +284,6 @@ class RelationshipDecl(HenosisModel):
 
     @model_validator(mode="after")
     def _network_kind_wants_inverse(self) -> RelationshipDecl:
-        # A flow path is directional but should stay traversable both ways, so
-        # `kind: network` without an inverse warns rather than errors.
         if self.kind == "network" and self.inverse is None:
             warnings.warn(
                 f"relationship with kind: network to {self.target!r} declares no "
@@ -382,8 +339,6 @@ DocumentDataSourceField = Annotated[
 class DocumentDecl(HenosisModel):
     media_type: str
     cardinality: Cardinality = Cardinality.one
-    # Optional: omitted = declared but not retrievable yet (get_document
-    # raises FieldNotSupported).
     data_source: DocumentDataSourceField | None = None
 
 
@@ -398,9 +353,6 @@ class StateValueType(StrEnum):
     integer = "integer"
     boolean = "boolean"
     string = "string"
-
-
-# --- columns: bare column name vs. {expr: "..."} ---------------------------
 
 
 class ExprColumn(HenosisModel):
@@ -419,14 +371,8 @@ def _validate_column_mapping(raw: Any) -> Any:
 ColumnMapping = Annotated[str | ExprColumn, BeforeValidator(_validate_column_mapping)]
 
 
-# --- relationship binding: simple FK vs. via_table --------------------------
-
-
 class SimpleRelBinding(HenosisModel):
     column: str
-    # Omitted for a polymorphic (list) `target`: the column then holds a
-    # fully-qualified id whose own prefix names its type. Cross-checked
-    # against the relationship declaration in validator._check_relationship_targets.
     id_prefix: str | None = None
     valid_from_column: str | None = None
     valid_to_column: str | None = None
@@ -438,8 +384,6 @@ class ViaTableRelBinding(HenosisModel):
     via_from_column: str
     via_to_column: str
     via_from_prefix: str
-    # Omitted for a polymorphic (list) `target` — via_to_column holds
-    # fully-qualified ids. See SimpleRelBinding.id_prefix.
     via_to_prefix: str | None = None
     valid_from_column: str | None = None
     valid_to_column: str | None = None
@@ -471,9 +415,6 @@ RelationshipBindingField = Annotated[
 ]
 
 
-# --- data_source (primary binding) + section overrides ----------------------
-
-
 class SectionOverrideDataSource(HenosisModel):
     connection: str
     table: str
@@ -483,12 +424,6 @@ class SectionOverrideDataSource(HenosisModel):
 
 class EntityDataSource(HenosisModel):
     connection: str
-    # Exactly one binding form: `table` (ATTACH-catalog source) OR `rest`
-    # (a rest-typed connection — rows fetched from a JSON-over-HTTP API and
-    # materialized into an in-memory view). The `rest:` sub-block stays loosely
-    # typed and is parsed by the connector; its required keys (`collection`,
-    # `pagination.style`, `pagination.max_pages`) and field presence are validated
-    # by the compile probe (probe.py).
     table: str | None = None
     rest: dict[str, Any] | None = None
     id_column: str
@@ -497,11 +432,6 @@ class EntityDataSource(HenosisModel):
     relationships: dict[str, RelationshipBindingField] = Field(default_factory=dict)
     spatial: SectionOverrideDataSource | None = None
     state: SectionOverrideDataSource | None = None
-    # Optional: declares this table SCD2-versioned (multiple rows per id_column,
-    # current row has valid_to NULL), the same valid_from_column/valid_to_column
-    # pattern SimpleRelBinding uses for temporal relationships. Backs
-    # point-in-time (`at`) queries. Primary section only — section overrides
-    # don't support it.
     valid_from_column: str | None = None
     valid_to_column: str | None = None
 
@@ -529,13 +459,8 @@ class EntityDataSource(HenosisModel):
         return self
 
 
-# --- derived_from: Form A (observation aggregate) vs. Form B (reverse rel) --
-
-
 class DerivedInputFormA(HenosisModel):
     observation: str
-    # Required for the windowed aggregates; ignored (and optional) for
-    # `agg: latest`, which reads the single most-recent value.
     window: str | None = None
     agg: str
     default: float | int | bool | str
@@ -543,7 +468,7 @@ class DerivedInputFormA(HenosisModel):
     @model_validator(mode="after")
     def _window_rules(self) -> DerivedInputFormA:
         if self.agg == "latest":
-            return self  # current value — no window
+            return self
         if self.window is None:
             raise ValueError(f"window is required for agg={self.agg!r} (only 'latest' omits it)")
         if not _DURATION_RE.fullmatch(self.window):
@@ -628,9 +553,6 @@ class StateProperty(HenosisModel):
         if self.value_type != StateValueType.enum and self.values is not None:
             raise ValueError("`values` is only valid when value_type=enum")
         return self
-
-
-# --- observations.<property>.data_source: four mutually exclusive shapes ---
 
 
 class FileObservationSource(HenosisModel):
@@ -730,14 +652,10 @@ ObservationDataSourceField = Annotated[
 
 class ObservationProperty(HenosisModel):
     value_type: Literal["float", "integer", "boolean", "string", "geometry"]
-    # geometry only, sibling of value_type (not nested in data_source) — a
-    # continuous position stream (e.g. vehicle GPS), always a point value per
-    # timestamp, a different update pattern from spatial:'s versioned footprint.
     crs: str | None = None
     unit: str | None = None
     range: tuple[float, float] | None = None
     description: str | None = None
-    # Optional: required unless instances supply values inline instead.
     data_source: ObservationDataSourceField | None = None
 
     @model_validator(mode="after")
@@ -748,11 +666,6 @@ class ObservationProperty(HenosisModel):
         elif self.crs is not None:
             raise ValueError("`crs` is only valid when value_type=geometry")
         return self
-
-
-# ---------------------------------------------------------------------------
-# actions (prototype — routed writes to a source system)
-# ---------------------------------------------------------------------------
 
 
 class ActionParameter(HenosisModel):
@@ -807,8 +720,8 @@ class TraverseInputForm(HenosisModel):
     derived_from's own-observation (Form A) and reverse-relationship (Form B)
     inputs — actions only, not state.derived_from."""
 
-    traverse: str  # an outbound relationship declared + bound on this EntityType
-    observation: str  # an observation property on the target EntityType
+    traverse: str
+    observation: str
     agg: Literal["sum", "avg", "min", "max", "count"] = "sum"
     default: float | int | bool | str
     description: str | None = None
@@ -818,8 +731,6 @@ def _validate_action_input(raw: Any) -> Any:
     if not isinstance(raw, dict):
         return raw
     forms = [k for k in ("traverse", "from", "observation") if k in raw]
-    # `traverse` + `observation` co-occur in Form C, so a Form-C dict also
-    # contains "observation" — disambiguate by preferring `traverse`/`from`.
     if "traverse" in raw or "from" in raw or "observation" in raw:
         return raw
     raise ValueError(
@@ -829,9 +740,6 @@ def _validate_action_input(raw: Any) -> Any:
     )
 
 
-# Forms A (observation) / B (from) reuse the derived_from input models exactly;
-# Form C (traverse) is action-only. Union order matters: TraverseInputForm is
-# tried first so a `traverse`+`observation` dict doesn't bind as Form A.
 ActionInputField = Annotated[
     TraverseInputForm | DerivedInputFormB | DerivedInputFormA,
     BeforeValidator(_validate_action_input),
@@ -885,9 +793,6 @@ class ActionDecl(HenosisModel):
     `subject` is optional here: under an EntityType it defaults (at compile) to
     that type; at top level, omitting it declares a subject-less global verb."""
 
-    # Human-friendly display name (e.g. "Raise work order") shown in the UI's
-    # action pickers; `name` stays the snake_case machine identifier. Optional —
-    # a caller falls back to a prettified `name` when absent.
     label: str | None = None
     description: str | None = None
     subject: SubjectSpec | None = None
@@ -938,11 +843,6 @@ class Action(ActionDecl):
         if not _SNAKE_CASE_RE.match(v):
             raise ValueError(f"action name {v!r} must be snake_case")
         return v
-
-
-# ---------------------------------------------------------------------------
-# EntityType
-# ---------------------------------------------------------------------------
 
 
 class EntityType(HenosisModel):
@@ -1026,11 +926,6 @@ class EntityType(HenosisModel):
         return sections
 
 
-# ---------------------------------------------------------------------------
-# Entity (hand-authored instance)
-# ---------------------------------------------------------------------------
-
-
 class RelationshipInstance(HenosisModel):
     target: str
     valid_from: datetime | None = None
@@ -1049,10 +944,6 @@ class EntityMetadata(HenosisModel):
 
 
 class Entity(HenosisModel):
-    # `type` names the EntityType this instance belongs to — NOT the literal
-    # string "Entity". Document-level dispatch (Project | EntityType | Entity)
-    # lives in loader.py, which inspects the raw `type:` value before ever
-    # constructing a model.
     type: str
     id: str
     external_ids: dict[str, str] = Field(default_factory=dict)

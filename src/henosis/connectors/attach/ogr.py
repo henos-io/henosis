@@ -36,7 +36,7 @@ class ArcgisConnector(DuckDBAttachConnector):
     def attach(
         self, con: duckdb.DuckDBPyConnection, alias: str, config: dict[str, Any], project_dir: Path
     ) -> AttachedConnection:
-        url = require_url(config, self.type_name)  # fail fast on config before network INSTALL
+        url = require_url(config, self.type_name)
         con.execute("INSTALL spatial; LOAD spatial;")
         params = [
             ("where", str(config.get("where", "1=1"))),
@@ -46,8 +46,6 @@ class ArcgisConnector(DuckDBAttachConnector):
         token = config.get("token")
         if token:
             params.append(("token", str(token)))
-        # Preserve query operators GDAL needs literally (=, comma lists, *)
-        # while percent-encoding spaces in a user `where` clause.
         query = "&".join(f"{k}={quote(v, safe='=,*')}" for k, v in params)
         return OgrAttachedConnection(driver="arcgis", service_url=url, query=query)
 
@@ -64,6 +62,6 @@ class WfsConnector(DuckDBAttachConnector):
     def attach(
         self, con: duckdb.DuckDBPyConnection, alias: str, config: dict[str, Any], project_dir: Path
     ) -> AttachedConnection:
-        url = require_url(config, self.type_name)  # fail fast on config before network INSTALL
+        url = require_url(config, self.type_name)
         con.execute("INSTALL spatial; LOAD spatial;")
         return OgrAttachedConnection(driver="wfs", service_url=url)

@@ -25,9 +25,6 @@ from typing import Any
 BENCH_LOG_ENV = "HENOSIS_BENCH_LOG"
 RUN_ID_ENV = "HENOSIS_BENCH_RUN_ID"
 
-# Per-call accumulator of dataclass-serialization time (ms). Reset at the start
-# of each `_safe` call; `_asdict` adds to it; `record()` reads it to split
-# engine time from serialization time.
 _serialization_ms: contextvars.ContextVar[float] = contextvars.ContextVar(
     "_henosis_bench_ser_ms", default=0.0
 )

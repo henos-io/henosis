@@ -37,8 +37,8 @@ class ParsedDocument:
     """One parsed (or failed-to-parse) document, tagged with where it came from."""
 
     source_path: Path
-    doc_index: int  # 0-based position among `---`-separated docs in the file
-    document: Document | None  # None if parsing failed
+    doc_index: int
+    document: Document | None
     error: pydantic.ValidationError | None = None
 
 

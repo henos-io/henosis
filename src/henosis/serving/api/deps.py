@@ -17,11 +17,6 @@ from fastapi import HTTPException, Request
 from henosis.engine.engine import HenosisEngine
 from henosis.serving.locking import engine_lock
 
-# `HenosisEngine` wraps one DuckDB connection with no internal locking, and
-# FastAPI runs sync route handlers in a thread pool. Every request serializes
-# through the shared `engine_lock` (serving/locking.py), which the combined
-# `serve` process's MCP tools take too.
-
 _STATUS: dict[str, int] = {
     "TypeNotFound": 404,
     "EntityNotFound": 404,

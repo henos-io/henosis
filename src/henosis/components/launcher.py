@@ -110,7 +110,6 @@ class SubprocessLauncher:
             timeout=self._timeout,
         )
         if proc.returncode != 0 and not proc.stdout.strip():
-            # The runner couldn't even emit a result (bad command, import error).
             return ComponentResult(
                 run_id=job.run_id,
                 status="failed",

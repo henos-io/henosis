@@ -19,13 +19,10 @@ from henosis.engine import planner
 from henosis.graph import store as gstore
 from henosis.ontology import store as ostore
 
-if TYPE_CHECKING:  # avoid a runtime import cycle (engine imports graph indirectly)
+if TYPE_CHECKING:
     from henosis.engine.engine import HenosisEngine
 
 
-# Sync skips a source table bigger than this rather than pre-materialising it
-# into the local graph; those relationships resolve live per-id instead. Tunable
-# per run with `henosis sync --max-rows`.
 DEFAULT_MAX_SYNC_ROWS = 25_000_000
 
 
@@ -33,9 +30,8 @@ DEFAULT_MAX_SYNC_ROWS = 25_000_000
 class SyncReport:
     nodes: int = 0
     edges: int = 0
-    synced: list[tuple[str, str]] = field(default_factory=list)  # (entity_type, relationship)
-    failed: list[tuple[str, str, str]] = field(default_factory=list)  # (..., error)
-    # (entity_type, relationship | "*", source_table, row_count) skipped over the cap
+    synced: list[tuple[str, str]] = field(default_factory=list)
+    failed: list[tuple[str, str, str]] = field(default_factory=list)
     skipped: list[tuple[str, str, str, int]] = field(default_factory=list)
 
 
@@ -57,14 +53,14 @@ def _edge_columns(binding: Any, rel_binding: dict[str, Any]) -> tuple[str, str, 
     prefixed edge ids from. An absent to-side prefix ⇒ polymorphic: the column
     already holds a fully-qualified id."""
     q = planner._quote_ident
-    if "column" in rel_binding:  # simple FK on the entity's own row
+    if "column" in rel_binding:
         return (
             binding.id_prefix,
             rel_binding.get("id_prefix") or "",
             q(binding.id_column),
             q(rel_binding["column"]),
         )
-    return (  # join-table (many-to-many)
+    return (
         rel_binding.get("via_from_prefix", binding.id_prefix),
         rel_binding.get("via_to_prefix") or "",
         q(rel_binding["via_from_column"]),
@@ -95,8 +91,6 @@ def sync_graph(
     """
     con = engine._session.con
     ostore.ensure_sync_and_graph_tables(con)
-    # A graph rebuild is order-indifferent (edges are a set), so drop DuckDB's
-    # insertion-order preservation — cheaper and lighter for the streamed INSERTs.
     con.execute("SET preserve_insertion_order=false")
     report = SyncReport()
 
@@ -107,11 +101,9 @@ def sync_graph(
     for et in ostore.list_entity_types(con):
         binding = ostore.resolve_entity_type(con, et.name)
         if binding is None:
-            continue  # schema-only type (no data_source) — nothing to sync
+            continue
         attached = engine._resolve_attached(binding)
 
-        # Optional pre-flight cap: the entity's own table backs both its nodes and
-        # its FK edges, so an over-cap entity table skips the whole type.
         if max_rows is not None:
             entity_rows = _count_source_table(
                 engine, attached, binding.source_table, binding.connection_name
@@ -120,16 +112,11 @@ def sync_graph(
                 report.skipped.append((et.name, "*", binding.source_table, entity_rows))
                 continue
 
-        # Nodes: stream the id column into a scratch stage, then one atomic
-        # delete + dedup-flush (full refresh for this type).
         id_col_sql = planner._quote_ident(binding.id_column)
         _emit(f"nodes  {et.name} …")
         stage = "_sync_stage_nodes"
         con.execute(f"CREATE OR REPLACE TEMP TABLE {stage} (entity_id VARCHAR)")
         try:
-            # Stream the source into the scratch stage OUTSIDE the write txn (the
-            # slow part, and the connection registers per-batch views here); then
-            # the delete + dedup-flush is one short atomic transaction.
             node_scan = ScanPushdown(select=id_col_sql)
             for src in attached.stream_scan(con, binding.source_table, node_scan):
                 gstore.stage_nodes(con, stage, src, binding.id_prefix, id_col_sql)
@@ -147,11 +134,8 @@ def sync_graph(
             con, "SELECT count(*) FROM graph_nodes WHERE entity_type = ?", [et.name]
         )
 
-        # Edges: stream per relationship binding, full refresh each.
         for rel_name, rel_binding in (binding.relationship_mapping or {}).items():
             scan_table = rel_binding.get("via_table", binding.source_table)
-            # A join-table can be far bigger than the entity table (e.g. LINEITEM);
-            # size-check it under the optional cap.
             if max_rows is not None and "via_table" in rel_binding:
                 via_rows = _count_source_table(
                     engine, attached, scan_table, binding.connection_name
@@ -171,9 +155,6 @@ def sync_graph(
                     f"CREATE OR REPLACE TEMP TABLE {stage} (from_id VARCHAR, to_id VARCHAR)"
                 )
                 try:
-                    # Stream into the scratch stage outside the write txn; delete +
-                    # dedup-flush is then one short atomic transaction. A mid-stream
-                    # failure leaves the prior edges intact (delete hasn't run yet).
                     for src in attached.stream_scan(con, scan_table, pushdown):
                         gstore.stage_edges(
                             con, stage, src, from_prefix, to_prefix, from_col, to_col
@@ -196,7 +177,7 @@ def sync_graph(
                     [rel_name, from_prefix],
                 )
                 report.synced.append((et.name, rel_name))
-            except Exception as exc:  # leave prior edges; record and continue
+            except Exception as exc:
                 report.failed.append((et.name, rel_name, str(exc)))
 
     return report

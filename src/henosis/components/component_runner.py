@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         result = run_job(job, project_dir, output_root)
-    except Exception as exc:  # a component/engine failure → a failed result, not a crash
+    except Exception as exc:
         result = ComponentResult(run_id=job.run_id, status="failed", message=repr(exc))
 
     sys.stdout.write(json.dumps(result.to_json()))

@@ -24,8 +24,6 @@ def sync_command(
         "unbounded — every relationship is streamed in bounded Arrow batches.",
     ),
 ) -> None:
-    # One rewriting line rather than a line per binding: a sync over a wide
-    # ontology emits hundreds, which buries the summary that follows.
     with phase("syncing the graph") as step:
         done = 0
 

@@ -27,13 +27,11 @@ import duckdb
 
 from henosis.connectors.attach_base import AttachedConnection
 
-if TYPE_CHECKING:  # pyarrow is a transitive (duckdb) dep; keep the import lazy.
+if TYPE_CHECKING:
     import pyarrow as pa
 
 logger = logging.getLogger(__name__)
 
-# Third-party fallback connectors register here, mirroring
-# attach_base.ATTACH_CONNECTORS_ENTRY_POINT_GROUP.
 FALLBACK_CONNECTORS_ENTRY_POINT_GROUP = "henosis.connectors"
 
 
@@ -103,11 +101,7 @@ class ViewAttachedConnection(AttachedConnection):
     `register(...)` at query time and records the mapping here; `from_clause`
     returns the view name for that binding's source key."""
 
-    # The live connector that fetches rows for this connection (set at attach
-    # time); query-time fetch reaches it here and `round_trip_check`
-    # delegates its liveness probe to it.
     connector: HenosisConnector | None = None
-    # binding source key (e.g. the entity_type / collection) -> registered view name
     views: dict[str, str] = field(default_factory=dict)
     healthy: bool = True
 
@@ -128,8 +122,6 @@ class ViewAttachedConnection(AttachedConnection):
     def from_clause(self, table: str) -> str:
         view = self.views.get(table)
         if view is None:
-            # Not yet fetched — a caller must register() before querying. Naming
-            # the missing source beats DuckDB's bare "table not found".
             raise KeyError(
                 f"no registered REST view for source key {table!r}; "
                 "the connector must fetch+register before the query builds its FROM clause"
@@ -137,9 +129,6 @@ class ViewAttachedConnection(AttachedConnection):
         return view
 
     def round_trip_check(self, con: duckdb.DuckDBPyConnection) -> None:
-        # The real liveness probe lives on the connector (e.g. REST base-URL
-        # reachability); health_check raises OSError itself when unreachable,
-        # satisfying the `(duckdb.Error, OSError)` contract probe callers expect.
         if self.connector is not None:
             if not self.connector.health_check():
                 raise OSError("fallback connection failed its health check")

@@ -59,8 +59,6 @@ def export_command(
         return
 
     out.mkdir(parents=True, exist_ok=True)
-    # Project name drives the filenames — read it back off the manifest dir name
-    # is unreliable, so re-resolve via the loader is overkill; use the out stem.
     name = _project_name(project)
     onto_path = out / f"{name}.ontology.ttl"
     shapes_path = out / f"{name}.shapes.ttl"

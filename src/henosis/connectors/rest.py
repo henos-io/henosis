@@ -181,9 +181,6 @@ class RestConnector(HenosisConnector):
     def __init__(self) -> None:
         self._ctx: ConnectorContext | None = None
         self._client: RESTClient | None = None
-        # entity_type -> its primary `data_source` binding dict (rest sub-block,
-        # id_column, column_mapping), populated from ConnectorContext at connect
-        # time so fetch can map a query onto the right endpoint.
         self._bindings: dict[str, dict[str, Any]] = {}
 
     def connect(self, ctx: ConnectorContext) -> None:
@@ -193,8 +190,6 @@ class RestConnector(HenosisConnector):
             raise ConnectorError(
                 f"rest connection {ctx.connection_name!r} requires a 'url' (the API base URL)"
             )
-        # Validate auth up front so a misconfigured connection fails fast at
-        # attach/test time rather than at first query.
         auth = _build_auth(config)
         self._ctx = ctx
         self._client = RESTClient(base_url=str(base_url).rstrip("/") + "/", auth=auth)
@@ -216,7 +211,7 @@ class RestConnector(HenosisConnector):
         if not url:
             return False
         timeout = float(self._ctx.connection.get("timeout_seconds", _DEFAULT_TIMEOUT_SECONDS))
-        _http_liveness(str(url), timeout=timeout)  # raises OSError if unreachable
+        _http_liveness(str(url), timeout=timeout)
         return True
 
     @staticmethod
@@ -316,10 +311,6 @@ class RestConnector(HenosisConnector):
         raise ConnectorError("rest relationship fetch is not yet implemented (US1)")
 
 
-# The built-in fallback connectors, mirroring `duckdb_ext._BUILTIN` for the
-# ATTACH path. Maps a type to its connector *class* — fallback connectors are
-# stateful (see build_fallback_registry). `pi_web_api` lives in its own module
-# but registers here, the single registry `get_fallback_connector` reads.
 _BUILTIN: dict[str, type[HenosisConnector]] = {
     RestConnector.type_name: RestConnector,
     PiWebApiConnector.type_name: PiWebApiConnector,

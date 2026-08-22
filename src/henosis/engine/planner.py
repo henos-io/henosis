@@ -178,8 +178,6 @@ def build_where_clause(
                 + options_hint(path, binding.column_mapping.keys(), label="sourced fields")
             )
         sql_col = column_sql(mapping_value)
-        # A bare list value is shorthand for membership (IN) — the multi-select
-        # facet case ("status in [active, injection]", "specific operators").
         if isinstance(value, list):
             clauses.append(_in_clause(sql_col, value, params))
         elif isinstance(value, dict):
@@ -243,16 +241,6 @@ def _combine_where(
     return clause, [*where_params, *temporal_params]
 
 
-# ---------------------------------------------------------------------------
-# Native pushdown rendering — the ANSI-portable subset of a WHERE/temporal
-# clause re-rendered with literals inlined, for a connection whose `scan()`
-# executes it in the source (attach_base.ScanPushdown). Only =, range, IN,
-# ILIKE and IS NULL push; an `expr:`-column predicate stays DuckDB-side. The
-# pushed predicate also survives in the DuckDB-side WHERE, so a wrong or absent
-# push changes only how much is transferred, never the result.
-# ---------------------------------------------------------------------------
-
-
 def _native_literal(value: Any) -> str:
     if value is None:
         return "NULL"
@@ -304,7 +292,7 @@ def _native_filters(binding: PrimaryBinding, filters: EntityFilters | None) -> t
     for path, value in filters.properties.items():
         mapping_value = binding.column_mapping.get(path)
         if not isinstance(mapping_value, str):
-            fully = False  # unmapped (DuckDB builder raises) or an expr column
+            fully = False
             continue
         native = _native_predicate(_quote_ident(mapping_value), value)
         if native is None:
@@ -369,10 +357,6 @@ def build_list_entities_query(
     select_list = build_select_list(binding, projection)
     filt_native, fully = _native_filters(binding, filters)
     id_col = _quote_ident(binding.id_column)
-    # `order_path` (a bare sourced field path, caller-validated) ranks server-side,
-    # with the id column as the deterministic tiebreak; absent, id alone orders the
-    # pushed window. The bounded LIMIT pushes only when every filter pushed — a
-    # remaining DuckDB-side filter means the source must not cap rows first.
     if order_path is not None:
         order_col = _quote_ident(binding.column_mapping[order_path])
         dir_sql = " DESC" if descending else ""
@@ -388,8 +372,6 @@ def build_list_entities_query(
     where_sql, where_params = build_where_clause(binding, filters)
     temporal_sql, temporal_params = build_temporal_clause(binding, at)
     where_clause, params = _combine_where(where_sql, temporal_sql, where_params, temporal_params)
-    # Outer ORDER BY references the source columns on the (local) relation, not the
-    # projection aliases, so it holds even when the order field isn't projected.
     sql = (
         f"SELECT {select_list} FROM {from_clause}{where_clause} ORDER BY {order_sql} "
         f"LIMIT ? OFFSET ?"
@@ -414,8 +396,6 @@ def build_search_query(
         f"{column_sql(binding.column_mapping[p])} ILIKE ?" for p in search_paths
     )
     search_params: list[Any] = [f"%{query}%"] * len(search_paths)
-    # Push the ILIKE-OR when every search column is a bare column (Snowflake has
-    # ILIKE too); an expr-column search path stays DuckDB-side (no pushdown).
     if all(isinstance(binding.column_mapping[p], str) for p in search_paths):
         like_native = " OR ".join(
             f"{_quote_ident(binding.column_mapping[p])} ILIKE {_native_literal(f'%{query}%')}"
@@ -427,7 +407,7 @@ def build_search_query(
             limit=limit,
         )
     else:
-        pushdown = ScanPushdown()  # nothing pushable — default scan ignores it
+        pushdown = ScanPushdown()
     from_clause = attached.scan(binding.source_table, pushdown)
     temporal_sql, temporal_params = build_temporal_clause(binding, at)
     where_clause, params = _combine_where(
@@ -447,9 +427,6 @@ def build_facet_values_query(
     common first — to populate a filter facet's value picker. Current rows
     only (SCD2 `valid_to IS NULL`)."""
     mapping_value = binding.column_mapping[field]
-    # Push the whole distinct-count roll-up into the source when the field is a
-    # bare column on a pushdown connection. The pushed query returns (v, n) rows
-    # read positionally, so the outer query is a straight pass-through.
     if attached.pushes_down and isinstance(mapping_value, str):
         col = _quote_ident(mapping_value)
         pushdown = ScanPushdown(
@@ -524,8 +501,6 @@ def build_count_query(
     filters: EntityFilters | None,
     at: datetime | None,
 ) -> tuple[str, list[Any]]:
-    # Push the COUNT itself into the source when every filter pushed. The pushed
-    # count(*) returns one row/one column, read positionally.
     if attached.pushes_down:
         filt_native, fully = _native_filters(binding, filters)
         if fully:
@@ -536,18 +511,10 @@ def build_count_query(
     where_sql, where_params = build_where_clause(binding, filters)
     temporal_sql, temporal_params = build_temporal_clause(binding, at)
     where_clause, params = _combine_where(where_sql, temporal_sql, where_params, temporal_params)
-    # count(id_column), not count(*): equal on every backend (the id column is the
-    # non-null primary key), but a bare count(*) over a snowflake-attached table
-    # raises "Virtual columns require projection pushdown".
     return (
         f"SELECT count({_quote_ident(binding.id_column)}) FROM {from_clause}{where_clause}",
         params,
     )
-
-
-# The per-id relationship lookups push their WHERE into the source, so only this
-# entity's row(s) transfer. `select` stays `*` and the outer query re-applies the
-# predicate, so a non-pushdown connection resolves the same columns unchanged.
 
 
 def build_fk_lookup_query(
@@ -583,19 +550,6 @@ def build_via_table_query(
     if pose_column is not None:
         select += f", {_quote_ident(pose_column)}"
     return (f"SELECT {select} FROM {from_clause} WHERE {from_col} = ?", [raw_id])
-
-
-# ---------------------------------------------------------------------------
-# Bulk edge scans — `henosis sync` materialises the whole edge set at once
-# (all rows), the counterpart to the per-id lookups above. Explicit-path
-# only (no recursive/PGQ); the traverse itself is bounded elsewhere.
-# ---------------------------------------------------------------------------
-
-
-# These bulk scans read a whole table (no per-id predicate), so a pushdown
-# connection pushes PROJECTION: transfer only the id/FK columns the graph needs.
-# The outer query re-selects the same columns and re-applies the null filter, so
-# a non-pushdown connection — whose scan() ignores the pushdown — is unchanged.
 
 
 def build_node_scan_query(binding: PrimaryBinding, attached: AttachedConnection) -> str:
@@ -635,11 +589,6 @@ def build_via_edge_scan_query(
         f"SELECT {from_col}, {to_col} FROM {from_clause} "
         f"WHERE {from_col} IS NOT NULL AND {to_col} IS NOT NULL"
     )
-
-
-# ---------------------------------------------------------------------------
-# Observations (file- and table-based), derived_from, get_entity_history
-# ---------------------------------------------------------------------------
 
 
 def _parse_duration(duration: str) -> tuple[int, str]:
@@ -699,8 +648,6 @@ def resolve_observation_source(
         path = resolve_observation_path(data_source["path_template"], entity_id, property)
         return attached.from_clause(path), "", []
     col = _quote_ident(data_source["entity_id_column"])
-    # Push the entity-id predicate into the source so only this entity's rows
-    # transfer; the same predicate is re-applied DuckDB-side below.
     from_clause = attached.scan(
         data_source["table"], ScanPushdown(where=f"{col} = {_native_literal(raw_id)}")
     )
@@ -735,8 +682,6 @@ def build_observations_query(
             f"aggregation={aggregation!r} is not meaningful against a geometry-valued "
             f"observation (WKT text) — only 'last' is supported"
         )
-    # CAST guards against a source storing the timestamp column as TEXT
-    # (e.g. a sqlite/Postgres table with no native TIMESTAMP type).
     ts = f"CAST({_quote_ident(timestamp_col)} AS TIMESTAMP)"
     val = _quote_ident(value_col)
     where_parts = [p for p in (extra_where_sql, f"{ts} >= ? AND {ts} <= ?") if p]
@@ -793,13 +738,8 @@ def build_derived_form_a_query(
     val = _quote_ident(value_col)
     window_start = datetime.now() - _duration_to_timedelta(window)
 
-    # Params must be appended in the SQL text's left-to-right order: the
-    # SELECT clause's placeholders (inside COALESCE) come before the
-    # WHERE clause's, even though the WHERE clause is built first above.
     params: list[Any] = []
     if agg == "regr_slope":
-        # x = fractional days elapsed since the start of the window (not
-        # raw epoch seconds).
         agg_expr = f"regr_slope({val}, (epoch({ts}) - epoch(?)) / 86400.0)"
         params.append(window_start)
     else:
@@ -841,7 +781,6 @@ def build_derived_form_b_query(
         other_source_table, ScanPushdown(where=f"{fk} = {_native_literal(raw_fk_value)}")
     )
     window_start = datetime.now() - _duration_to_timedelta(window)
-    # CAST guards against occurred_at being stored as TEXT in the source.
     where_parts = [f"{fk} = ?", f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?"]
     if filter_sql:
         where_parts.append(f"({filter_sql})")
@@ -849,7 +788,6 @@ def build_derived_form_b_query(
         f"SELECT COALESCE(COUNT(*), ?) AS value FROM {other_from_clause} "
         f"WHERE {' AND '.join(where_parts)}"
     )
-    # Params in SQL text order: COALESCE's placeholder first, then WHERE's.
     params: list[Any] = [default, raw_fk_value, window_start]
     return sql, params
 
@@ -902,8 +840,6 @@ def build_entity_history_query(
     unit = _GRAIN_INTERVAL_UNIT[grain]
     select_list = build_select_list(binding, projection)
     id_col = _quote_ident(binding.id_column)
-    # Push the entity-id predicate: only this entity's SCD2 versions transfer,
-    # not the whole versioned table (the join re-applies v.<id> = ? unchanged).
     scanned = attached.scan(
         binding.source_table, ScanPushdown(where=f"{id_col} = {_native_literal(raw_id)}")
     )

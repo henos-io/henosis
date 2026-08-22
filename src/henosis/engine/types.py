@@ -69,8 +69,6 @@ class FacetValuesResult:
 
     type: str
     field: str
-    # dataclasses.field, qualified: the `field` attribute above shadows the
-    # bare name inside this class body.
     values: list[FacetValue] = dataclasses.field(default_factory=list)
 
 
@@ -81,10 +79,6 @@ class Entity:
     identity: dict[str, Any] = field(default_factory=dict)
     state: dict[str, Any] = field(default_factory=dict)
     spatial: dict[str, Any] | None = None
-    # Per-entity values computed by a `select` projection — {column_name:
-    # scalar}. None for every path that doesn't project (get_entity/
-    # list_entities/get_relationships); a plain subset-`select` also leaves
-    # it None.
     computed: dict[str, Any] | None = None
 
 
@@ -96,49 +90,28 @@ class EntityList:
     offset: int
 
 
-# --- ontology introspection (list_types/get_type) ---
-
-
 @dataclass(frozen=True)
 class PropertyDetail:
     name: str
-    section: str  # "identity" | "state" | "observations"
+    section: str
     value_type: str
     unit: str | None = None
-    crs: str | None = None  # observations, value_type=geometry only
+    crs: str | None = None
     enum_values: list[str] | None = None
     derived: bool = False
-    # Provenance for a derived state attribute: the compiled `{inputs, expr}`
-    # exactly as authored in YAML (see models.DerivedFrom) — `expr` is the
-    # DuckDB scalar formula and each `inputs` entry names the observation
-    # (Form A), reverse relationship (Form B), or sibling attribute (Form C)
-    # that feeds it. Present only when `derived` is True; None for a
-    # stored/sourced attribute.
     derived_from: dict[str, Any] | None = None
-    # The property's `description:` as authored in YAML — what this field
-    # means, for a person reading the model or an agent choosing between
-    # fields. None when the model does not document it.
     description: str | None = None
 
 
 @dataclass(frozen=True)
 class RelationshipDetail:
     name: str
-    # Primary/first target — for single-target consumers.
     target_type: str
     cardinality: str
     temporal: bool
     inverse: str | None = None
-    # All targets for a POLYMORPHIC relationship; None = monomorphic
-    # (i.e. just [target_type]).
     target_types: list[str] | None = None
-    # Semantic class of the link (e.g. "network" = a flow/conveyance path a
-    # Schematic widget can trace). None = ordinary relationship. Read
-    # generically off the schema — no widget/engine code branches on a
-    # relationship name.
     kind: str | None = None
-    # Traversing this relationship also yields each target's pose in this
-    # entity's local frame.
     pose: bool = False
 
 
@@ -162,15 +135,10 @@ class EntityTypeDetail(EntityTypeSummary):
     has_data_source: bool = False
 
 
-# --- get_relationships (outbound, current-value only) ---
-
-
 @dataclass(frozen=True)
 class RelatedEntity:
     relationship: str
     target: Entity
-    # {"position": [x, y, z], "rotation": [rx, ry, rz]} in the source
-    # entity's local frame — only when the relationship declares pose: true.
     pose: dict[str, Any] | None = None
 
 
@@ -178,10 +146,6 @@ class RelatedEntity:
 class RelationshipResult:
     entity_id: str
     items: list[RelatedEntity] = field(default_factory=list)
-    # Set only when the result includes inbound edges (direction inbound/both):
-    # the oldest sync_state watermark among the contributing bindings, ISO-8601
-    # — inbound is graph-backed and "as of last sync", not live-federated.
-    # None for pure-outbound results (live) or when never synced.
     synced_at: str | None = None
 
 
@@ -197,9 +161,6 @@ class DocumentResult:
     media_type: str
     content: bytes | None = None
     url: str | None = None
-
-
-# --- get_entity_history (calendar-aligned snapshots, SCD2-versioned bindings only) ---
 
 
 @dataclass(frozen=True)
@@ -218,17 +179,14 @@ class EntityHistorySnapshot:
 @dataclass(frozen=True)
 class EntityHistoryResult:
     entity_id: str
-    grain: str  # "daily" | "monthly" | "yearly"
+    grain: str
     snapshots: list[EntityHistorySnapshot] = field(default_factory=list)
-
-
-# --- get_observations / get_latest_observation (file- and table-based bindings only) ---
 
 
 @dataclass(frozen=True)
 class Observation:
     at: datetime
-    value: Any  # matches the property's declared value_type (float/int/bool/str/WKT-str)
+    value: Any
 
 
 @dataclass(frozen=True)
@@ -237,11 +195,7 @@ class ObservationResult:
     property: str
     value_type: str
     points: list[Observation] = field(default_factory=list)
-    crs: str | None = None  # value_type=geometry only
-
-
-# --- list_connections / test_connection (introspection/ops, REST+explorer only —
-# not exposed as MCP tools, same precedent as get_observations/get_entity_history) ---
+    crs: str | None = None
 
 
 @dataclass(frozen=True)
@@ -324,9 +278,6 @@ class SelectionError(HenosisError):
     lack data."""
 
 
-# --- perform_action (prototype — routed write to a source system) ------------
-
-
 @dataclass(frozen=True)
 class ActionResult:
     """Outcome of a routed action. `ok` is whether the source accepted the
@@ -337,24 +288,11 @@ class ActionResult:
     action: str
     connection: str
     ok: bool
-    # The distinguished subject the action acted on, or None for a subject-less
-    # (global) action. subject_type is resolved from the subject id's prefix.
     subject_type: str | None = None
     subject_id: str | None = None
     rows_affected: int | None = None
-    # Set only for a `python` (logic-component) action: the component's run id
-    # and terminal status ("completed" | "running" | "failed"). A heavy/async
-    # component returns "running" with a run_id to poll; sync returns
-    # "completed". None for execute/rest actions.
     run_id: str | None = None
     status: str | None = None
-
-
-# --- list_actions / describe_action (declared-action discovery) ---------------
-# A read-only view of the compiled `actions` table so a caller (the Canvas's
-# action-launcher widget, an agent) can render a parameter form and pick a valid
-# subject without knowing any action by name in code. Omits the binding
-# (`connection`/`execute`/`component`): a form needs only the caller's inputs.
 
 
 @dataclass(frozen=True)
@@ -382,22 +320,16 @@ class ActionInfo:
     subject_target: list[str] | None
     subject_required: bool
     form: str
-    # Display-friendly name (e.g. "Raise work order"); None → prettify `name`.
     label: str | None = None
     parameters: list[ActionParameterInfo] = field(default_factory=list)
     description: str | None = None
-
-
-# --- bounded network trace ---------------------------------------------------
-# The Schematic widget's directed, single-relationship, depth-bounded trace
-# over the graph edge index.
 
 
 @dataclass(frozen=True)
 class TracedNode:
     id: str
     entity_type: str
-    depth: int  # 0 = origin
+    depth: int
 
 
 @dataclass(frozen=True)
@@ -413,18 +345,8 @@ class NetworkTrace:
     relationship: str
     nodes: list[TracedNode]
     edges: list[TracedEdge]
-    # None = the whole reachable set is shown; "depth"/"count" = the view was
-    # truncated by the depth bound or the node cap.
     truncated: str | None = None
-    # sync_state.last_sync_at for the traversed relationship — backs the
-    # "topology as of last sync" hint. None if never synced.
     last_synced_at: datetime | None = None
-
-
-# The Graph/Schematic widgets' *un-centred* "show everything" data path.
-# Unlike NetworkTrace this has no origin/depth — it is the induced subgraph
-# over a node set (a whole relationship, or a filtered id set), read straight
-# from the synced graph_edges index and so "as of last sync" too.
 
 
 @dataclass(frozen=True)
@@ -435,13 +357,8 @@ class GraphNode:
 
 @dataclass(frozen=True)
 class NetworkGraph:
-    # The relationship traced, or None when every relationship is unioned
-    # (the Graph widget's whole-neighbourhood view).
     relationship: str | None
     nodes: list[GraphNode]
     edges: list[TracedEdge]
-    # None = the whole set is shown; "count" = capped at max_nodes.
     truncated: str | None = None
-    # Oldest sync watermark across the involved relationship(s); None if
-    # never synced. Backs the same "as of last sync" hint the Schematic shows.
     last_synced_at: datetime | None = None

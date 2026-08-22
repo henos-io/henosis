@@ -25,10 +25,6 @@ def _print_version(value: bool) -> None:
         raise typer.Exit()
 
 
-# The callback exists to force group mode: Typer collapses to a flat
-# single-command CLI when only one subcommand is registered, and the
-# subcommands must always be addressed as `henosis <command>`. Only the first
-# line of the docstring is help text — the rest would print in `henosis --help`.
 @app.callback()
 def _root(
     version: bool = typer.Option(
@@ -57,7 +53,6 @@ def main() -> None:
     try:
         app()
     except StoreLockedError as exc:
-        # Actionable on its own — a traceback adds nothing.
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise SystemExit(1) from None
 

@@ -31,8 +31,6 @@ def get_document(
     try:
         result = engine.get_document(id, name, type=type)
     except (HenosisError, NotImplementedError, ValueError) as e:
-        # `type` here is the path parameter, so the builtin is shadowed —
-        # use __class__ for the catalogue error name.
         error_name = e.__class__.__name__
         raise HTTPException(
             status_code=status_for(error_name),

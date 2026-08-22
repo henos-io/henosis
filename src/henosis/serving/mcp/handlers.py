@@ -40,14 +40,12 @@ def _safe(
     tool: str | None = None,
     args: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    # Single choke point for both error handling and benchmark instrumentation;
-    # instrumentation is gated on HENOSIS_BENCH_LOG.
     if not instrumentation.enabled():
         try:
             return fn()
         except (HenosisError, NotImplementedError, ValueError) as e:
             return {"error": type(e).__name__, "message": str(e)}
-        except Exception as e:  # boundary catch-all — see module docstring
+        except Exception as e:
             return {"error": "InternalError", "message": str(e)}
 
     instrumentation.begin()
@@ -58,12 +56,10 @@ def _safe(
     except (HenosisError, NotImplementedError, ValueError) as e:
         result = {"error": type(e).__name__, "message": str(e)}
         is_error = True
-    except Exception as e:  # boundary catch-all — see module docstring
+    except Exception as e:
         result = {"error": "InternalError", "message": str(e)}
         is_error = True
     total_ms = (time.perf_counter() - start) * 1000.0
-    # engine_ms is split from serialization_ms inside record() via the
-    # accumulator that _asdict populates.
     instrumentation.record(
         server="engine",
         tool=tool,
@@ -76,9 +72,6 @@ def _safe(
 
 
 def _drop_null_computed(items: list[tuple[str, Any]]) -> dict[str, Any]:
-    # Only a `select` projection populates Entity.computed, and only a derived
-    # attribute carries PropertyDetail.derived_from — drop both when null so every
-    # other payload stays lean.
     return {
         k: v for k, v in items if not (k in ("computed", "derived_from") and v is None)
     }
@@ -398,9 +391,6 @@ def network_graph(
     )
 
 
-# --- get_observations / get_latest_observation -------------------------------
-
-
 def get_observations(
     engine: HenosisEngine,
     entity_id: str,
@@ -448,9 +438,6 @@ def get_latest_observation(engine: HenosisEngine, entity_id: str, property: str)
     )
 
 
-# --- get_entity_history (calendar-aligned snapshots, SCD2-versioned only) -----
-
-
 def get_entity_history(
     engine: HenosisEngine,
     type: str,
@@ -487,10 +474,6 @@ def get_entity_history(
     )
 
 
-# --- list_connections / test_connection (introspection/ops — REST + explorer
-# only, not exposed as MCP tools) ---------------------------------------------
-
-
 def list_connections(engine: HenosisEngine) -> dict[str, Any]:
     def _call() -> dict[str, Any]:
         return {"connections": [_asdict(c) for c in engine.list_connections()]}
@@ -503,9 +486,6 @@ def test_connection(engine: HenosisEngine, name: str) -> dict[str, Any]:
         return _asdict(engine.test_connection(name))
 
     return _safe(_call, tool="test_connection", args={"name": name})
-
-
-# --- list_actions (declared-action discovery; read-only) ---------------------
 
 
 def list_actions(
@@ -526,9 +506,6 @@ def describe_action(engine: HenosisEngine, name: str) -> dict[str, Any]:
     return _safe(_call, tool="describe_action", args={"name": name})
 
 
-# --- perform_action (dispatch a declared action; henosis stores nothing) -----
-
-
 def perform_action(
     engine: HenosisEngine,
     action: str,
@@ -543,12 +520,6 @@ def perform_action(
         tool="perform_action",
         args={"action": action, "subject_id": subject_id, "params": params},
     )
-
-
-# --- get_document ------------------------------------------------------------
-# File-shaped bindings return raw bytes, which aren't JSON-safe: this returns the
-# metadata plus base64 content and its decoded byte length. Url-shaped bindings
-# return the URL as-is.
 
 
 def get_document(

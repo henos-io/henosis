@@ -78,10 +78,6 @@ class AttachedConnection(ABC):
     connection, and what a connection-test needs to prove it's actually
     live and queryable."""
 
-    # True only for a connection whose `scan()` wraps the pushdown in a native
-    # pass-through query (snowflake). The count/facet builders read it to decide
-    # whether the roll-up itself can run server-side; the row builders don't need
-    # it (a pushed scan is a transparent drop-in for the plain FROM source).
     pushes_down: bool = False
 
     @abstractmethod
@@ -206,7 +202,7 @@ class OgrAttachedConnection(AttachedConnection):
 
     driver: Literal["arcgis", "wfs"]
     service_url: str
-    query: str = ""  # arcgis only: the query string after `?`
+    query: str = ""
 
     def _dataset(self, table: str) -> str:
         if self.driver == "wfs":
@@ -216,13 +212,10 @@ class OgrAttachedConnection(AttachedConnection):
     def from_clause(self, table: str) -> str:
         dataset = self._dataset(table)
         if self.driver == "wfs":
-            # `table` is the WFS typename → OGR `layer` argument.
             return f"ST_Read({dataset!r}, layer = {table!r})"
         return f"ST_Read({dataset!r})"
 
     def round_trip_check(self, con: duckdb.DuckDBPyConnection) -> None:
-        # A layer-independent liveness probe (round_trip_check gets no table):
-        # the ArcGIS service's JSON metadata, or the WFS GetCapabilities.
         if self.driver == "wfs":
             sep = "&" if "?" in self.service_url else "?"
             _http_liveness(f"{self.service_url}{sep}service=WFS&request=GetCapabilities")
@@ -270,8 +263,6 @@ def build_dsn_attach_sql(
     install_sql = f"INSTALL {extension}{source}; LOAD {extension};"
     parts = [f"{k.dsn_key}={config[k.config_key]}" for k in dsn_keys if k.config_key in config]
     options = f"TYPE {attach_type}" + (f", {attach_options}" if attach_options else "")
-    # IF NOT EXISTS makes re-attaching an alias already in the catalog (a second
-    # engine process on the same ontology.duckdb) a no-op, not a BinderException.
     attach_sql = f"ATTACH IF NOT EXISTS {dsn_separator.join(parts)!r} AS {alias} ({options})"
     return install_sql, attach_sql
 
@@ -283,10 +274,6 @@ class DuckDBAttachConnector(ABC):
 
     type_name: str
     probe_tier: Literal["required", "best_effort"] = "best_effort"
-    # Whether a failed attach's duckdb.Error can echo a resolved secret
-    # back verbatim (true for any DSN-embedding network connector; false
-    # for path-only sources like sqlite/csv/parquet_directory, whose
-    # errors are just file paths).
     embeds_credentials_in_errors: bool = True
 
     @abstractmethod
@@ -301,9 +288,6 @@ class DuckDBAttachConnector(ABC):
         file-glob type, just resolve the base path — no ATTACH at all).
         Raise `duckdb.Error`/`OSError` on failure."""
 
-    # Whether this connection type can run a routed write action
-    # (engine.perform_action). False for read-only/file-glob/OGR types, which
-    # raise a clear error rather than silently doing nothing.
     supports_actions: bool = False
 
     def build_execute_sql(self, alias: str, statement: str) -> str:

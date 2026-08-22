@@ -44,19 +44,10 @@ from henosis.engine.types import (
 if TYPE_CHECKING:
     from henosis.engine.engine import HenosisEngine
 
-# Optimization hints only — never affect correctness (the full CEL eval still
-# decides membership). Pull `entity.type == 'X'` literals out to narrow which
-# types we scan, and top-level string equality / IN predicates out to
-# source-side EntityFilters so the query pushes down to SQL instead of scanning
-# every row.
 _TYPE_LITERAL_RE = re.compile(r"entity\.type\s*==\s*['\"]([A-Za-z][A-Za-z0-9]*)['\"]")
 _STR_EQ_RE = re.compile(r"entity\.(identity|state)\.([a-z_][a-z0-9_]*)\s*==\s*'([^']*)'")
 _STR_IN_RE = re.compile(r"entity\.(identity|state)\.([a-z_][a-z0-9_]*)\s+in\s+\[([^\]]*)\]")
-_NEGATION_RE = re.compile(r"!(?!=)")  # a `!` that isn't part of `!=` → negation
-# A `order_by`/`group_by` that is a plain field reference (bare `account_balance`
-# or `entity.identity.account_balance`) — no function call, so it may be a bare
-# source column the engine can ORDER BY / GROUP BY server-side. Anything with a
-# `(` (derived/related/latest) is a per-entity CEL expression and stays in Python.
+_NEGATION_RE = re.compile(r"!(?!=)")
 _SIMPLE_FIELD_RE = re.compile(r"^(?:entity\.(?:identity|state)\.)?[a-z_][a-z0-9_]*$")
 
 
@@ -101,9 +92,6 @@ def _entity_field_value(entity: Entity, ref: str) -> Any:
 _WINDOW_RE = re.compile(r"^(\d+)([smhdw])$")
 _WINDOW_UNIT = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
 
-# Max entities fetched+evaluated per type. Attribute predicates push down to
-# SQL (below), so this only bounds the *per-entity* fallback (observation /
-# related predicates).
 DEFAULT_LIMIT = 10000
 
 
@@ -150,7 +138,7 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
     yet collapse the whole candidate set into ONE fetch — a bulk batch-prefetch
     (a historian multi-tag fetch for tag-bound obs props, a grouped query for
     table/path-bound ones) remains a follow-up."""
-    _NO_DATA = object()  # cached "known-missing" marker — never re-queried
+    _NO_DATA = object()
     _latest_cache: dict[tuple[str, str], Any] = {}
     _points_cache: dict[tuple[str, str, str], list[float]] = {}
     _related_cache: dict[tuple[str, str, str], list[str]] = {}
@@ -176,9 +164,6 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
     def latest(entity: dict[str, Any], prop: str) -> float:
         obs = _latest_obs(entity["id"], prop)
         if obs is _NO_DATA:
-            # Guarded by has_obs in the injected form, so unreachable there. An
-            # unguarded latest on missing data re-raises the engine's structured
-            # error.
             return float(engine.get_latest_observation(entity["id"], prop).value)
         return float(obs.value)
 
@@ -195,7 +180,7 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
                 ]
                 _points_cache[key] = values
             if not values:
-                return 0.0  # guarded by has_obs; never the deciding value
+                return 0.0
             return {
                 "avg": sum(values) / len(values),
                 "min": min(values),
@@ -216,15 +201,6 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
     def related(
         entity: dict[str, Any], relationship: str, direction: str = "outbound"
     ) -> list[str]:
-        # Neighbour ids across one relationship. Outbound (default) follows the
-        # relationship this entity declares — e.g. `'operator:santos' in
-        # related(entity, 'operator')` selects entities operated by Santos.
-        # `related(entity, rel, 'inbound')` follows edges pointing *at* this
-        # entity — e.g. `size(related(entity, 'targets', 'inbound'))` counts the
-        # interventions that target this well, which an outbound projection
-        # cannot reach. Inbound is graph-backed ("as of last sync"); outbound is
-        # live. No data / unbound relationship → empty list; the per-entity cap
-        # keeps it bounded.
         key = (entity["id"], relationship, direction)
         if key in _related_cache:
             return _related_cache[key]
@@ -239,11 +215,6 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
         return ids
 
     def derived(entity: dict[str, Any], prop: str) -> Any:
-        # Value of a state property computed per entity via the engine — the way
-        # to rank/project a derived_from metric (e.g. constraint_ratio) that
-        # list_entities does not populate, so
-        # order_by="derived(entity,'constraint_ratio')" works in one call.
-        # Bounded by the per-entity cap like latest/related; no data → null.
         key = (entity["type"], entity["id"], prop)
         if key in _derived_cache:
             return _derived_cache[key]
@@ -291,8 +262,6 @@ def _activation(e: Entity) -> dict[str, Any]:
     }
 
 
-# Sorts to the very end regardless of direction — used for entities whose
-# `order_by` value is missing/None or errored, so they never displace ranked ones.
 _UNRANKED = object()
 
 
@@ -308,8 +277,6 @@ def _sort_key(value: Any, descending: bool) -> tuple[int, Any]:
         value = int(value)
     if isinstance(value, (int, float)):
         return (0, -value if descending else value)
-    # Non-numeric (string) sort keys always sort ascending; `descending` applies
-    # to numeric ranking only.
     return (0, value)
 
 
@@ -358,8 +325,6 @@ def _select_ranked_in_source(
         ).items
         for entity in items:
             ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
-            # The selection fully pushed, so every fetched row matches; re-checking
-            # the predicate is a cheap correctness backstop (never fetches more).
             try:
                 if not bool(program.execute(ctx)):
                     continue
@@ -417,19 +382,12 @@ def select_entities(
         inferred = sorted(set(_TYPE_LITERAL_RE.findall(expression)))
         types = inferred or [t.name for t in engine.list_types() if not t.abstract]
 
-    # Ordering evaluates every candidate before ranking, so the scan runs to the
-    # full bound and `limit` only trims the sorted output.
     ranking = order_by is not None
     scan_limit = DEFAULT_LIMIT if ranking else limit
 
     pushdown = _extract_pushdown_filters(expression)
     functions = _build_functions(engine)
 
-    # Fast path: rank in the source. When order_by is a bare source column and the
-    # whole selection pushes to filters, each type returns its own top-`limit` rows
-    # already ordered (list_entities pushes ORDER BY <col> LIMIT). A projected
-    # order_by or a non-pushable predicate takes the scan-and-rank path below; a
-    # per-type expr-column order falls back there via FieldNotSupported.
     order_ref = _simple_field_ref(order_by) if order_by is not None else None
     if (
         order_ref is not None
@@ -442,7 +400,7 @@ def select_entities(
                 order_ref, descending,
             )
         except FieldNotSupported:
-            pass  # order field isn't a bare source column on some type — scan+rank
+            pass
 
     results: list[tuple[Any, Entity]] = []
     first_error: tuple[str, str] | None = None
@@ -450,16 +408,12 @@ def select_entities(
         try:
             items = engine.list_entities(type_name, filters=pushdown, limit=scan_limit).items
         except HenosisError:
-            continue  # schema-only, unfetchable, or type lacks a pushed-down field
+            continue
         for entity in items:
             ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
             try:
                 matched = bool(program.execute(ctx))
             except Exception as ex:  # noqa: BLE001 — CEL raises on a missing key / no-data
-                # An entity that can't satisfy the predicate (a type lacking the
-                # referenced attribute, or an observation with no data) is simply
-                # excluded — graceful for a cross-type filter. A genuine mistake
-                # (bad function/typo) errors on *every* entity and surfaces below.
                 if first_error is None:
                     first_error = (entity.id, str(ex))
                 continue
@@ -488,11 +442,6 @@ def select_entities(
     return [e for _, e in results]
 
 
-# Bounded group-by aggregation over the already-scoped set: one key, one
-# aggregate per group ("wells per status", "avg gas_rate per field"). Reuses
-# select's own scan/match, offers only the fixed aggregate set below (no arbitrary
-# SQL, no joins, no HAVING), and caps the group count — a high-cardinality
-# group_by errors rather than degrading into a full table scan.
 _MAX_GROUPS = 200
 _AGGREGATES: dict[str, Callable[[list[float]], float]] = {
     "sum": lambda xs: float(sum(xs)),
@@ -565,10 +514,6 @@ def aggregate_entities(
 
     pushdown = _extract_pushdown_filters(expression)
 
-    # Fast path: count in the source. A count roll-up grouped by a bare source
-    # column, over a fully-pushable selection, runs as one server-side GROUP BY per
-    # type (engine.count_by). Metric aggregates (sum/avg/…) and expr-column groups
-    # take the per-entity path below.
     group_ref = _simple_field_ref(group_by)
     if aggregate == "count" and metric is None and group_ref is not None and _fully_pushable(
         expression
@@ -576,7 +521,7 @@ def aggregate_entities(
         try:
             return _aggregate_counted_in_source(engine, types, pushdown, group_ref, group_by)
         except FieldNotSupported:
-            pass  # group field isn't a bare source column on some type — per-entity tally
+            pass
 
     functions = _build_functions(engine)
     counts: dict[Any, int] = {}
@@ -628,8 +573,6 @@ def aggregate_entities(
             xs = metrics.get(key, [])
             value = _AGGREGATES[aggregate](xs) if xs else None
         groups.append(EntityGroup(key=key, count=count, value=value))
-    # Rank by the aggregate (count, or the applied metric) descending, so the top
-    # group leads — unranked (no-metric) groups sort last.
     groups.sort(
         key=lambda g: _sort_key(g.value if aggregate != "count" else g.count, descending=True)
     )

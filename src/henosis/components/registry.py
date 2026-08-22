@@ -18,8 +18,6 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 _ENTRY_POINT_GROUP = "henosis.components"
 
-# Programmatically-registered components (tests, embedding apps). Checked before
-# entry points so a manual registration overrides a same-named installed one.
 _REGISTRY: dict[str, type[LogicComponent]] = {}
 
 
@@ -62,8 +60,6 @@ def register_project_components(project_dir: Path) -> dict[str, type[LogicCompon
     try:
         manifest = load_project_manifest(project_dir)
     except LoaderError:
-        # A pre-compiled store can be served without its source manifest on
-        # disk; then there are simply no project-declared components to add.
         return {}
     if manifest.error is not None or manifest.document is None:
         return {}

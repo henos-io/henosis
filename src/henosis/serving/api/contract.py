@@ -25,8 +25,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-# cwd-relative: the writer and CI gate both run from the engine repo root. Not on
-# the installable package's runtime path — nothing imports it at serve time.
 DEFAULT_CONTRACT = Path("contracts/openapi.json")
 
 

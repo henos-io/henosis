@@ -32,8 +32,6 @@ class PostgresConnector(DuckDBAttachConnector):
     )
 
     def build_execute_sql(self, alias: str, statement: str) -> str:
-        # `postgres_execute` runs a no-result statement (incl. `CALL proc(...)`)
-        # on the remote server — the `execute` half of postgres_query/execute.
         return f"CALL postgres_execute({sql_literal(alias)}, {sql_literal(statement)})"
 
     def attach(

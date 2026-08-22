@@ -10,8 +10,8 @@ from henosis.scaffold.catalog import PROJECT_GITIGNORE, Example
 
 PACKAGED_EXAMPLES_DIR = "_examples"
 
-_PACKAGE_ROOT = Path(__file__).resolve().parent.parent          # …/src/henosis
-_REPO_EXAMPLES = _PACKAGE_ROOT.parent.parent / "examples"       # …/<repo>/examples
+_PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+_REPO_EXAMPLES = _PACKAGE_ROOT.parent.parent / "examples"
 
 
 class TemplateNotFound(FileNotFoundError):
@@ -48,7 +48,7 @@ def template_files(example: Example) -> list[Path]:
         for path in sorted(root.glob(pattern)):
             if path.is_file() and "__pycache__" not in path.parts:
                 found.append(path.relative_to(root))
-    return list(dict.fromkeys(found))  # patterns may overlap
+    return list(dict.fromkeys(found))
 
 
 def scaffold(example: Example, project_dir: Path, *, force: bool = False) -> ScaffoldResult:

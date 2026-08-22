@@ -76,7 +76,6 @@ _RANGE_COMPARATORS: dict[str, Callable[[Any, Any], bool]] = {
     "lt": operator.lt,
 }
 
-# {name} tokens in an action's `execute` statement — see perform_action.
 _ACTION_PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
@@ -183,7 +182,6 @@ def _action_info(row: store.ActionRow) -> ActionInfo:
         subject_target=row.subject_target,
         subject_required=row.subject_required,
         label=row.label,
-        # data_source is one of {connection, execute} | {component, output}.
         form="python" if "component" in row.data_source else "execute",
         parameters=[
             ActionParameterInfo(
@@ -266,8 +264,6 @@ def _entity_matches_filters(entity: Entity, filters: EntityFilters | None) -> bo
 
 class HenosisEngine:
     def __init__(self, project_dir: Path, *, read_only: bool = True) -> None:
-        # `read_only=False` is for `henosis sync`, which writes the graph
-        # tables; all serving/query paths keep the default read-only ontology.
         self._project_dir = Path(project_dir)
         self._session = session.open_session(project_dir, read_only=read_only)
 
@@ -361,7 +357,6 @@ class HenosisEngine:
             )
         return binding
 
-    # --- get_entity / list_entities / count_entities ---------------------
 
     def get_entity(
         self,
@@ -495,7 +490,6 @@ class HenosisEngine:
         rows = self._execute(sql, params, binding.connection_name).fetchall()
         return [(r[0], r[1]) for r in rows]
 
-    # --- search_entities (free-text name/label lookup over identity columns) ---
 
     def search_entities(
         self,
@@ -528,7 +522,7 @@ class HenosisEngine:
                 break
             binding = store.resolve_entity_type(con, type_name)
             if binding is None:
-                continue  # schema-only EntityType — nothing to search
+                continue
             search_paths = [
                 f"identity.{p.name}"
                 for p in store.list_properties(con, type_name)
@@ -537,7 +531,7 @@ class HenosisEngine:
                 and f"identity.{p.name}" in binding.column_mapping
             ]
             if not search_paths:
-                continue  # no sourced string identity column to match on
+                continue
             attached = self._resolve_attached(binding)
             projection = planner.resolve_projection(
                 con, binding, fields if types is not None and len(types) == 1 else None
@@ -552,7 +546,6 @@ class HenosisEngine:
         items = items[:limit]
         return EntityList(items=items, total=len(items), limit=limit, offset=0)
 
-    # --- select (CEL selection language) ---
 
     def select(
         self,
@@ -623,7 +616,6 @@ class HenosisEngine:
             limit=limit,
         )
 
-    # --- get_facet_values (distinct values for a filter facet's value picker) ---
 
     def get_facet_values(self, type: str, field: str, limit: int = 100) -> FacetValuesResult:
         """Distinct values of one sourced field, with occurrence counts, most
@@ -646,7 +638,6 @@ class HenosisEngine:
         values = [FacetValue(value=r[0], count=r[1]) for r in rows if r[0] is not None]
         return FacetValuesResult(type=type, field=field, values=values)
 
-    # --- perform_action (prototype — routed write to a source system) ---
 
     def list_actions(self, subject_type: str | None = None) -> list[ActionInfo]:
         """List declared actions as a caller's view: name, subject binding,
@@ -704,9 +695,6 @@ class HenosisEngine:
 
         subject_type = self._resolve_action_subject(decl, subject_id)
 
-        # Form `python`: dispatch to a logic component (a launcher), not a
-        # source connector. The component reads through a read-only engine and
-        # writes a store it owns; nothing is routed to a source system here.
         if "component" in decl.data_source:
             return self._perform_python_action(decl, subject_type, subject_id, params or {})
 
@@ -723,7 +711,6 @@ class HenosisEngine:
                 f"{info.connection_type!r}, which has no execute mechanism (actions "
                 f"need an ATTACH-catalog connector: sqlite/postgres/mysql)"
             )
-        # Fail loudly if the bound connection isn't live in this session.
         self._resolve_attached_by_name(connection_name)
 
         bindings = self._bind_action_literals(decl, subject_type, subject_id, params or {})
@@ -756,7 +743,7 @@ class HenosisEngine:
 
         primary = store.resolve_entity_type_by_id_prefix(self._session.con, subject_id)
         subject_type = primary.entity_type_name if primary is not None else None
-        allowed = decl.subject_target  # None = any concrete type
+        allowed = decl.subject_target
         if allowed is not None and subject_type not in allowed:
             raise ActionParameterError(
                 f"action {decl.name!r} subject {subject_id!r} resolves to type "
@@ -811,9 +798,6 @@ class HenosisEngine:
             entity_id=subject_id,
             params=params,
         )
-        # Register the project's `components:` map lazily, only once a python
-        # action actually needs it — `serve` registers up front, a bare engine
-        # never does, and read paths must not import project code.
         try:
             get_component(binding["component"])
         except ComponentNotFound:
@@ -846,10 +830,6 @@ class HenosisEngine:
                 f"unknown parameter(s) for action {decl.name!r}: {sorted(unknown)} "
                 f"(declared: {sorted(declared)})"
             )
-        # {subject_id} = the full ontology id ('field:1'); {subject_raw_id} =
-        # the source-side id ('1'), prefix stripped via the subject type's
-        # primary binding, for matching native FK columns. {entity_id} and
-        # {entity_raw_id} are aliases of the same two.
         bindings: dict[str, str] = {}
         primary = (
             store.resolve_entity_type(self._session.con, subject_type)
@@ -874,10 +854,6 @@ class HenosisEngine:
                 continue
             bindings[name] = _action_param_literal(name, params[name], spec.get("type", "string"))
 
-        # Engine-resolved inputs: each is an observation/relationship aggregate
-        # on the subject, evaluated through the same code paths as a state
-        # property's derived_from, then substituted as a literal. Requires a
-        # single known subject type (enforced at compile — validator._check_actions).
         for name, spec in (decl.inputs or {}).items():
             if primary is None or raw_id is None or subject_id is None:
                 raise ActionParameterError(
@@ -893,9 +869,6 @@ class HenosisEngine:
     def _resolve_action_input(
         self, primary: PrimaryBinding, entity_id: str, raw_id: str, spec: dict[str, Any]
     ) -> Any:
-        # Form C (traverse) is action-only; Forms A/B reuse the derived_from
-        # evaluators verbatim. `traverse` co-occurs with `observation`, so check
-        # it first.
         if "traverse" in spec:
             return self._evaluate_action_traverse_input(primary, entity_id, spec)
         if "observation" in spec:
@@ -917,12 +890,11 @@ class HenosisEngine:
             try:
                 values.append(self.get_latest_observation(target_id, spec["observation"]).value)
             except EntityNotFound:
-                continue  # a target with no data for this observation drops out
+                continue
         if not values:
             return spec["default"]
         return _aggregate_scalar_values(values, spec["agg"])
 
-    # --- get_entity_history (calendar-aligned snapshots, SCD2-versioned only) ---
 
     def get_entity_history(
         self,
@@ -941,9 +913,6 @@ class HenosisEngine:
                 f"get_entity_history isn't resolvable against an unversioned source"
             )
         attached = self._resolve_attached(binding)
-        # include_derived_state defaults to False: a derived field is never
-        # in column_mapping, so it still raises FieldNotSupported here,
-        # same as list_entities/count_entities — see planner.resolve_projection.
         projection = planner.resolve_projection(con, binding, fields)
         raw_id = planner.strip_id_prefix(binding, id)
         sql, params = planner.build_entity_history_query(
@@ -955,7 +924,6 @@ class HenosisEngine:
         snapshots = mapper.rows_to_history_snapshots(columns, rows)
         return EntityHistoryResult(entity_id=id, grain=grain, snapshots=snapshots)
 
-    # --- get_observations / get_latest_observation (file- and table-based only) ---
 
     def _resolve_observation_property(
         self, entity_type_name: str, property: str
@@ -1081,8 +1049,6 @@ class HenosisEngine:
     def get_latest_observation(self, entity_id: str, property: str) -> Observation:
         _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
         assert prop.data_source is not None
-        # A tag (historian) source reads the current value straight from PI Web
-        # API's /value endpoint, not by pulling a window and taking the last row.
         if "tag_template" in prop.data_source:
             _attached, connector = self._tag_connector(prop.data_source["connection"])
             tag = connector.resolve_tag(entity_id, prop.data_source["tag_template"])
@@ -1100,7 +1066,6 @@ class HenosisEngine:
             raise EntityNotFound(f"no observation data for {entity_id!r}.{property!r}")
         return Observation(at=row[0], value=row[1])
 
-    # --- derived_from evaluation (get_entity only — see engine.py's get_entity) ---
 
     def _evaluate_derived_state(self, binding: PrimaryBinding, entity_id: str, name: str) -> Any:
         con = self._session.con
@@ -1145,8 +1110,6 @@ class HenosisEngine:
         self, entity_type_name: str, entity_id: str, raw_id: str, spec: dict[str, Any]
     ) -> Any:
         if spec.get("agg") == "latest":
-            # Current value, not a windowed aggregate. No data → default, matching
-            # the windowed path's COALESCE-to-default behaviour.
             try:
                 return self.get_latest_observation(entity_id, spec["observation"]).value
             except EntityNotFound:
@@ -1218,7 +1181,6 @@ class HenosisEngine:
         assert row is not None
         return row[0]
 
-    # --- ontology introspection --------------------------------------------
 
     def list_types(self) -> list[EntityTypeSummary]:
         con = self._session.con
@@ -1264,8 +1226,6 @@ class HenosisEngine:
                 "name": d.name,
                 "media_type": d.media_type,
                 "cardinality": d.cardinality,
-                # Declared-but-unbound documents aren't retrievable —
-                # callers (e.g. the Canvas's 3D widgets) branch on this.
                 "has_data_source": d.data_source is not None,
             }
             for d in store.list_entity_documents(con, name)
@@ -1300,8 +1260,6 @@ class HenosisEngine:
             has_data_source=store.resolve_entity_type(con, name) is not None,
         )
 
-    # --- list_connections / test_connection (introspection/ops — REST+explorer
-    # only, not exposed as MCP tools) --------------------------------------
 
     def list_connections(self) -> list[ConnectionSummary]:
         return [
@@ -1312,7 +1270,6 @@ class HenosisEngine:
     def test_connection(self, name: str) -> ConnectionTestResult:
         return registry.test_connection(self._session.con, self._project_dir, name)
 
-    # --- get_relationships (outbound live-federated; inbound graph-backed) --
 
     def get_relationships(
         self,
@@ -1383,9 +1340,6 @@ class HenosisEngine:
 
         items: list[RelatedEntity] = []
         for rel in rel_types:
-            # Pre-filter by declared target(s): a polymorphic relationship lists
-            # several, so keep it if `target_type` is any of them (the actual
-            # per-instance type is re-checked after resolution below).
             if target_type is not None and target_type not in rel.targets:
                 continue
             rel_binding = binding.relationship_mapping.get(rel.name)
@@ -1398,8 +1352,6 @@ class HenosisEngine:
             for target_id, pose in self._resolve_relationship_targets(
                 binding, rel_binding, entity_id
             ):
-                # Monomorphic: hydrate against the single declared type. Polymorphic:
-                # the qualified target id names its own type — resolve it by prefix.
                 resolved_type = rel.target_type
                 if rel.is_polymorphic:
                     tgt_binding = store.resolve_entity_type_by_id_prefix(con, target_id)
@@ -1448,13 +1400,13 @@ class HenosisEngine:
         for from_id, rel_name in rows:
             source_type = node_types.get(from_id)
             if source_type is None:
-                continue  # referrer missing from graph_nodes (stale index)
+                continue
             if target_type is not None and source_type != target_type:
                 continue
             try:
                 source_entity = self.get_entity(source_type, from_id, fields=fields)
             except EntityNotFound:
-                continue  # source row deleted since last sync
+                continue
             if _entity_matches_filters(source_entity, filters):
                 items.append(RelatedEntity(relationship=rel_name, target=source_entity, pose=None))
                 involved.add((source_type, rel_name))
@@ -1473,7 +1425,6 @@ class HenosisEngine:
         ]
         return min(watermarks).isoformat() if watermarks else None
 
-    # --- graph sync (narrowed pull-forward for the Schematic widget) ---
 
     def sync(
         self,
@@ -1495,7 +1446,6 @@ class HenosisEngine:
 
         return gstore.graph_report(self._session.con)
 
-    # Canonical hard caps.
     _MAX_TRAVERSE_DEPTH = 5
 
     def traverse(
@@ -1538,10 +1488,6 @@ class HenosisEngine:
         if binding is None:
             raise TypeNotFound(f"no EntityType matches {start_id!r}")
         origin_type = binding.entity_type_name
-        # Outbound: the relationship is declared on the start entity's own type.
-        # Inbound: the start entity is the *target* (e.g. a Pipeline), which does
-        # not declare the upstream relationship (`feeds` lives on Well) — so
-        # validate the name against the synced edge index instead.
         if direction == "outbound":
             rel_types = {r.name for r in store.list_relationship_types(con, origin_type)}
             if relationship not in rel_types:
@@ -1558,10 +1504,6 @@ class HenosisEngine:
                     f"inbound traversal reads `graph_edges` (run `henosis sync`)"
                 )
 
-        # Bounded recursive trace: UNION dedups (from,to,depth) rows; the depth
-        # bound guarantees termination even on cycles. Outbound seeds on edges
-        # *out of* start and follows to_id→from_id; inbound seeds on edges *into*
-        # start and follows from_id→to_id (the same index, reversed).
         if direction == "outbound":
             trace_sql = """
                 WITH RECURSIVE trace(from_id, to_id, depth) AS (
@@ -1588,9 +1530,6 @@ class HenosisEngine:
             """
         rows = con.execute(trace_sql, [relationship, start_id, relationship, max_depth]).fetchall()
 
-        # Node depth = min hop at which it is reached (origin = 0). Outbound
-        # discovers `to_id` at `depth` (its `from_id` is one hop closer); inbound
-        # discovers `from_id` at `depth` (its `to_id` is one hop closer).
         node_depth: dict[str, int] = {start_id: 0}
         depth_bound_hit = False
         for from_id, to_id, depth in rows:
@@ -1603,7 +1542,6 @@ class HenosisEngine:
         truncated: str | None = None
         kept = set(node_depth)
         if len(node_depth) > max_nodes:
-            # BFS order: keep origin + the shallowest nodes up to the cap.
             kept = {
                 nid
                 for nid, _ in sorted(node_depth.items(), key=lambda kv: (kv[1], kv[0]))[:max_nodes]
@@ -1653,8 +1591,6 @@ class HenosisEngine:
         """
         con = self._session.con
 
-        # Validate the relationship name when a type scopes it (a bare
-        # relationship over all types can't be schema-checked meaningfully).
         if relationship is not None and type is not None:
             rel_types = {r.name for r in store.list_relationship_types(con, type)}
             if relationship not in rel_types:
@@ -1662,9 +1598,6 @@ class HenosisEngine:
                     f"{relationship!r} is not a declared relationship on {type!r}"
                 )
 
-        # Candidate node set: all of `type` and/or the explicit `ids`, from the
-        # graph_nodes index. This seeds the induced subgraph (and lets an
-        # all-of-type view include entities that have no edges yet).
         node_type: dict[str, str] = {}
         if type is not None or ids is not None:
             clauses: list[str] = []
@@ -1685,9 +1618,8 @@ class HenosisEngine:
                 node_type[nid] = nt
             allowed: set[str] | None = set(node_type)
         else:
-            allowed = None  # unrestricted — every node in the edge set
+            allowed = None
 
-        # Edges of the chosen relationship(s), narrowed to the allowed set.
         edge_sql = "SELECT from_id, to_id, relationship FROM graph_edges"
         edge_params: list[Any] = []
         if relationship is not None:
@@ -1703,15 +1635,11 @@ class HenosisEngine:
             kept_edges.append((from_id, to_id, rel))
             involved_rels.add(rel)
 
-        # Node set = restriction seed ∪ every endpoint of a kept edge. When
-        # unrestricted the seed is empty, so it's exactly the edge endpoints.
         node_ids: set[str] = set(node_type)
         for from_id, to_id, _ in kept_edges:
             node_ids.add(from_id)
             node_ids.add(to_id)
 
-        # Cap by node count for safety — keep a stable slice and drop edges
-        # that lose an endpoint, so the rendered graph stays consistent.
         truncated: str | None = None
         if len(node_ids) > max_nodes:
             node_ids = set(sorted(node_ids)[:max_nodes])
@@ -1720,7 +1648,6 @@ class HenosisEngine:
             ]
             truncated = "count"
 
-        # Backfill types for endpoints not already known (the unrestricted path).
         missing = node_ids - set(node_type)
         if missing:
             node_type.update(self._node_types(con, missing))
@@ -1840,8 +1767,6 @@ class HenosisEngine:
             if row is None or row[0] is None:
                 return []
             pose = _parse_pose(row[1]) if pose_column is not None else None
-            # Absent id_prefix ⇒ polymorphic binding: the column already holds a
-            # fully-qualified id.
             id_prefix = rel_binding.get("id_prefix") or ""
             return [(f"{id_prefix}{row[0]}", pose)]
 
@@ -1854,7 +1779,7 @@ class HenosisEngine:
             pose_column,
         )
         rows = self._execute(sql, params, binding.connection_name).fetchall()
-        via_to_prefix = rel_binding.get("via_to_prefix") or ""  # absent ⇒ qualified ids
+        via_to_prefix = rel_binding.get("via_to_prefix") or ""
         return [
             (
                 f"{via_to_prefix}{r[0]}",

@@ -27,15 +27,8 @@ from henosis.connectors.attach_base import (
 )
 from henosis.engine.types import ConnectorError
 
-# Cap on how many pushed-scan views the connection keeps registered at once;
-# older views are unregistered as new ones arrive. One engine op registers at
-# most two live pushed views of the same table (list_entities builds its rows
-# query and its count query before either executes).
 _PUSHED_VIEW_CAP = 16
 
-# Target rows per coalesced streaming chunk (SnowflakeAttachedConnection.stream_scan):
-# big enough to amortise DuckDB's per-INSERT overhead, small enough that one chunk
-# stays a light, bounded resident set (~1M 2-int rows ≈ a few MB of Arrow).
 _STREAM_CHUNK_ROWS = 1_000_000
 
 
@@ -105,14 +98,10 @@ class SnowflakeAttachedConnection(AttachedConnection):
         schema: str | None = None,
     ) -> None:
         self._con = con
-        self._sf = sf  # a live snowflake-connector-python connection
+        self._sf = sf
         self.schema = schema
         self._counter = 0
-        # Whole-table reads are reused across a session — relationships, history
-        # and sync scan the same table repeatedly.
         self._full_table_views: dict[str, str] = {}
-        # Pushed reads get a fresh view each call — content differs per query and
-        # a build can hold two of the same table live at once.
         self._pushed_views: list[str] = []
 
     def _materialize(self, native_sql: str, source_key: str) -> str:
@@ -124,8 +113,6 @@ class SnowflakeAttachedConnection(AttachedConnection):
         cur = self._sf.cursor()
         try:
             cur.execute(native_sql)
-            # force_return_table=True yields an empty-but-schema'd table for a
-            # zero-row result, so the outer SELECT's column references resolve.
             table = cur.fetch_arrow_all(force_return_table=True)
         except Exception as e:  # noqa: BLE001 — any driver/network error → catalogue
             raise ConnectorError(f"Snowflake query failed: {e}", cause=e) from e
@@ -212,7 +199,7 @@ class SnowflakeAttachedConnection(AttachedConnection):
         try:
             self._con.unregister(view)
         except (duckdb.Error, KeyError):
-            pass  # already gone / con closing — nothing to reclaim
+            pass
 
     def round_trip_check(self, con: duckdb.DuckDBPyConnection) -> None:
         try:
@@ -254,15 +241,8 @@ class SnowflakeConnector(DuckDBAttachConnector):
     type_name = "snowflake"
     probe_tier = "best_effort"
 
-    # The snowflake-connector-python connect() kwargs henosis surfaces as
-    # connection config keys — its own field names, so no DSN renaming.
     _CONNECT_KEYS = ("account", "user", "password", "warehouse", "database", "schema", "role")
-    # Config keys still meaningful under the SPCS ambient session, where auth is
-    # the service OAuth token rather than user/password (account/host come from
-    # the platform-injected env vars).
     _SPCS_PASSTHROUGH_KEYS = ("warehouse", "database", "schema", "role")
-    # Where Snowpark Container Services mounts the service login token. Refreshed
-    # every few minutes, so it is read at connect time and never cached.
     _SPCS_TOKEN_PATH = "/snowflake/session/token"
 
     def attach(
@@ -282,7 +262,7 @@ class SnowflakeConnector(DuckDBAttachConnector):
         try:
             sf = sf_connector.connect(**connect_kwargs)
         except OSError:
-            raise  # _spcs_connect_kwargs already funnels its own failures here
+            raise
         except Exception as e:  # noqa: BLE001 — snowflake errors → OSError contract
             raise OSError(
                 f"failed to connect to Snowflake account {config.get('account')!r}: {e}"

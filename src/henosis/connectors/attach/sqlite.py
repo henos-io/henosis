@@ -25,9 +25,6 @@ class SqliteConnector(DuckDBAttachConnector):
     supports_actions = True
 
     def build_execute_sql(self, alias: str, statement: str) -> str:
-        # sqlite has no remote `_execute` pass-through — DuckDB runs the
-        # statement directly, writing through to the attached file. The
-        # statement addresses `alias.table` (e.g. `INSERT INTO cmms.work_orders`).
         return statement
 
     def attach(
@@ -35,8 +32,5 @@ class SqliteConnector(DuckDBAttachConnector):
     ) -> AttachedConnection:
         con.execute("INSTALL sqlite; LOAD sqlite;")
         path = resolve_base_path(config, project_dir)
-        # IF NOT EXISTS makes the attach a no-op when the catalog already knows
-        # `alias`, so a second engine process on the same ontology.duckdb (e.g.
-        # `serve` alongside `explorer`) doesn't crash re-attaching it.
         con.execute(f"ATTACH IF NOT EXISTS {str(path)!r} AS {alias} (TYPE sqlite)")
         return CatalogAttachedConnection(alias=alias)

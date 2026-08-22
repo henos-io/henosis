@@ -49,23 +49,16 @@ class _MCPTransport:
 
 
 def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
-    # Built first so its lazily-created StreamableHTTP session manager exists
-    # before the lifespan references it. The late-bound provider draws the engine
-    # from `app.state` at request time.
     mcp = create_server(project_dir, engine_provider=lambda: app.state.engine) if with_mcp else None
     if mcp is not None:
-        mcp.streamable_http_app()  # side effect: create the session manager
+        mcp.streamable_http_app()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        # Register project-declared logic components so `python`-form actions
-        # dispatch in this process. A pip-installed deployment uses entry points.
         register_project_components(project_dir)
         with HenosisEngine(project_dir) as engine:
             app.state.engine = engine
             if mcp is not None:
-                # Starlette does not run a mounted sub-app's lifespan, so the
-                # MCP session manager is started here, wrapping request serving.
                 async with mcp.session_manager.run():
                     yield
             else:
@@ -73,10 +66,6 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
 
     app = FastAPI(title="henosis", lifespan=lifespan)
 
-    # A browser-based caller (the Canvas) is a separate origin and needs an
-    # explicit CORS allowance; server-side callers are unaffected.
-    # `HENOSIS_CORS_ORIGINS` is a comma-separated allowlist, defaulting to the
-    # Canvas's local dev origin.
     origins = os.environ.get("HENOSIS_CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
     app.add_middleware(
         CORSMiddleware,
@@ -101,11 +90,6 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
     register_explorer(app)
 
     if mcp is not None:
-        # Serve the StreamableHTTP transport at exactly `/mcp`. A `Route` holding
-        # an ASGI-app *instance* (not a function, which Starlette would wrap as a
-        # request/response endpoint) matches the bare path with no trailing-slash
-        # redirect, unlike `Mount`. The handler reads the JSON-RPC body, not the
-        # URL, so it is path-agnostic.
         from starlette.routing import Route
 
         app.router.routes.append(Route("/mcp", endpoint=_MCPTransport(mcp)))

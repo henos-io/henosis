@@ -21,7 +21,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-# Size cap for in-memory document content.
 MAX_DOCUMENT_BYTES = 50 * 1024 * 1024
 
 
@@ -35,8 +34,6 @@ def _read_file(config: dict[str, Any], relative_path: str, project_dir: Path) ->
     base = base.resolve()
 
     resolved = (base / relative_path).resolve()
-    # Traversal guard: entity ids arrive from callers — a resolved path
-    # must stay inside the connection's base directory.
     if not resolved.is_relative_to(base):
         raise ValueError(f"document path {relative_path!r} escapes the connection's base directory")
     if not resolved.is_file():
@@ -53,8 +50,6 @@ _READERS: dict[str, Callable[[dict[str, Any], str, Path], bytes]] = {
     "file": _read_file,
 }
 
-# Connection types that are byte stores (no DuckDB ATTACH) — consumed by
-# registry.attach_all_connections to skip them.
 READER_TYPES = frozenset(_READERS)
 
 
