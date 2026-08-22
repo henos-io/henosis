@@ -14,6 +14,11 @@ software and AI agents can find answers and take action without moving your data
   <img alt="One asset context, every decision. People, applications and AI agents draw on shared asset context assembled from existing source systems, with actions flowing back to where the work happens." src="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-hero-light.svg">
 </picture>
 
+> **Early and under active development.** henosis is at an early stage and
+> changing quickly — expect rough edges, and expect APIs, the ontology grammar
+> and the CLI to change between releases. It is not yet recommended for
+> production use.
+>
 > **Available today:** the henosis Engine, REST API, MCP server and developer
 > Explorer. The end-user Canvas shown above is in development and is not yet
 > publicly available.
@@ -142,7 +147,29 @@ for the authoring guide.
 
 ## Connect an AI agent
 
-For MCP clients that use stdio, let the client launch henosis as a local subprocess:
+Start the server with MCP mounted, then point your client at it through
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+
+```bash
+henosis serve -p cooper-basin --mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "henosis": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:8000/mcp", "--http"]
+    }
+  }
+}
+```
+
+This works with any MCP client and lets several clients share one running
+server. Clients that speak Streamable HTTP natively can point at `/mcp` directly.
+
+Alternatively, a client can launch henosis as a local subprocess over stdio,
+which needs no server running and no Node:
 
 ```json
 {
@@ -154,10 +181,6 @@ For MCP clients that use stdio, let the client launch henosis as a local subproc
   }
 }
 ```
-
-Clients that support Streamable HTTP can connect to the `/mcp` endpoint started by
-`henosis serve --mcp`. A stdio-only client can reach the same endpoint through a
-bridge such as [`mcp-remote`](https://www.npmjs.com/package/mcp-remote).
 
 Use authentication and HTTPS for any deployment beyond localhost.
 
