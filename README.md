@@ -4,221 +4,185 @@
 
 *Open-source context engine for physical assets.*
 
-Connect your operational systems into a **live, shared view** that people, software,
-and AI agents can query and act on — without moving the source data.
-
-It is open-source and self-hosted under MIT.
+Bring your operational systems together in one live, shared view so people,
+software and AI agents can find answers and take action without moving your data.
 
 **[henos.io](https://www.henos.io)** · [Docs](https://www.henos.io/docs) · [Quickstart](https://www.henos.io/docs/quickstart)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-hero-dark.svg">
-  <img alt="One asset context, every decision — people (Canvas), apps (REST API), and AI agents (MCP tools) all draw on one shared, live asset context assembled from existing source systems, with actions flowing back to where the work happens." src="logo/henosis-hero-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-hero-dark.svg">
+  <img alt="One asset context, every decision. People, applications and AI agents draw on shared asset context assembled from existing source systems, with actions flowing back to where the work happens." src="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-hero-light.svg">
 </picture>
+
+> **Available today:** the henosis Engine, REST API, MCP server and developer
+> Explorer. The end-user Canvas shown above is in development and is not yet
+> publicly available.
 
 ## Built around how asset decisions are made
 
-Whether you're investigating a well, planning maintenance, or responding to an
-event, you need the same five kinds of context:
+henosis organises information about your operation into five clear roles:
 
 - **Identity** — what it is
 - **Location** — where it is
-- **Observation** — what it's doing, now and over time
-- **Documents** — what we know about it
-- **Relationships** — what it's connected to
+- **Observation** — what it is doing, now and over time
+- **Documents** — what is known about it
+- **Relationships** — what it is connected to
 
-You combine them into a **decision** and close it with an **action**: act on the
-asset, then carry its new state into the next decision.
+These roles give each piece of information a clear purpose. Locations can appear on
+maps, observations can be plotted over time, and relationships can be followed
+directly. The meaning is built into the model instead of recreated in every tool.
 
-henosis defines these roles up front. It knows that a location belongs on a map and
-an observation belongs on a timeline, so the same model can power visual tools,
-APIs, and agent workflows without rebuilding that meaning for every interface.
+A decision draws on those roles. An action can then write the result back to the
+source system, making the new state available to the next decision.
 
-## One model, three interfaces
+## Engine, Explorer and Canvas
 
-The same compiled model is served three ways, so a person, an application, and an AI
-agent all reason over exactly the same context:
+### Engine
 
-- **The Canvas** — a visual workspace for people: maps, trends, entity detail, and
-  agent-arrangeable panels.
-- **A REST API** (`/v1`) — for applications and systems.
-- **MCP tools** (`/mcp`) — for AI agents, exposing the model as typed tools they can
-  call.
+The **Engine** is the open-source software in this repository. It compiles the YAML
+model, resolves data from connected systems and serves the result through:
+
+- **REST API** (`/v1`) for applications and integrations
+- **MCP tools** (`/mcp`) for AI agents
+
+Operational values stay in their source systems. The Engine stores the compiled
+model, routing information and relationship index.
+
+### Explorer
+
+The **Explorer** is a developer interface included with the Engine. Use it to inspect
+the ontology, test connections, exercise REST endpoints and browse entities while
+building a model.
+
+The Explorer is not an operational dashboard and is not the Canvas.
+
+### Canvas
+
+The **Canvas** is a separate end-user workspace being developed on top of the
+Engine. It will bring maps, trends, entity details and agent-driven workflows into
+one operational surface.
+
+The Canvas is not included in this repository and is not yet publicly available.
 
 ## Why henosis
 
-Four things set it apart from the platforms it gets compared to — the data
-warehouses, the dashboards (semantic layers), and the retrieval tools (RAG):
-
-- **One model, three interfaces.** People work in the Canvas, applications use the
-  REST API, and AI agents call MCP tools. Each works from the same definitions and
-  context.
-- **Open by design.** henosis is MIT-licensed and self-hosted. Run it in your
-  environment, inspect the code, and adapt it without being locked into a vendor.
-- **Query data in place.** Keep historians, maintenance records, maps, and documents
-  in their systems of record. henosis resolves them when needed — no migration or
-  duplicate data layer.
-- **Move from insight to action.** Use what you find to trigger governed actions in
-  the source systems, so a workflow can finish the job instead of stopping at an
-  answer.
+- **One model, multiple interfaces.** Applications use the REST API and AI agents
+  call MCP tools today. The Canvas will bring the same model to people.
+- **MIT licensed and self-hosted.** Run henosis in your own environment. Inspect,
+  adapt and extend the code.
+- **Read data where it lives.** henosis queries historians, maintenance records,
+  maps and documents in their source systems. There is no migration or duplicate
+  data layer.
+- **Write actions back to source systems.** People and agents can act on what they
+  find, with governed changes recorded where the work happens.
 
 ## Works with what you already run
 
-Connect the systems that already hold your operational context. henosis ships with
-connectors for historians, databases, files, geospatial services, APIs, and document
-stores.
+Connect the systems that already hold your operational context:
 
-| | |
+| System | Connectors available today |
 |---|---|
-| **Historian & signals** | AVEVA PI (OSIsoft) · REST / HTTP APIs |
-| **Databases** | PostgreSQL · MySQL · Snowflake · SQLite |
-| **Files & lakes** | Parquet · CSV |
-| **Geospatial services** | ArcGIS · WFS |
-| **Documents** | Document stores |
+| Historians and signals | AVEVA PI Web API |
+| Databases | PostgreSQL · MySQL · Snowflake · SQLite |
+| Services and APIs | REST / HTTP APIs |
+| Files and lakes | Parquet · CSV |
+| Geospatial services | ArcGIS · WFS |
+| Documents | Local file-backed documents |
 
-Need another source? Register a connector without forking or changing the core.
+Need another source? Register a connector without forking or changing the Engine
+core. Snowflake support uses the optional `snowflake` dependency.
 
-## What it's not
+## Where it fits
 
-henosis sits *on top of* your data foundation — it doesn't replace the work beneath it.
+A generic graph can show what is connected without defining what each connection
+means. henosis gives information a clear role and provides tools for querying it,
+so applications and agents spend less time working out where to look.
 
-- **Not a data warehouse — and not a replacement for one.** You still need a data
-  foundation: your systems of record, your historian, your prepared data. henosis
-  connects and makes sense of what's already there; it doesn't ingest, store, or
-  clean your data for you.
-- **Not a semantic or metrics layer.** It models your domain — the assets and how
-  they relate — for context and action, not metrics and dimensions for BI reporting.
-- **Not a dashboard.** The Canvas is a surface onto the model, not the point. The
-  value is the shared model underneath, not the charts on top.
-- **Not a generic data catalogue or ontology.** It doesn't just document where data
-  lives or model everything as nodes and edges — the roles are typed up front, so
-  it's a live, queryable model of your assets that people and agents can act on.
-
-Your systems of record stay authoritative; henosis stores schema and routing only,
-never your data.
+henosis complements an existing data foundation. It does not replace a warehouse,
+knowledge graph, digital twin, dashboard or RAG system. It provides a live,
+opinionated asset model that those systems can supply or consume.
 
 ## Install
 
-Requires Python 3.11+. henosis is a CLI tool — install it with
-[uv](https://docs.astral.sh/uv/) (or `pipx`):
+henosis requires Python 3.11+. The package name is `henosis-engine`; the CLI command
+is `henosis`.
 
 ```bash
-uv tool install henosis-engine   # then: henosis --help
-# or run without installing:  uvx henosis-engine --help
+uv tool install henosis-engine
 ```
 
-> Published as `henosis-engine` on PyPI; the CLI command is still `henosis`.
-> Not yet released — until then, install from source:
-> `git clone … && cd henosis && uv sync`, and read `henosis` as
-> `uv run henosis` in the commands below.
+Or install from source:
+
+```bash
+git clone https://github.com/henos-io/henosis.git
+cd henosis
+uv tool install .
+```
 
 ## Quickstart
 
-A henosis project is a directory containing a `henosis.yaml`. `henosis init`
-scaffolds a full worked example and takes it all the way to runnable — no
-clone, no data to download:
+Create the included Cooper Basin example and start the local server:
 
 ```bash
-henosis init cooper-basin           # scaffold ./cooper-basin, seed, compile, sync
-henosis serve -p cooper-basin --mcp # REST API (/v1) + explorer, MCP at /mcp
+henosis init cooper-basin
+henosis serve -p cooper-basin --mcp
 ```
 
-Half a minute later you have a live model: a synthetic upstream gas operation
-with 17 entity types, federated over SQLite and Parquet sources.
+Open <http://127.0.0.1:8000> to explore the live model. Search across entity types,
+then follow an asset's relationships, readings, location and documents.
 
-Then open <http://127.0.0.1:8000> — the **explorer**, a dev UI onto the running
-model and the fastest way to see what you just built:
+The example is a synthetic upstream gas operation backed by local SQLite and
+Parquet sources. `henosis init` creates the project, generates its data, compiles
+the ontology and builds the relationship index.
 
-- **Ontology** — every entity type, its properties and what they mean, and a
-  graph of how the types relate.
-- **Sources** — the systems the model federates, each testable from the page.
-- **Query** — every REST endpoint as a form, with the URL it builds.
-- **Entity** — search across every type, then walk the model: click a
-  relationship to open that entity, see its latest readings, its location on a
-  map, and download its documents.
+Run `henosis init --list` to see the other worked examples. Each scaffolded project
+is yours to edit, and its YAML files are the source of truth for the model. See
+[Ontology and data sources](https://www.henos.io/docs/ontology-and-data-sources)
+for the authoring guide.
 
-`henosis init --list` shows what else can be scaffolded — `energy-distributor`
-is the same engine over an electricity distribution network, deliberately
-sharing no vocabulary with the gas model. Each scaffolded project is yours to
-edit: the YAML is the whole model.
+## Connect an AI agent
 
-`init` runs the seed script for you, so there is nothing else to do. These are
-the same steps by hand — in a clone, where the examples are already on disk
-under `examples/cooper_basin/` (swap the path for `cooper-basin` in a
-scaffolded project):
-
-```bash
-python examples/cooper_basin/seed_demo.py  # generate the stand-in source systems
-henosis compile -p examples/cooper_basin   # validate + compile the YAML into DuckDB
-henosis sync -p examples/cooper_basin      # populate the graph from relationship bindings
-```
-
-Run them with the server stopped: it holds a write lock on the compiled store.
-
-To author your own model, read the scaffolded project's YAML alongside the
-[grammar reference](https://www.henos.io/docs) — it is the whole model.
-
-CLI: `init`, `validate`, `compile`, `sync`, `graph`, `serve`, `explorer`,
-`export` (run `henosis --help`).
-
-### Connect an agent (MCP)
-
-Most MCP clients (Claude Desktop, Claude Code, …) speak **stdio**, so they
-can't point at an HTTP URL directly. The simplest setup lets the client launch
-henosis as a local subprocess — the `--stdio` transport:
+For MCP clients that use stdio, let the client launch henosis as a local subprocess:
 
 ```json
 {
   "mcpServers": {
     "henosis": {
       "command": "henosis",
-      "args": ["serve", "--stdio", "-p", "/abs/path/to/cooper-basin"]
+      "args": ["serve", "--stdio", "-p", "/absolute/path/to/cooper-basin"]
     }
   }
 }
 ```
 
-To share one already-running server instead, run `henosis serve --mcp` (mounts
-Streamable HTTP at `/mcp`) and bridge stdio↔HTTP with
-[`mcp-remote`](https://www.npmjs.com/package/mcp-remote):
+Clients that support Streamable HTTP can connect to the `/mcp` endpoint started by
+`henosis serve --mcp`. A stdio-only client can reach the same endpoint through a
+bridge such as [`mcp-remote`](https://www.npmjs.com/package/mcp-remote).
 
-```json
-{
-  "mcpServers": {
-    "henosis": {
-      "command": "npx",
-      "args": ["-y", "mcp-remote", "http://127.0.0.1:8000/mcp"]
-    }
-  }
-}
-```
-
-> **TLS is required beyond localhost.** MCP clients and `mcp-remote` refuse
-> plaintext remote transports — any deployment reachable off-box must terminate
-> **HTTPS** in front of `/mcp` (e.g. a reverse proxy), or clients won't connect.
-
-## Design & documentation
-
-henosis is split across two repositories:
-
-| Repo | Contents |
-|---|---|
-| `henosis` (this one) | The engine: compiler, ontology store, connectors, traversal, MCP + REST serving, CLI, dev explorer, worked examples |
-| `henosis-canvas` | The Canvas app — Next.js viewing/authoring surface over the REST API |
+Use authentication and HTTPS for any deployment beyond localhost.
 
 ## Status
 
-Early. The engine, compiler, ontology store, built-in connectors, MCP + REST
-serving, CLI, dev explorer, and the Canvas (in `henosis-canvas`) are built and
-verified against the worked example; APIs may still change before a tagged
-release.
+henosis is an early technical preview. The Engine, compiler, ontology store,
+connectors, REST and MCP serving, CLI, developer Explorer and worked examples are
+built and exercised against the included scenarios.
+
+APIs may change during the preview. The Canvas remains in development and is not
+yet available.
+
+## Feedback
+
+If this idea maps to a problem in your environment, open an issue or contact
+[Chris Bouras](mailto:chris.bouras@henos.io).
 
 ## Security
 
-The engine ships no built-in authentication — `serve` binds to `127.0.0.1`, and
-anything reachable beyond localhost needs auth and TLS in front of it. To report
-a vulnerability, see [SECURITY.md](SECURITY.md).
+The Engine does not yet include built-in authentication. `serve` binds to
+`127.0.0.1` by default. Any deployment reachable beyond localhost needs
+authentication and TLS in front of it.
+
+To report a vulnerability, see [SECURITY.md](https://github.com/henos-io/henosis/blob/main/SECURITY.md).
 
 ## License
 
-[MIT License](LICENSE).
+[MIT License](https://github.com/henos-io/henosis/blob/main/LICENSE).
