@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (py${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python-version }}
+
+      # No --all-extras: the snowflake extra is deliberately absent here, which
+      # is what the mypy override in pyproject.toml assumes.
+      - run: uv sync --locked
+
+      - run: uv run ruff check .
+
+      - run: uv run mypy
+
+      - run: uv run pytest -q
+
+  # Guards the one failure the unit tests structurally cannot catch: hatch_build.py
+  # ships _examples/ into the wheel, and if that stops working the package still
+  # builds and every test still passes while `henosis init` breaks for new users.
+  wheel:
+    name: wheel smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.11"
+
+      - run: uv build --out-dir dist
+
+      - name: Validate package metadata
+        run: uvx twine check dist/*
+
+      - name: Wheel bundles the example templates
+        run: |
+          count=$(unzip -l dist/*.whl | grep -c 'henosis/_examples/')
+          echo "example files in wheel: $count"
+          [ "$count" -gt 0 ] || { echo "::error::wheel ships no _examples/ — henosis init will fail"; exit 1; }
+
+      - name: Install the wheel into a clean environment
+        run: |
+          uv venv /tmp/smoke
+          VIRTUAL_ENV=/tmp/smoke uv pip install dist/*.whl
+
+      - name: A new user's first commands work
+        run: |
+          /tmp/smoke/bin/henosis --version
+          /tmp/smoke/bin/henosis init --list
+          cd "$(mktemp -d)"
+          /tmp/smoke/bin/henosis init cooper-basin
+          test -f cooper-basin/.henosis/ontology.duckdb
