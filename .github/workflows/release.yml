@@ -4,14 +4,6 @@ on:
   # Tagging v0.1.0 publishes 0.1.0 to PyPI.
   push:
     tags: ["v*"]
-  # Manual TestPyPI dry run — PyPI version numbers are permanent, so rehearse first.
-  workflow_dispatch:
-    inputs:
-      target:
-        description: Where to publish
-        type: choice
-        default: testpypi
-        options: [testpypi, pypi]
 
 permissions:
   contents: read
@@ -30,7 +22,6 @@ jobs:
       # Without this, tagging v0.2.0 while pyproject still says 0.1.0 publishes
       # 0.1.0 — and PyPI never lets that version number be reused.
       - name: Tag matches the project version
-        if: startsWith(github.ref, 'refs/tags/')
         run: |
           tag="${GITHUB_REF_NAME#v}"
           version=$(uv run --no-project python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
@@ -50,29 +41,12 @@ jobs:
           name: dist
           path: dist/
 
-  testpypi:
-    needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
-    runs-on: ubuntu-latest
-    environment: testpypi
-    permissions:
-      id-token: write # Trusted Publishing — no API token is stored anywhere.
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
-        with:
-          repository-url: https://test.pypi.org/legacy/
-
   pypi:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/') || inputs.target == 'pypi'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
-      id-token: write
+      id-token: write # Trusted Publishing — no API token is stored anywhere.
     steps:
       - uses: actions/download-artifact@v4
         with:
