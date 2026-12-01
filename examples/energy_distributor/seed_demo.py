@@ -515,6 +515,18 @@ def _defect_row(d_id, name, kind, severity, status, geometry, asset_type, raw_id
     }
 
 
+def _copy_defect_photos(defects: list[dict], photos_dir: Path) -> None:
+    """One inspection photo per defect, by defect type, from assets/photos/
+    (Wikimedia Commons stand-ins; see assets/photos/ATTRIBUTION.md). Named like
+    the `photo` document's path_template: photos/defect_<id>.jpg."""
+    source = Path(__file__).resolve().parent / "assets" / "photos"
+    photos_dir.mkdir(parents=True, exist_ok=True)
+    for defect in defects:
+        photo = source / f"{defect['defect_type']}.jpg"
+        if photo.is_file():
+            shutil.copyfile(photo, photos_dir / f"defect_{defect['id']}.jpg")
+
+
 def _build_defects(rng, transformers, feeders, dtx) -> list[dict]:
     defects: list[dict] = []
     d_id = 0
@@ -900,6 +912,9 @@ def main() -> None:
         import glb_gen
 
         glb_gen.generate(DATA_DIR / "documents" / "models")
+
+    with phase("defect photos", indent="    "):
+        _copy_defect_photos(network["defects"], DATA_DIR / "documents" / "photos")
 
     with phase("telemetry history (Parquet)", indent="    ") as step:
         duck = duckdb.connect()
