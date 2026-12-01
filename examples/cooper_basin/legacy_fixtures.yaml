@@ -11651,7 +11651,7 @@ defects:
   occurred_at: '2026-03-14T10:30:00'
   notes: Monitor quarterly.
   severity: warning
-  geometry_json: '{"type":"Point","coordinates":[0.62,0.35,0.62]}'
+  geometry_json: '{"type":"Point","coordinates":[0.30,0.37,0.30]}'
   asset_id: well:moomba-12
   well_id: moomba-12
   pipeline_id: null
@@ -11661,7 +11661,7 @@ defects:
   occurred_at: '2026-05-02T14:00:00'
   notes: Seal replacement scheduled.
   severity: critical
-  geometry_json: '{"type":"Point","coordinates":[0.0,1.05,0.09]}'
+  geometry_json: '{"type":"Point","coordinates":[0.0,1.08,0.12]}'
   asset_id: well:moomba-12
   well_id: moomba-12
   pipeline_id: null
@@ -11681,7 +11681,7 @@ defects:
   occurred_at: '2026-05-19T11:40:00'
   notes: Torque check at next site visit.
   severity: warning
-  geometry_json: '{"type":"Point","coordinates":[0.48,0.30,-0.44]}'
+  geometry_json: '{"type":"Point","coordinates":[0.30,1.30,0.20]}'
   asset_id: well:753
   well_id: 753
   pipeline_id: null
@@ -11721,7 +11721,7 @@ defects:
   occurred_at: '2026-03-01T10:00:00'
   notes: Cosmetic; log for trend.
   severity: info
-  geometry_json: '{"type":"Point","coordinates":[0.10,1.60,0.10]}'
+  geometry_json: '{"type":"Point","coordinates":[0.08,1.63,0.08]}'
   asset_id: well:1335
   well_id: 1335
   pipeline_id: null
