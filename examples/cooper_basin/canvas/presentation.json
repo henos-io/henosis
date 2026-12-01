@@ -6,7 +6,8 @@
     "Plant",
     "Field",
     "Defect",
-    "WorkOrder"
+    "WorkOrder",
+    "Activity"
   ],
   "types": {
     "Pipeline": {
@@ -48,7 +49,6 @@
       "status": "state.operational_status",
       "headline": [
         "state.health_index",
-        "identity.current_status",
         "identity.total_depth_m",
         "identity.spud_date"
       ],
@@ -99,6 +99,15 @@
     },
     "Plant": {
       "symbol": "plant"
+    },
+    "Activity": {
+      "schedule": {
+        "lanes": [
+          "crew",
+          "asset"
+        ],
+        "emphasis": "state.is_critical"
+      }
     }
   },
   "actions": {
