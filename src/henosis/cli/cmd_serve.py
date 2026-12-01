@@ -1,7 +1,7 @@
 """`henosis serve` — the local serving entry point.
 
-By default it starts the HTTP server: the REST API (`/v1/...`) plus the
-explorer SPA, over one engine (what `henosis explorer` also does). `--mcp`
+By default it starts the HTTP server: the REST API (`/v1/...`), the Canvas
+at `/` and the explorer SPA, over one engine (what `henosis explorer` also does). `--mcp`
 additionally mounts the henosis MCP server at `/mcp` (Streamable HTTP) on
 the same process and engine, so a Canvas (REST) and Claude Desktop (MCP,
 via an `mcp-remote` stdio↔HTTP bridge) are served from one place without
@@ -41,6 +41,6 @@ def serve_command(
         run_server(project)
         return
 
-    surfaces = "REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
+    surfaces = "Canvas / + REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
     typer.echo(f"henosis serve for {project} at http://{host}:{port}  ({surfaces})")
     uvicorn.run(create_app(project, with_mcp=mcp), host=host, port=port)

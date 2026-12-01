@@ -1,5 +1,5 @@
-"""FastAPI application factory: the REST API (`/v1/...`) plus the explorer
-SPA it serves, over one `HenosisEngine` opened for the app's lifetime.
+"""FastAPI application factory: the REST API (`/v1/...`), the Canvas at `/`
+and the explorer SPA, over one `HenosisEngine` opened for the app's lifetime.
 With `with_mcp=True` the same process also mounts the henosis MCP server
 at `/mcp` (Streamable HTTP), sharing that one engine — so REST and MCP
 query a single `ontology.duckdb` session (one ATTACH, no second-process
@@ -15,7 +15,9 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
+from henosis.canvas import router as canvas
 from henosis.components import register_project_components
 from henosis.engine.engine import HenosisEngine
 from henosis.explorer.router import register as register_explorer
@@ -94,4 +96,11 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
 
         app.router.routes.append(Route("/mcp", endpoint=_MCPTransport(mcp)))
 
+    if not canvas.available():
+
+        @app.get("/", include_in_schema=False)
+        def _root() -> RedirectResponse:
+            return RedirectResponse("/explorer")
+
+    canvas.register(app, project_dir)
     return app

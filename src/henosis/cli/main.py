@@ -5,6 +5,7 @@ from __future__ import annotations
 import typer
 
 from henosis import __version__
+from henosis.cli.cmd_canvas import canvas_command
 from henosis.cli.cmd_compile import compile_command
 from henosis.cli.cmd_explorer import explorer_command
 from henosis.cli.cmd_export import export_command
@@ -42,6 +43,7 @@ def _root(
 app.command("init")(init_command)
 app.command("validate")(validate_command)
 app.command("compile")(compile_command)
+app.command("canvas")(canvas_command)
 app.command("sync")(sync_command)
 app.command("graph")(graph_command)
 app.command("serve")(serve_command)

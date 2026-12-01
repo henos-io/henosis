@@ -51,6 +51,7 @@ COOPER_BASIN = Example(
         "README.md",
         "henosis.yaml",
         "legacy_fixtures.yaml",
+        "canvas/*.json",
         "models/*.yaml",
         "components/*.py",
         "seed_demo.py",
