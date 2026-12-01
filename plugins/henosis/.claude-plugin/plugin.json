@@ -1,0 +1,15 @@
+{
+  "name": "henosis",
+  "displayName": "henosis",
+  "version": "0.1.0",
+  "description": "Query and author a henosis asset ontology from Claude Code. Runs the henosis-engine MCP server through uvx, so no Python install step is needed.",
+  "author": {
+    "name": "Chris Bouras",
+    "email": "chris.bouras@henos.io",
+    "url": "https://www.henos.io"
+  },
+  "homepage": "https://www.henos.io",
+  "repository": "https://github.com/henos-io/henosis",
+  "license": "MIT",
+  "keywords": ["ontology", "asset-management", "digital-twin", "industrial", "mcp"]
+}
