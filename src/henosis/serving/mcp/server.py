@@ -32,6 +32,7 @@ from henosis import __version__
 from henosis.engine.engine import HenosisEngine
 from henosis.serving.locking import engine_lock
 from henosis.serving.mcp import handlers
+from henosis.serving.result_cache import CachedEngine
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)
 
@@ -152,7 +153,7 @@ def _locked_engine(ctx: Context) -> Iterator[HenosisEngine]:
     serving/locking.py). Uncontended in stdio/standalone mode."""
     with engine_lock:
         app_context = cast(AppContext, ctx.request_context.lifespan_context)
-        yield app_context.engine
+        yield cast(HenosisEngine, CachedEngine(app_context.engine))
 
 
 def create_server(

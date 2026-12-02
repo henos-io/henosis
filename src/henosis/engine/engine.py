@@ -1661,7 +1661,8 @@ class HenosisEngine:
                       FROM graph_edges e JOIN trace t ON e.from_id = t.to_id
                       WHERE e.relationship = ? AND t.depth < ?
                 )
-                SELECT from_id, to_id, min(depth) FROM trace GROUP BY from_id, to_id
+                SELECT from_id, to_id, min(depth) AS d FROM trace GROUP BY from_id, to_id
+                ORDER BY d, from_id, to_id
             """
         else:
             trace_sql = """
@@ -1673,7 +1674,8 @@ class HenosisEngine:
                       FROM graph_edges e JOIN trace t ON e.to_id = t.from_id
                       WHERE e.relationship = ? AND t.depth < ?
                 )
-                SELECT from_id, to_id, min(depth) FROM trace GROUP BY from_id, to_id
+                SELECT from_id, to_id, min(depth) AS d FROM trace GROUP BY from_id, to_id
+                ORDER BY d, from_id, to_id
             """
         rows = con.execute(trace_sql, [relationship, start_id, relationship, max_depth]).fetchall()
 
@@ -1700,7 +1702,7 @@ class HenosisEngine:
         node_types = self._node_types(con, kept)
         nodes = [
             TracedNode(id=nid, entity_type=node_types.get(nid, origin_type), depth=d)
-            for nid, d in sorted(node_depth.items(), key=lambda kv: kv[1])
+            for nid, d in sorted(node_depth.items(), key=lambda kv: (kv[1], kv[0]))
             if nid in kept
         ]
         edges = [
