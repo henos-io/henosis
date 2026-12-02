@@ -9,8 +9,7 @@ are the conventional choice here instead of repeating that same tradeoff.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException, Request
 
@@ -38,9 +37,29 @@ _STATUS: dict[str, int] = {
 }
 
 
-def get_engine(request: Request) -> Iterator[HenosisEngine]:
-    with engine_lock:
-        yield request.app.state.engine
+class _LockedEngine:
+    """The shared engine with `engine_lock` held around each method call, in the calling thread.
+
+    Holding the lock across a `yield` dependency deadlocks under load: the release runs in
+    FastAPI's threadpool, which is full of requests waiting for the same lock."""
+
+    def __init__(self, engine: HenosisEngine) -> None:
+        self._engine = engine
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._engine, name)
+        if not callable(attr):
+            return attr
+
+        def locked(*args: Any, **kwargs: Any) -> Any:
+            with engine_lock:
+                return attr(*args, **kwargs)
+
+        return locked
+
+
+def get_engine(request: Request) -> HenosisEngine:
+    return cast(HenosisEngine, _LockedEngine(request.app.state.engine))
 
 
 def status_for(error_name: str) -> int:
