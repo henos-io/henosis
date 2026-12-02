@@ -16,6 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
+from mcp.server.transport_security import TransportSecuritySettings
 
 from henosis.canvas import router as canvas
 from henosis.components import register_project_components
@@ -50,10 +51,27 @@ class _MCPTransport:
         await self._mcp.session_manager.handle_request(scope, receive, send)  # type: ignore[arg-type]
 
 
+def _mcp_security() -> TransportSecuritySettings | None:
+    """Localhost-only MCP host checks, plus the public hostnames in HENOSIS_PUBLIC_HOSTS."""
+    public = [h.strip() for h in os.environ.get("HENOSIS_PUBLIC_HOSTS", "").split(",") if h.strip()]
+    if not public:
+        return None
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", *public],
+        allowed_origins=[
+            "http://127.0.0.1:*",
+            "http://localhost:*",
+            "http://[::1]:*",
+            *(f"https://{h}" for h in public),
+        ],
+    )
+
+
 def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
     mcp = create_server(project_dir, engine_provider=lambda: app.state.engine) if with_mcp else None
     if mcp is not None:
-        mcp.streamable_http_app()
+        mcp.streamable_http_app(transport_security=_mcp_security())
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
