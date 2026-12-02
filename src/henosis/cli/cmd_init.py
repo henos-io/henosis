@@ -54,8 +54,7 @@ def _print_next_steps(example: Example, project_dir: Path, *, ready: bool) -> No
     typer.echo()
     typer.secho("next:", bold=True)
     if ready:
-        typer.echo(f"  henosis serve -p {project_dir} --mcp")
-        typer.echo("  open http://127.0.0.1:8000   # explorer; MCP is mounted at /mcp")
+        typer.echo(f"  henosis canvas -p {project_dir}   # opens the canvas; MCP is at /mcp")
     else:
         if example.seed_script:
             typer.echo(f"  python {project_dir / example.seed_script}")
