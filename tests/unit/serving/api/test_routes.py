@@ -110,6 +110,15 @@ def test_select_route(client) -> None:
     assert {i["id"] for i in resp.json()["items"]} == {"well:2"}
 
 
+def test_select_limit_bounds_matches_not_the_scan(client) -> None:
+    # An id predicate runs per entity, so the limit applies after it, not to rows scanned.
+    resp = client.get(
+        "/v1/select", params={"expr": "entity.id == 'well:2'", "types": ["Well"], "limit": 1}
+    )
+    assert resp.status_code == 200
+    assert [i["id"] for i in resp.json()["items"]] == ["well:2"]
+
+
 def test_select_invalid_expression_is_400(client) -> None:
     resp = client.get("/v1/select", params={"expr": "this is not (((valid"})
     assert resp.status_code == 400

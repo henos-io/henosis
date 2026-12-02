@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -34,6 +34,7 @@ from henosis.engine.types import (
     Entity,
     EntityFilters,
     EntityGroup,
+    EntityNotFound,
     FieldNotSupported,
     HenosisError,
     SelectionError,
@@ -87,10 +88,12 @@ def _entity_field_value(entity: Entity, ref: str) -> Any:
         return entity.state[leaf]
     return _UNRANKED
 
+
 _WINDOW_RE = re.compile(r"^(\d+)([smhdw])$")
 _WINDOW_UNIT = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
 
 DEFAULT_LIMIT = 10000
+_SCAN_PAGE = 1000
 
 
 def _extract_pushdown_filters(expression: str) -> EntityFilters | None:
@@ -118,7 +121,38 @@ def _window_to_timedelta(window: str) -> timedelta:
     return timedelta(**{_WINDOW_UNIT[m.group(2)]: int(m.group(1))})
 
 
-def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
+_LATEST_REF_RE = re.compile(r"\b(?:latest|has_obs)\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*\)")
+
+
+def _latest_props(*exprs: str | None) -> set[str]:
+    """Observation properties read by `latest`/`has_obs` in these CEL expressions."""
+    return {m for e in exprs if e for m in _LATEST_REF_RE.findall(e)}
+
+
+_RELATED_REF_RE = re.compile(
+    r"\brelated\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*(?:,\s*['\"]outbound['\"]\s*)?\)"
+)
+
+
+def _related_names(*exprs: str | None) -> set[str]:
+    """Relationships followed outbound by `related` in these CEL expressions."""
+    return {m for e in exprs if e for m in _RELATED_REF_RE.findall(e)}
+
+
+def _batches(items: Iterator[Entity], size: int) -> Iterator[list[Entity]]:
+    batch: list[Entity] = []
+    for item in items:
+        batch.append(item)
+        if len(batch) >= size:
+            yield batch
+            batch = []
+    if batch:
+        yield batch
+
+
+def _build_functions(
+    engine: HenosisEngine,
+) -> tuple[dict[str, Any], Callable[[list[Entity], set[str], set[str]], None]]:
     """henosis's domain CEL functions. Observation aggregates reuse the engine's
     own observation path. `has_obs` guards no-data entities: a no-data aggregate
     can't return a comparable value (CEL raises on NaN/null comparison), so the
@@ -133,9 +167,10 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
     — plus any repeated reference (e.g. avg and max over the same window). The
     caches are local to this call (functions are rebuilt per select), so there is
     no stale cross-call data. This cuts the per-entity query *count*; it does not
-    yet collapse the whole candidate set into ONE fetch — a bulk batch-prefetch
-    (a historian multi-tag fetch for tag-bound obs props, a grouped query for
-    table/path-bound ones) remains a follow-up."""
+    collapse the candidate set on its own: the returned `prefetch(entities, props)`
+    warms the latest and related caches for a whole page in one engine read per
+    property or relationship (`get_latest_observations`, `get_related_ids`), so
+    `latest`/`has_obs`/`related` then hit the cache."""
     _NO_DATA = object()
     _latest_cache: dict[tuple[str, str], Any] = {}
     _points_cache: dict[tuple[str, str, str], list[float]] = {}
@@ -156,13 +191,35 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
         _latest_cache[key] = result
         return result
 
+    def prefetch(entities: list[Entity], props: set[str], rels: set[str]) -> None:
+        for rel in rels:
+            todo = [e.id for e in entities if (e.id, rel, "outbound") not in _related_cache]
+            if not todo:
+                continue
+            try:
+                links = engine.get_related_ids(todo, rel)
+            except HenosisError:
+                continue
+            for eid, ids in links.items():
+                _related_cache[(eid, rel, "outbound")] = ids
+        for prop in props:
+            ids = [e.id for e in entities if (e.id, prop) not in _latest_cache]
+            if not ids:
+                continue
+            try:
+                found = engine.get_latest_observations(ids, prop)
+            except HenosisError:
+                continue
+            for eid in ids:
+                _latest_cache[(eid, prop)] = found.get(eid, _NO_DATA)
+
     def has_obs(entity: dict[str, Any], prop: str) -> bool:
         return _latest_obs(entity["id"], prop) is not _NO_DATA
 
     def latest(entity: dict[str, Any], prop: str) -> float:
         obs = _latest_obs(entity["id"], prop)
         if obs is _NO_DATA:
-            return float(engine.get_latest_observation(entity["id"], prop).value)
+            raise EntityNotFound(f"no observation data for {entity['id']!r}.{prop!r}")
         return float(obs.value)
 
     def _windowed(agg: str) -> Any:
@@ -173,9 +230,7 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
                 to = datetime.now(UTC)
                 frm = to - _window_to_timedelta(window)
                 points = engine.get_observations(entity["id"], prop, frm, to).points
-                values = [
-                    float(p.value) for p in points if isinstance(p.value, (int, float, bool))
-                ]
+                values = [float(p.value) for p in points if isinstance(p.value, (int, float, bool))]
                 _points_cache[key] = values
             if not values:
                 return 0.0
@@ -192,8 +247,7 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
     def search(entity: dict[str, Any], text: str) -> bool:
         needle = text.lower()
         return any(
-            isinstance(v, str) and needle in v.lower()
-            for v in entity.get("identity", {}).values()
+            isinstance(v, str) and needle in v.lower() for v in entity.get("identity", {}).values()
         )
 
     def related(
@@ -235,7 +289,7 @@ def _build_functions(engine: HenosisEngine) -> dict[str, Any]:
         "count": _windowed("count"),
         "search": search,
         "related": related,
-    }
+    }, prefetch
 
 
 def _cel_value(v: Any) -> Any:
@@ -336,6 +390,23 @@ def _select_ranked_in_source(
     return [e for _, e in collected[:limit]]
 
 
+def _scan(engine: HenosisEngine, type_name: str, pushdown: Any, page: int) -> Iterator[Entity]:
+    """Every source row for a type, a page at a time, so a caller can stop as soon as it has enough.
+    A type whose source can't be read yields nothing, as before."""
+    offset = 0
+    while True:
+        try:
+            items = engine.list_entities(
+                type_name, filters=pushdown, limit=page, offset=offset
+            ).items
+        except HenosisError:
+            return
+        yield from items
+        if len(items) < page:
+            return
+        offset += page
+
+
 def select_entities(
     engine: HenosisEngine,
     expression: str,
@@ -360,10 +431,11 @@ def select_entities(
     column name or its own scalar CEL expression; `descending` reverses it.
     Entities whose order value is missing/errors sort last.
 
-    Ranking needs the *whole* matched set before it can pick the top ones, so
-    with `order_by` the per-entity scan runs to `DEFAULT_LIMIT` (the generous
-    bound) and `limit` truncates only the final ranked output. Without ordering,
-    `limit` bounds the scan directly (early return), as before.
+    `limit` bounds the matches, never the rows scanned: sources are read a page at a
+    time until `limit` entities match (or the source runs out), so a predicate the
+    source can't evaluate (an id, a range, `related`) never hides a later match.
+    Ranking needs the whole matched set, so with `order_by` the scan runs to the end
+    and `limit` truncates the ranked output.
 
     `types` narrows which EntityTypes are scanned (the frontend derives it from
     the query builder; agents may omit it). When omitted, candidate types are
@@ -381,10 +453,13 @@ def select_entities(
         types = inferred or [t.name for t in engine.list_types() if not t.abstract]
 
     ranking = order_by is not None
-    scan_limit = DEFAULT_LIMIT if ranking else limit
+    # A fully pushed selection's rows are already the matches: one page of `limit`.
+    page = limit if not ranking and _fully_pushable(expression) else max(limit, _SCAN_PAGE)
 
     pushdown = _extract_pushdown_filters(expression)
-    functions = _build_functions(engine)
+    functions, prefetch = _build_functions(engine)
+    props = _latest_props(expression, order_by, *(project or {}).values())
+    rels = _related_names(expression, order_by, *(project or {}).values())
 
     order_ref = _simple_field_ref(order_by) if order_by is not None else None
     if (
@@ -394,8 +469,15 @@ def select_entities(
     ):
         try:
             return _select_ranked_in_source(
-                engine, program, types, limit, proj_programs, functions, pushdown,
-                order_ref, descending,
+                engine,
+                program,
+                types,
+                limit,
+                proj_programs,
+                functions,
+                pushdown,
+                order_ref,
+                descending,
             )
         except FieldNotSupported:
             pass
@@ -403,29 +485,28 @@ def select_entities(
     results: list[tuple[Any, Entity]] = []
     first_error: tuple[str, str] | None = None
     for type_name in types:
-        try:
-            items = engine.list_entities(type_name, filters=pushdown, limit=scan_limit).items
-        except HenosisError:
-            continue
-        for entity in items:
-            ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
-            try:
-                matched = bool(program.execute(ctx))
-            except Exception as ex:  # noqa: BLE001 — CEL raises on a missing key / no-data
-                if first_error is None:
-                    first_error = (entity.id, str(ex))
-                continue
-            if not matched:
-                continue
-            computed = _evaluate_projection(proj_programs, ctx) if proj_programs else None
-            if computed is not None:
-                entity = dataclasses.replace(entity, computed=computed)
-            order_value = _resolve_order_value(
-                order_program, order_is_key, order_by, computed, ctx
-            )
-            results.append((order_value, entity))
-            if not ranking and len(results) >= limit:
-                return [e for _, e in results]
+        for batch in _batches(_scan(engine, type_name, pushdown, page), page):
+            if props or rels:
+                prefetch(batch, props, rels)
+            for entity in batch:
+                ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
+                try:
+                    matched = bool(program.execute(ctx))
+                except Exception as ex:  # noqa: BLE001 — CEL raises on a missing key / no-data
+                    if first_error is None:
+                        first_error = (entity.id, str(ex))
+                    continue
+                if not matched:
+                    continue
+                computed = _evaluate_projection(proj_programs, ctx) if proj_programs else None
+                if computed is not None:
+                    entity = dataclasses.replace(entity, computed=computed)
+                order_value = _resolve_order_value(
+                    order_program, order_is_key, order_by, computed, ctx
+                )
+                results.append((order_value, entity))
+                if not ranking and len(results) >= limit:
+                    return [e for _, e in results]
 
     if not results and first_error is not None:
         eid, msg = first_error
@@ -513,15 +594,20 @@ def aggregate_entities(
     pushdown = _extract_pushdown_filters(expression)
 
     group_ref = _simple_field_ref(group_by)
-    if aggregate == "count" and metric is None and group_ref is not None and _fully_pushable(
-        expression
+    if (
+        aggregate == "count"
+        and metric is None
+        and group_ref is not None
+        and _fully_pushable(expression)
     ):
         try:
             return _aggregate_counted_in_source(engine, types, pushdown, group_ref, group_by)
         except FieldNotSupported:
             pass
 
-    functions = _build_functions(engine)
+    functions, prefetch = _build_functions(engine)
+    props = _latest_props(expression, group_by, metric)
+    rels = _related_names(expression, group_by, metric)
     counts: dict[Any, int] = {}
     metrics: dict[Any, list[float]] = {}
     first_error: tuple[str, str] | None = None
@@ -530,6 +616,8 @@ def aggregate_entities(
             items = engine.list_entities(type_name, filters=pushdown, limit=limit).items
         except HenosisError:
             continue
+        if props or rels:
+            prefetch(items, props, rels)
         for entity in items:
             ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
             try:

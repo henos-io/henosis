@@ -16,6 +16,7 @@ from henosis.engine.types import (
     EntityNotFound,
     FieldNotFound,
     FieldNotSupported,
+    HenosisError,
     TemporalError,
     TraversalError,
     TypeNotFound,
@@ -1387,3 +1388,48 @@ def test_get_relationships_inbound_unsynced_is_empty(writable_engine: HenosisEng
 def test_get_relationships_invalid_direction_raises(writable_engine: HenosisEngine) -> None:
     with pytest.raises(ValueError, match="outbound"):
         writable_engine.get_relationships("field:1", direction="sideways")
+
+
+@pytest.mark.parametrize("prop", ["water_cut", "dry_gas_rate", "tubing_pressure"])
+def test_get_latest_observations_matches_one_at_a_time(engine: HenosisEngine, prop: str) -> None:
+    # File-backed (one combined read), an empty file, and table-backed (the fallback) all
+    # agree with get_latest_observation; entities without data are left out.
+    ids = ["well:1", "well:2"]
+    expected = {}
+    for eid in ids:
+        try:
+            expected[eid] = engine.get_latest_observation(eid, prop)
+        except HenosisError:
+            pass
+    assert engine.get_latest_observations(ids, prop) == expected
+
+
+def test_select_reads_file_observations_in_one_batch(
+    engine: HenosisEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The page is prefetched, so `has_obs` + `latest` never fall back to per-entity reads.
+    calls: list[str] = []
+    one = engine.get_latest_observation
+    monkeypatch.setattr(
+        engine, "get_latest_observation", lambda e, p: calls.append(e) or one(e, p)
+    )
+    r = engine.select(
+        "entity.type == 'Well' && has_obs(entity,'water_cut')",
+        project={"w": "latest(entity,'water_cut')"},
+    )
+    assert [(i.id, i.computed) for i in r.items] == [("well:1", {"w": 10.0})]
+    assert calls == []
+
+
+def test_get_related_ids_matches_get_relationships(engine: HenosisEngine) -> None:
+    ids = ["well:1", "well:2"]
+    for rel in [r.name for r in engine.get_type("Well").relationships]:
+        expected = {}
+        for eid in ids:
+            try:
+                items = engine.get_relationships(eid, relationship=rel).items
+            except HenosisError:
+                continue
+            expected[eid] = sorted(i.target.id for i in items)
+        got = {k: sorted(v) for k, v in engine.get_related_ids(ids, rel).items()}
+        assert {k: v for k, v in got.items() if k in expected} == expected, rel
