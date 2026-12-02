@@ -1,8 +1,8 @@
 [project]
 name = "henosis-engine"
 version = "0.1.0"
+dynamic = ["readme"]
 description = "An open-source context engine for physical assets."
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Chris Bouras", email = "chris.bouras@henos.io" }]
@@ -79,8 +79,19 @@ henosis = "henosis.cli.main:main"
 henosis-engine = "henosis.cli.main:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
+
+# PyPI can't resolve the README's relative image paths, so point them at main for the package page.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src|srcset)="logo/'
+replacement = '\1="https://raw.githubusercontent.com/henos-io/henosis/main/logo/'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/henosis"]

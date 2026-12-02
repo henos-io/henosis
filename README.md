@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-mark-dark.svg">
-  <img alt="henosis" src="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-mark.svg" width="96">
+  <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-mark-dark.svg">
+  <img alt="henosis" src="logo/henosis-mark.svg" width="96">
 </picture>
 
 # henosis engine 0.1.0
@@ -36,14 +36,20 @@ live, shared view for people, software and AI agents, without moving your data.
 
 **Next release**
 
-- **`henosis canvas`** opens the canvas developer preview on your project. It's
-  included in the engine package, so there's nothing else to install.
+- **henosis canvas, bundled.** `henosis canvas` opens the workspace on your project,
+  served by the engine with nothing else to install. It adds a map, a network view,
+  3D sites, a maintenance schedule, a performance summary and agent recommendations.
 - **Claude Code plugin**: install from the henosis marketplace and run the engine via
   `uvx` with no separate Python install.
+- **Read-only mode** (`--read-only`) for public demos: every action is refused and the
+  canvas hides its action buttons.
+- **Faster selections**: `select` and `aggregate` read observations and relationships
+  for a whole page of entities at once, and `limit` now counts matches, not rows
+  scanned.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-hero-dark.svg">
-  <img alt="One asset context, every decision. People, applications and AI agents draw on shared asset context assembled from existing source systems, with actions flowing back to where the work happens." src="https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-hero-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-hero-dark.png">
+  <img alt="One asset, five roles. A feeder's identity, location, observations, documents and relationships, each read in place from its own source system, then the same context served to the canvas, REST and MCP, and a work order written back to the work-order store." src="logo/henosis-hero-light.png">
 </picture>
 
 > **Early and under active development.** henosis is at an early stage and
@@ -94,10 +100,18 @@ The Explorer is not an operational dashboard and is not **henosis canvas**.
 
 ### canvas
 
-**henosis canvas** is the end-user workspace: fleet tables, entity pages, maps, the
-network, trends and actions, built from the model's semantic roles so a new project
-needs no screens of its own. It ships inside the engine package as a developer
-preview; its source is developed separately.
+**henosis canvas** is the end-user workspace, built from the model's semantic roles so
+a new project needs no screens of its own:
+
+- an overview of what needs attention, fleet tables and an entity page for every asset
+- a map, the network, and 3D models with defects pinned where they are
+- 3D sites that place equipment where it stands, for example a substation's transformers
+- trends over any time range, a maintenance schedule and a performance summary
+- actions such as raising a work order, and recommendations an agent writes over MCP
+  (the Cooper Basin example shows both)
+
+It ships inside the engine package as a developer preview; its source is developed
+separately.
 
 ## Why henosis
 
@@ -163,8 +177,9 @@ henosis init cooper-basin
 henosis serve -p cooper-basin --mcp
 ```
 
-Open <http://127.0.0.1:8000> to explore the live model. Search across entity types,
-then follow an asset's relationships, readings, location and documents.
+Open <http://127.0.0.1:8000> for the **henosis canvas** workspace on the live model:
+search across entity types, then follow an asset's relationships, readings, location
+and documents. The developer Explorer is at <http://127.0.0.1:8000/explorer>.
 
 The example is a synthetic upstream gas operation backed by local SQLite and
 Parquet sources. `henosis init` creates the project, generates its data, compiles
@@ -188,7 +203,12 @@ This starts the engine and opens the workspace in your browser at
 `henosis serve` serves the workspace too, without opening a browser.
 
 The workspace works from the schema alone. To tune it, add
-`canvas/presentation.json` to the project; the Cooper Basin example has one.
+`canvas/presentation.json` to the project: navigation, map symbols, the columns a fleet
+table ranks by, schedule lanes and performance measures. Both the Cooper Basin and
+electricity distributor examples have one.
+
+Add `--read-only` to `henosis canvas` or `henosis serve` to refuse every action, for
+example on a public demo.
 
 ## Connect an AI agent
 
@@ -227,7 +247,10 @@ which needs no server running and no Node:
 }
 ```
 
-Use authentication and HTTPS for any deployment beyond localhost.
+Use authentication and HTTPS for any deployment beyond localhost. Remote clients such
+as claude.ai custom connectors need a public `https://` address. Behind a reverse proxy,
+set `HENOSIS_PUBLIC_HOSTS` to the public hostname (comma-separated for several), or the
+MCP endpoint refuses the proxied requests.
 
 ### Claude Code plugin
 
@@ -250,7 +273,8 @@ connectors, REST and MCP serving, CLI, developer Explorer and worked examples ar
 built and exercised against the included scenarios.
 
 APIs may change during the preview. **henosis canvas** is a developer preview and
-remains under active development.
+remains under active development: it is tuned against the included examples, and
+making every page work well from the schema alone is the current focus.
 
 ## Feedback
 
@@ -261,7 +285,7 @@ If this idea maps to a problem in your environment, open an issue or contact
 
 The engine does not yet include built-in authentication. `serve` binds to
 `127.0.0.1` by default. Any deployment reachable beyond localhost needs
-authentication and TLS in front of it.
+authentication and TLS in front of it, or `--read-only` if it should only be read.
 
 To report a vulnerability, see [SECURITY.md](https://github.com/henos-io/henosis/blob/main/SECURITY.md).
 
