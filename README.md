@@ -5,7 +5,7 @@
   <img alt="henosis" src="logo/henosis-mark.svg" width="96">
 </picture>
 
-# henosis engine 0.1.0
+# henosis engine 0.2.0
 
 ---
 
@@ -27,14 +27,7 @@ live, shared view for people, software and AI agents, without moving your data.
 
 </div>
 
-## What's new in 0.1.0
-
-- **First public release** of the engine on PyPI as `henosis-engine`: YAML ontology
-  compiler, relationship index, REST API (`/v1`) and MCP server (`/mcp`).
-- **Connectors** for AVEVA PI Web API, PostgreSQL, MySQL, Snowflake, SQLite, REST,
-  Parquet, CSV, ArcGIS and WFS.
-
-**Next release**
+## What's new in 0.2.0
 
 - **henosis canvas, bundled.** `henosis canvas` opens the workspace on your project,
   served by the engine with nothing else to install. It adds a map, a network view,
@@ -46,6 +39,11 @@ live, shared view for people, software and AI agents, without moving your data.
 - **Faster selections**: `select` and `aggregate` read observations and relationships
   for a whole page of entities at once, and `limit` now counts matches, not rows
   scanned.
+
+**0.1.0** was the first public release on PyPI as `henosis-engine`: the YAML ontology
+compiler, relationship index, REST API (`/v1`), MCP server (`/mcp`), and connectors for
+AVEVA PI Web API, PostgreSQL, MySQL, Snowflake, SQLite, REST, Parquet, CSV, ArcGIS and
+WFS.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-hero-dark.png">
