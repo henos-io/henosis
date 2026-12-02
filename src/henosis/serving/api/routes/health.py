@@ -1,4 +1,5 @@
-"""GET /health — trivial liveness check, no engine dependency. The
+"""GET /health — trivial liveness check, no engine dependency. Async, so it runs on the
+event loop and answers even when every worker thread is queued for the engine. The
 richer `/health/sources` (per-connection health) needs
 `connection_health()`, not yet implemented.
 """
@@ -13,5 +14,5 @@ router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-def health() -> dict[str, str | bool]:
+async def health() -> dict[str, str | bool]:
     return {"status": "ok", "read_only": read_only()}
