@@ -15,6 +15,7 @@ from fastapi import HTTPException, Request
 
 from henosis.engine.engine import HenosisEngine
 from henosis.serving.locking import engine_lock
+from henosis.serving.result_cache import cached_call
 
 _STATUS: dict[str, int] = {
     "ReadOnly": 403,
@@ -52,8 +53,12 @@ class _LockedEngine:
             return attr
 
         def locked(*args: Any, **kwargs: Any) -> Any:
-            with engine_lock:
-                return attr(*args, **kwargs)
+            def call() -> Any:
+                with engine_lock:
+                    return attr(*args, **kwargs)
+
+            # A cache hit returns without waiting for the lock.
+            return cached_call(self._engine, name, args, kwargs, call)
 
         return locked
 
