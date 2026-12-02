@@ -67,7 +67,13 @@
         "field": "state.health_index",
         "descending": false
       },
-      "symbol": "well"
+      "symbol": "well",
+      "performance": {
+        "actual": "gas_rate",
+        "capacity": "test_gas_rate",
+        "loss": "deferred_gas",
+        "by": "field"
+      }
     },
     "Defect": {
       "status": "state.severity",

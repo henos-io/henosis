@@ -56,9 +56,9 @@ CONSTRAINED_PIPELINE_IDS = {11, 4}
 # same choked producer behind the (now compressor-routed) Moomba 12 Flowline.
 CHOKED_WELL_IDS = {749, 753, "moomba-12"}
 _CONSTRAINED_INLET_FACTOR = 1.06  # inlet ~6% over mawp -> constraint_ratio ~1.05
-_SLACK_INLET_FACTOR = 0.85        # comfortably below mawp -> ratio ~0.85
+_SLACK_INLET_FACTOR = 0.85  # comfortably below mawp -> ratio ~0.85
 _NORMAL_GAS_BASE = 450_000.0
-_CHOKED_GAS_BASE = 340_000.0      # throttled ~24% below an unconstrained peer
+_CHOKED_GAS_BASE = 340_000.0  # throttled ~24% below an unconstrained peer
 
 # Source status codes that mean the well is flowing (and so gets synthetic
 # production series + a well test). CONSTR = producing-but-curtailed (FR-018).
@@ -98,6 +98,17 @@ def _add_well_poses(wells: list[dict]) -> None:
         for i, well in enumerate(siblings):
             offset = round((i - (len(siblings) - 1) / 2) * 8.0, 2)
             well["pose_json"] = f'{{"position": [{offset}, 0, 0], "rotation": [0, 0, 0]}}'
+
+
+def _copy_defect_photos(defects: list[dict], photos_dir: Path) -> None:
+    """One inspection photo per defect, by defect type, from assets/photos/
+    (Wikimedia Commons stand-ins; see assets/photos/ATTRIBUTION.md). Named like
+    the `photo` document's path_template: photos/defect_<id>.jpg."""
+    photos_dir.mkdir(parents=True, exist_ok=True)
+    for defect in defects:
+        photo = HERE / "assets" / "photos" / f"{defect['defect_type']}.jpg"
+        if photo.is_file():
+            shutil.copyfile(photo, photos_dir / f"defect_{defect['id']}.jpg")
 
 
 def _create_and_insert(con: sqlite3.Connection, table_name: str, rows: list[dict]) -> None:
@@ -147,9 +158,7 @@ def _synthetic_series(
     return points
 
 
-def _moomba12_gas_series(
-    rng: random.Random, days: int
-) -> list[tuple[datetime, float]]:
+def _moomba12_gas_series(rng: random.Random, days: int) -> list[tuple[datetime, float]]:
     """well:moomba-12's gas_rate: near-flat at its choked base, then a sharp
     ~38% decline across the final ~10 days — the steepest slope in the field
     (FR-018 / T014). The last (most recent) point is the low, so the chart reads
@@ -294,12 +303,14 @@ def _build_well_tests(fixtures: dict) -> list[dict]:
         # Potential = the deliverability the last well test measured. A choked
         # well could flow well above its throttled rate; an open well is near it.
         potential = gas_base * (1.42 if choked else 1.02)
-        tests.append({
-            "well_id": well["id"],
-            "field_id": well["field_id"],
-            "test_date": test_date,
-            "test_gas_rate_m3d": round(potential, 1),
-        })
+        tests.append(
+            {
+                "well_id": well["id"],
+                "field_id": well["field_id"],
+                "test_date": test_date,
+                "test_gas_rate_m3d": round(potential, 1),
+            }
+        )
     return tests
 
 
@@ -346,6 +357,33 @@ def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
         "  ''::VARCHAR AS subject_id, ''::VARCHAR AS subject_type "
         "  WHERE false) "
         f"TO '{path.as_posix()}' (FORMAT PARQUET)"
+    )
+
+
+def _write_empty_recommendation_store(duck: duckdb.DuckDBPyConnection) -> None:
+    """Write an empty components/recommendations.parquet with the schema the
+    recommendation_store component writes, so the Recommendation type resolves
+    before any recommendation has been saved."""
+    path = HERE / "components" / "recommendations.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    duck.execute(
+        "COPY (SELECT "
+        + ", ".join(
+            f"''::VARCHAR AS {c}"
+            for c in (
+                "id",
+                "title",
+                "summary",
+                "priority",
+                "status",
+                "created_at",
+                "author",
+                "proposed_action",
+                "subject_id",
+                "subject_type",
+            )
+        )
+        + f" WHERE false) TO '{path.as_posix()}' (FORMAT PARQUET)"
     )
 
 
@@ -470,9 +508,7 @@ def _populate() -> None:
 
         # No cap: the store should reflect every open defect, not an arbitrary
         # slice of them.
-        defects = engine.select(
-            "entity.type == 'Defect'", order_by="occurred_at", limit=10_000
-        )
+        defects = engine.select("entity.type == 'Defect'", order_by="occurred_at", limit=10_000)
         for done, defect in enumerate(defects.items, start=1):
             step.count(done, len(defects.items), "work orders")
             engine.perform_action("raise_work_order", defect.id, {"raised_at": raised_at})
@@ -521,6 +557,9 @@ def main() -> None:
 
         glb_gen.generate(DATA_DIR / "documents" / "models")
 
+    with phase("defect photos", indent="    "):
+        _copy_defect_photos(fixtures["defects"], DATA_DIR / "documents" / "photos")
+
     with phase("SCADA history (Parquet)", indent="    ") as step:
         duck_con = duckdb.connect()
         try:
@@ -537,6 +576,7 @@ def main() -> None:
             _write_empty_deferment_store(duck_con)
             _write_empty_work_order_store(duck_con)
             _write_empty_schedule_store(duck_con)
+            _write_empty_recommendation_store(duck_con)
         finally:
             duck_con.close()
 

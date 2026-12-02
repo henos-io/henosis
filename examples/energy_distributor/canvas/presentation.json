@@ -1,0 +1,41 @@
+{
+  "nav": [
+    "ZoneSubstation",
+    "Transformer",
+    "Feeder",
+    "DistributionTransformer",
+    "ConnectionPoint",
+    "Defect",
+    "WorkOrder",
+    "Outage"
+  ],
+  "types": {
+    "ZoneSubstation": {
+      "symbol": "substation"
+    },
+    "Transformer": {
+      "symbol": "transformer",
+      "performance": {
+        "actual": "load_mva",
+        "capacity": "identity.rating_mva",
+        "by": "zone_substation",
+        "goal": "limit"
+      }
+    },
+    "DistributionTransformer": {
+      "symbol": "transformer"
+    },
+    "ConnectionPoint": {
+      "symbol": "load"
+    },
+    "Feeder": {
+      "symbol": "line",
+      "performance": {
+        "actual": "load_current",
+        "capacity": "identity.thermal_rating_a",
+        "by": "source_substation",
+        "goal": "limit"
+      }
+    }
+  }
+}

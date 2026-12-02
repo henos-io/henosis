@@ -21,6 +21,12 @@ connections:
   schedule_store:
     type: parquet_directory
     path: components/
+  recommendation_store:
+    type: parquet_directory
+    path: components/
+  recommendation_docs:
+    type: file
+    path: components/
   doc_store:
     type: file
     path: data/documents/
@@ -31,6 +37,7 @@ components:
   work_order_dispatch: components.work_order_dispatch:WorkOrderDispatch
   maintenance_schedule: components.maintenance_schedule:MaintenanceSchedule
   schedule_dispatch: components.schedule_dispatch:ScheduleDispatch
+  recommendation_store: components.recommendation_store:RecommendationStore
 
 ontology:
   model_files: ["models/*.yaml"]

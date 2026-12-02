@@ -18,3 +18,42 @@ parameters:
 data_source:
   component: work_order_dispatch
   output: work_orders
+---
+type: Action
+name: save_recommendation
+label: Save recommendation
+description: >
+  Record a recommendation about an asset or finding, for people to review in the
+  Canvas. For agents: give a one-line `title` (what to do and why), a short
+  `summary`, a `priority` (routine, elevated or urgent), the declared action you
+  propose in `proposed_action` (e.g. raise_work_order) if any, and a
+  self-contained `report_html` (inline styles, no scripts or external assets).
+  Saving the same title on the same subject again replaces it.
+subject:
+  target: [Well, Pipeline, Compressor, Defect, Field, Plant]
+  required: true
+parameters:
+  title: { type: string, required: true }
+  summary: { type: string, required: false }
+  priority: { type: string, required: false }
+  proposed_action: { type: string, required: false }
+  report_html: { type: string, required: false }
+  author: { type: string, required: false }
+data_source:
+  component: recommendation_store
+  output: recommendations
+---
+type: Action
+name: review_recommendation
+label: Review recommendation
+description: >
+  Accept or dismiss a recommendation (`status`: accepted, dismissed, or open to
+  reopen it).
+subject:
+  target: [Recommendation]
+  required: true
+parameters:
+  status: { type: string, required: true }
+data_source:
+  component: recommendation_store
+  output: recommendations

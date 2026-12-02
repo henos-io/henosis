@@ -43,3 +43,5 @@ credentials.json
 # A stray second graphify output tree; the real one is at the repo root.
 src/graphify-out/
 graphify-out
+# Recommendation reports written by the example component at runtime
+examples/*/components/recommendations/

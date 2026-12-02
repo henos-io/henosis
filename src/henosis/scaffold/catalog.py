@@ -56,6 +56,7 @@ COOPER_BASIN = Example(
         "components/*.py",
         "seed_demo.py",
         "glb_gen.py",
+        "assets/photos/*",
     ),
     seed_script="seed_demo.py",
     docs=("README.md",),
@@ -69,6 +70,7 @@ ENERGY_DISTRIBUTOR = Example(
     include=(
         "README.md",
         "henosis.yaml",
+        "canvas/*.json",
         "models/*.yaml",
         "components/*.py",
         "seed_demo.py",
