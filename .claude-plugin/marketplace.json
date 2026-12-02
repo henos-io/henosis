@@ -1,0 +1,15 @@
+{
+  "name": "henosis",
+  "description": "Plugins for henosis, the open-source context engine for physical assets",
+  "owner": {
+    "name": "Chris Bouras",
+    "email": "chris.bouras@henos.io"
+  },
+  "plugins": [
+    {
+      "name": "henosis",
+      "source": "./plugins/henosis",
+      "description": "Query and author a henosis asset ontology from Claude Code, with no Python install step"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """`henosis serve` — the local serving entry point.
 
-By default it starts the HTTP server: the REST API (`/v1/...`) plus the
-explorer SPA, over one engine (what `henosis explorer` also does). `--mcp`
+By default it starts the HTTP server: the REST API (`/v1/...`), the Canvas
+at `/` and the explorer SPA, over one engine (what `henosis explorer` also does). `--mcp`
 additionally mounts the henosis MCP server at `/mcp` (Streamable HTTP) on
 the same process and engine, so a Canvas (REST) and Claude Desktop (MCP,
 via an `mcp-remote` stdio↔HTTP bridge) are served from one place without
@@ -12,6 +12,7 @@ child directly. See serving/api/app.py and serving/mcp/server.py.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import typer
@@ -33,7 +34,12 @@ def serve_command(
     ),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host (HTTP mode)"),
     port: int = typer.Option(8000, "--port", help="Bind port (HTTP mode)"),
+    read_only: bool = typer.Option(
+        False, "--read-only", help="Refuse every action (for a public demo); reads still work"
+    ),
 ) -> None:
+    if read_only:
+        os.environ["HENOSIS_READ_ONLY"] = "1"
     if stdio:
         if mcp:
             raise typer.BadParameter("--stdio and --mcp are mutually exclusive")
@@ -41,6 +47,6 @@ def serve_command(
         run_server(project)
         return
 
-    surfaces = "REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
+    surfaces = "Canvas / + REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
     typer.echo(f"henosis serve for {project} at http://{host}:{port}  ({surfaces})")
     uvicorn.run(create_app(project, with_mcp=mcp), host=host, port=port)

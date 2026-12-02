@@ -1,0 +1,55 @@
+type: EntityType
+name: Recommendation
+extends: Event
+description: >
+  A recommendation an agent has made about an asset or finding: a title, a short
+  summary, a priority, the action it proposes, and a full HTML report. Written by
+  the `save_recommendation` action's component to a store it owns
+  (components/recommendations.parquet, reports in components/recommendations/);
+  this type federates it back in. A person accepts or dismisses it with
+  `review_recommendation`. henosis stores nothing itself.
+identity:
+  title: { type: string, required: true, description: "One-line recommendation (what to do and why)." }
+  summary: { type: string, description: "Two or three sentences a reader can act on without opening the report." }
+  created_at: { type: datetime, required: true, description: "When the recommendation was made (the Event timestamp)." }
+  author: { type: string, description: "Who or what made it (an agent name, or a person)." }
+  proposed_action: { type: string, description: "The declared action the recommendation proposes, if any (e.g. raise_work_order)." }
+state:
+  status:
+    value_type: enum
+    values: [open, accepted, dismissed]
+    description: Review state; a new recommendation is `open`.
+  priority:
+    value_type: enum
+    values: [routine, elevated, urgent]
+    description: How soon it should be acted on.
+relationships:
+  subject:
+    target: [Well, Pipeline, Compressor, Defect, Field, Plant]
+    cardinality: one
+    temporal: false
+    inverse: recommendations
+    description: What the recommendation is about.
+documents:
+  report:
+    media_type: text/html
+    cardinality: one
+    data_source:
+      connection: recommendation_docs
+      path_template: "recommendations/{entity_id}.html"
+data_source:
+  connection: recommendation_store
+  table: recommendations.parquet
+  id_column: id
+  id_prefix: "recommendation:"
+  columns:
+    identity.title: title
+    identity.summary: summary
+    identity.created_at: created_at
+    identity.author: author
+    identity.proposed_action: proposed_action
+    state.status: status
+    state.priority: priority
+  relationships:
+    subject:
+      column: subject_id

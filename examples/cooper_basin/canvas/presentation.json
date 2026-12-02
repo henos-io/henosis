@@ -1,0 +1,140 @@
+{
+  "nav": [
+    "Well",
+    "Pipeline",
+    "Compressor",
+    "Plant",
+    "Field",
+    "Defect",
+    "WorkOrder",
+    "Activity"
+  ],
+  "types": {
+    "Pipeline": {
+      "status": "state.operational_status",
+      "headline": [
+        "state.constraint_ratio",
+        "identity.mawp_kpa",
+        "identity.diameter_mm",
+        "identity.installed_year"
+      ],
+      "primary": "inlet_pressure",
+      "limits": {
+        "inlet_pressure": "identity.mawp_kpa"
+      },
+      "formats": {
+        "state.constraint_ratio": "pct"
+      },
+      "attention": [
+        {
+          "field": "state.constraint_ratio",
+          "op": ">=",
+          "value": 1,
+          "tone": "crit",
+          "say": "Running over its pressure limit",
+          "short": "Over limit"
+        },
+        {
+          "field": "state.constraint_ratio",
+          "op": ">=",
+          "value": 0.9,
+          "tone": "warn",
+          "say": "Close to its pressure limit",
+          "short": "Near limit"
+        }
+      ],
+      "symbol": "line"
+    },
+    "Well": {
+      "status": "state.operational_status",
+      "headline": [
+        "state.health_index",
+        "identity.total_depth_m",
+        "identity.spud_date"
+      ],
+      "primary": "gas_rate",
+      "attention": [
+        {
+          "field": "state.operational_status",
+          "op": "==",
+          "value": "constrained",
+          "tone": "warn",
+          "say": "Curtailed by a constraint downstream",
+          "short": "Curtailed"
+        }
+      ],
+      "rank": {
+        "field": "state.health_index",
+        "descending": false
+      },
+      "symbol": "well",
+      "performance": {
+        "actual": "gas_rate",
+        "capacity": "test_gas_rate",
+        "loss": "deferred_gas",
+        "by": "field"
+      }
+    },
+    "Defect": {
+      "status": "state.severity",
+      "headline": [
+        "identity.defect_type",
+        "identity.occurred_at"
+      ],
+      "attention": [
+        {
+          "field": "state.severity",
+          "op": "==",
+          "value": "critical",
+          "tone": "crit",
+          "say": "Critical defect, still open",
+          "short": "Critical"
+        }
+      ]
+    },
+    "WorkOrder": {
+      "status": "state.status",
+      "headline": [
+        "state.priority",
+        "identity.work_order",
+        "identity.raised_at"
+      ]
+    },
+    "Compressor": {
+      "symbol": "compressor"
+    },
+    "Plant": {
+      "symbol": "plant"
+    },
+    "Activity": {
+      "schedule": {
+        "lanes": [
+          "crew",
+          "asset"
+        ],
+        "emphasis": "state.is_critical"
+      }
+    }
+  },
+  "actions": {
+    "raise_work_order": {
+      "params": {
+        "priority": {
+          "options": [
+            "routine",
+            "elevated",
+            "urgent"
+          ],
+          "from": {
+            "field": "state.severity",
+            "map": {
+              "critical": "urgent",
+              "warning": "elevated",
+              "info": "routine"
+            }
+          }
+        }
+      }
+    }
+  }
+}

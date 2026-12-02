@@ -66,3 +66,32 @@ def test_mcp_transport_mounted_at_slash_mcp(combined_client) -> None:
     assert resp.status_code == 200
     assert resp.headers.get("mcp-session-id")  # stateful session established
     assert '"serverInfo"' in resp.text and "henosis" in resp.text
+
+
+_PUBLIC = "oil-gas.try.henos.io"
+
+
+def _compiled(project_dir: Path) -> None:
+    docs = load_all_documents(project_dir)
+    project, entity_types = extract_project_and_entity_types(docs)
+    assert project is not None
+    compile_project(project, entity_types, store.default_ontology_path(project_dir))
+
+
+def test_public_host_rejected_by_default(cooper_basin_dir: Path, monkeypatch) -> None:
+    monkeypatch.delenv("HENOSIS_PUBLIC_HOSTS", raising=False)
+    _compiled(cooper_basin_dir)
+    app = create_app(cooper_basin_dir, with_mcp=True)
+    with TestClient(app, base_url=f"https://{_PUBLIC}") as c:
+        assert c.post("/mcp", json=_INITIALIZE, headers=_MCP_HEADERS).status_code == 421
+
+
+def test_public_hosts_allowed_behind_a_proxy(cooper_basin_dir: Path, monkeypatch) -> None:
+    monkeypatch.setenv("HENOSIS_PUBLIC_HOSTS", _PUBLIC)
+    _compiled(cooper_basin_dir)
+    app = create_app(cooper_basin_dir, with_mcp=True)
+    with TestClient(app, base_url=f"https://{_PUBLIC}") as c:
+        headers = {**_MCP_HEADERS, "Origin": f"https://{_PUBLIC}"}
+        assert c.post("/mcp", json=_INITIALIZE, headers=headers).status_code == 200
+        other = {**_MCP_HEADERS, "Host": "evil.example"}
+        assert c.post("/mcp", json=_INITIALIZE, headers=other).status_code == 421

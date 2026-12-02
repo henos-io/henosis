@@ -552,6 +552,26 @@ def build_via_table_query(
     return (f"SELECT {select} FROM {from_clause} WHERE {from_col} = ?", [raw_id])
 
 
+def build_link_batch_query(
+    binding: PrimaryBinding,
+    attached: AttachedConnection,
+    rel_binding: dict[str, Any],
+    raw_ids: list[str],
+) -> tuple[str, list[Any]]:
+    """(source raw id, target raw id) rows for many entities' outbound relationship: the
+    batched build_fk_lookup_query / build_via_table_query."""
+    pushed = ", ".join(_native_literal(r) for r in raw_ids)
+    marks = ", ".join("?" for _ in raw_ids)
+    if "column" in rel_binding:
+        key, target, table = binding.id_column, rel_binding["column"], binding.source_table
+    else:
+        key, target = rel_binding["via_from_column"], rel_binding["via_to_column"]
+        table = rel_binding["via_table"]
+    k, t = _quote_ident(key), _quote_ident(target)
+    from_clause = attached.scan(table, ScanPushdown(where=f"{k} IN ({pushed})"))
+    return f"SELECT {k}, {t} FROM {from_clause} WHERE {k} IN ({marks})", list(raw_ids)
+
+
 def build_node_scan_query(binding: PrimaryBinding, attached: AttachedConnection) -> str:
     """Every entity id of this type, for the graph_nodes upsert."""
     id_col = _quote_ident(binding.id_column)
@@ -716,6 +736,35 @@ def build_latest_observation_query(
         f"ORDER BY {ts} DESC LIMIT 1"
     )
     return sql, list(extra_where_params)
+
+
+def build_latest_per_file_query(timestamp_col: str, value_col: str) -> str:
+    """Newest row of each Parquet file in the `?` list, keyed by filename (a batched
+    build_latest_observation_query for file-per-entity bindings)."""
+    ts = f"CAST({_quote_ident(timestamp_col)} AS TIMESTAMP)"
+    val = _quote_ident(value_col)
+    return (
+        f"SELECT filename, max({ts}) AS at, arg_max({val}, {ts}) AS value "
+        f"FROM read_parquet(?, filename = true, union_by_name = true) GROUP BY filename"
+    )
+
+
+def resolve_observation_table_batch(
+    data_source: dict[str, Any], attached: AttachedConnection, raw_ids: list[str]
+) -> tuple[str, str]:
+    """(from_clause, sql) for the newest row per entity of a table-shaped observation binding,
+    filtered to `raw_ids` in the source and again in DuckDB; params are `raw_ids`."""
+    col = _quote_ident(data_source["entity_id_column"])
+    pushed = ", ".join(_native_literal(r) for r in raw_ids)
+    from_clause = attached.scan(data_source["table"], ScanPushdown(where=f"{col} IN ({pushed})"))
+    ts = f"CAST({_quote_ident(data_source['timestamp_column'])} AS TIMESTAMP)"
+    val = _quote_ident(data_source["value_column"])
+    marks = ", ".join("?" for _ in raw_ids)
+    sql = (
+        f"SELECT {col}, max({ts}) AS at, arg_max({val}, {ts}) AS value "
+        f"FROM {from_clause} WHERE {col} IN ({marks}) GROUP BY {col}"
+    )
+    return from_clause, sql
 
 
 def build_derived_form_a_query(

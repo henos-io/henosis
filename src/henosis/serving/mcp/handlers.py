@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import os
 import time
 from collections.abc import Callable
 from datetime import datetime
@@ -499,12 +500,24 @@ def describe_action(engine: HenosisEngine, name: str) -> dict[str, Any]:
     return _safe(_call, tool="describe_action", args={"name": name})
 
 
+def read_only() -> bool:
+    """True when this server refuses actions (a public demo): `henosis serve --read-only`."""
+    return os.environ.get("HENOSIS_READ_ONLY", "").lower() in {"1", "true", "yes"}
+
+
 def perform_action(
     engine: HenosisEngine,
     action: str,
     subject_id: str | None = None,
     params: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    if read_only():
+        return {
+            "error": "ReadOnly",
+            "message": f"This henosis server is read-only, so {action!r} was not run. "
+            "Actions are disabled on the public demo.",
+        }
+
     def _call() -> dict[str, Any]:
         return _asdict(engine.perform_action(action, subject_id, params=params))
 

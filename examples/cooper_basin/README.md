@@ -19,8 +19,8 @@ Needs henosis installed (`uv sync` or `pip install -e .` from the repo root).
 
 ```bash
 python seed_demo.py          # build the source systems, compile, run actions, index the graph
-henosis serve --mcp          # REST + MCP on http://127.0.0.1:8000
-henosis explorer             # or: the built-in browser UI
+henosis canvas               # canvas, REST and MCP on http://127.0.0.1:8000
+henosis serve --mcp          # the same, without opening a browser
 ```
 
 `seed_demo.py` takes ~25s and is safe to re-run — it rebuilds everything from

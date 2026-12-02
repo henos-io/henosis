@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
 
@@ -35,7 +35,3 @@ def register(app: FastAPI) -> None:
         return FileResponse(
             _STATIC_DIR / "index.html", headers={"Cache-Control": _NO_STORE}
         )
-
-    @app.get("/", include_in_schema=False)
-    def _root() -> RedirectResponse:
-        return RedirectResponse("/explorer")

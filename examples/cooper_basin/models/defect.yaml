@@ -36,6 +36,13 @@ relationships:
     temporal: false
     inverse: defects
     description: The asset the defect sits on — polymorphic (a Well or a Pipeline).
+documents:
+  photo:
+    media_type: image/jpeg
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "photos/{entity_id}.jpg"
 data_source:
   connection: entities_db
   table: defects

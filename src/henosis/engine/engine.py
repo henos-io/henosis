@@ -20,7 +20,7 @@ import duckdb
 
 from henosis.connectors import documents as documents_reader
 from henosis.connectors import duckdb_ext, registry
-from henosis.connectors.attach_base import sql_literal
+from henosis.connectors.attach_base import FileGlobAttachedConnection, sql_literal
 from henosis.connectors.duckdb_ext import AttachedConnection
 from henosis.connectors.fallback_base import FetchRequest, ViewAttachedConnection
 from henosis.engine import mapper, planner, session
@@ -49,6 +49,7 @@ from henosis.engine.types import (
     FieldNotFound,
     FieldNotSupported,
     GraphNode,
+    HenosisError,
     NetworkGraph,
     NetworkTrace,
     Observation,
@@ -1068,6 +1069,88 @@ class HenosisEngine:
             raise EntityNotFound(f"no observation data for {entity_id!r}.{property!r}")
         return Observation(at=row[0], value=row[1])
 
+    def get_latest_observations(
+        self, entity_ids: Sequence[str], property: str
+    ) -> dict[str, Observation]:
+        """`get_latest_observation` for many entities: one read per Parquet-file binding, one
+        read each otherwise. Entities without the property or without data are left out."""
+        con = self._session.con
+        by_type: dict[str, list[str]] = {}
+        bindings: dict[str, PrimaryBinding | None] = {}
+        for eid in entity_ids:
+            prefix = eid.split(":", 1)[0]
+            if prefix not in bindings:
+                bindings[prefix] = store.resolve_entity_type_by_id_prefix(con, eid)
+            if (binding := bindings[prefix]) is not None:
+                by_type.setdefault(binding.entity_type_name, []).append(eid)
+        out: dict[str, Observation] = {}
+        for type_name, ids in by_type.items():
+            try:
+                prop = self._resolve_observation_property(type_name, property)
+            except HenosisError:
+                continue
+            ds = prop.data_source or {}
+            batched: dict[str, Observation] | None = None
+            if "path_template" in ds:
+                batched = self._latest_from_files(ids, prop)
+            elif "table" in ds and "entity_id_column" in ds:
+                binding = bindings[ids[0].split(":", 1)[0]]
+                assert binding is not None
+                batched = self._latest_from_table(ids, prop, binding)
+            if batched is not None:
+                out.update(batched)
+                continue
+            for eid in ids:
+                try:
+                    out[eid] = self.get_latest_observation(eid, property)
+                except HenosisError:
+                    pass
+        return out
+
+    def _latest_from_table(
+        self, entity_ids: list[str], prop: store.PropertyInfo, binding: PrimaryBinding
+    ) -> dict[str, Observation] | None:
+        """Newest row per entity of a table binding, in one query; None if the read fails."""
+        ds = prop.data_source or {}
+        raw = {planner.strip_id_prefix(binding, eid): eid for eid in entity_ids}
+        attached = self._resolve_attached_by_name(ds["connection"])
+        try:
+            _from, sql = planner.resolve_observation_table_batch(ds, attached, list(raw))
+            rows = self._session.con.execute(sql, list(raw)).fetchall()
+        except (duckdb.Error, HenosisError):
+            return None
+        return {
+            raw[str(r)]: Observation(at=at, value=v)
+            for r, at, v in rows
+            if at is not None and str(r) in raw
+        }
+
+    def _latest_from_files(
+        self, entity_ids: list[str], prop: store.PropertyInfo
+    ) -> dict[str, Observation] | None:
+        """Newest row of each entity's own Parquet file, in one query; None when the binding
+        isn't a local Parquet directory or the combined read fails (callers then go one by one)."""
+        ds = prop.data_source or {}
+        attached = self._resolve_attached_by_name(ds["connection"])
+        if not isinstance(attached, FileGlobAttachedConnection):
+            return None
+        if attached.reader_fn != "read_parquet":
+            return None
+        files: dict[str, str] = {}
+        for eid in entity_ids:
+            path = Path(planner.resolve_observation_path(ds["path_template"], eid, prop.name))
+            path = path if path.is_absolute() else attached.base_path / path
+            if path.is_file():
+                files[str(path)] = eid
+        if not files:
+            return {}
+        sql = planner.build_latest_per_file_query(ds["timestamp_column"], ds["value_column"])
+        try:
+            rows = self._session.con.execute(sql, [list(files)]).fetchall()
+        except duckdb.Error:
+            return None
+        return {files[f]: Observation(at=at, value=v) for f, at, v in rows if at is not None}
+
 
     def _evaluate_derived_state(self, binding: PrimaryBinding, entity_id: str, name: str) -> Any:
         con = self._session.con
@@ -1371,6 +1454,68 @@ class HenosisEngine:
                         RelatedEntity(relationship=rel.name, target=target_entity, pose=pose)
                     )
         return items
+
+    def get_related_ids(self, entity_ids: Sequence[str], relationship: str) -> dict[str, list[str]]:
+        """Outbound `relationship` target ids for many entities, matching the ids
+        `get_relationships` returns: one source read for the links, then one existence check per
+        distinct target. Entities whose type lacks the relationship are left out."""
+        con = self._session.con
+        groups: dict[str, tuple[PrimaryBinding, list[str]]] = {}
+        bindings: dict[str, PrimaryBinding | None] = {}
+        for eid in entity_ids:
+            prefix = eid.split(":", 1)[0]
+            if prefix not in bindings:
+                bindings[prefix] = store.resolve_entity_type_by_id_prefix(con, eid)
+            if (binding := bindings[prefix]) is not None:
+                groups.setdefault(binding.entity_type_name, (binding, []))[1].append(eid)
+        exists: dict[str, bool] = {}
+        out: dict[str, list[str]] = {}
+        for type_name, (binding, ids) in groups.items():
+            declared = store.list_relationship_types(con, type_name)
+            rel = next((r for r in declared if r.name == relationship), None)
+            rel_binding = binding.relationship_mapping.get(relationship) if rel else None
+            if rel is None or rel_binding is None:
+                continue
+            raw = {planner.strip_id_prefix(binding, eid): eid for eid in ids}
+            sql, params = planner.build_link_batch_query(
+                binding, self._resolve_attached(binding), rel_binding, list(raw)
+            )
+            try:
+                rows = self._session.con.execute(sql, params).fetchall()
+            except duckdb.Error:
+                continue
+            prefix = rel_binding.get("id_prefix" if "column" in rel_binding else "via_to_prefix")
+            found: dict[str, list[str]] = {eid: [] for eid in ids}
+            seen: set[str] = set()
+            for src, tgt in rows:
+                owner = raw.get(str(src))
+                # A foreign key is one value per entity: its first row, as fetchone() reads it.
+                if owner is None or ("column" in rel_binding and owner in seen):
+                    continue
+                seen.add(owner)
+                if tgt is None:
+                    continue
+                tid = f"{prefix or ''}{tgt}"
+                if tid not in exists:
+                    exists[tid] = self._target_exists(rel, tid)
+                if exists[tid]:
+                    found[owner].append(tid)
+            out.update(found)
+        return out
+
+    def _target_exists(self, rel: Any, target_id: str) -> bool:
+        """Whether a relationship target resolves, as `_outbound_relationships` checks it."""
+        target_type = rel.target_type
+        if rel.is_polymorphic:
+            binding = store.resolve_entity_type_by_id_prefix(self._session.con, target_id)
+            if binding is None:
+                return False
+            target_type = binding.entity_type_name
+        try:
+            self.get_entity(target_type, target_id)
+        except EntityNotFound:
+            return False
+        return True
 
     def _inbound_relationships(
         self,

@@ -32,6 +32,7 @@ ENTITY_TYPES = {
     "Pipeline",
     "PlannedIntervention",
     "Plant",
+    "Recommendation",
     "Well",
     "WellEvent",
     "WorkOrder",

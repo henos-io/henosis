@@ -1,0 +1,20 @@
+/* Leaflet 1.9 essentials; its own stylesheet cannot load from a CDN inside an artifact. */
+.leaflet-pane,.leaflet-layer,.leaflet-pane>svg,.leaflet-pane>canvas,.leaflet-zoom-box{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;-webkit-tap-highlight-color:transparent;outline:0;font-family:var(--font-body)}
+.leaflet-container svg{max-width:none!important;max-height:none!important}
+.leaflet-pane{z-index:400}.leaflet-overlay-pane{z-index:400}.leaflet-marker-pane{z-index:600}.leaflet-tooltip-pane{z-index:650}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+@media (prefers-reduced-motion:reduce){.leaflet-zoom-anim .leaflet-zoom-animated{transition:none}}
+.leaflet-grab{cursor:grab}.leaflet-dragging .leaflet-grab{cursor:grabbing}
+.leaflet-interactive{cursor:pointer}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}
+.leaflet-top{top:0}.leaflet-bottom{bottom:0}.leaflet-left{left:0}.leaflet-right{right:0}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both;margin:10px 0 0 10px}
+.leaflet-right .leaflet-control{float:right;margin:10px 10px 0 0}
+.leaflet-bar{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--card)}
+.leaflet-bar a{display:block;width:30px;height:30px;text-align:center;text-decoration:none;color:var(--foreground);font:500 16px/30px var(--font-mono)}
+.leaflet-bar a+a{border-top:1px solid var(--border)}
+.leaflet-bar a:hover{background:var(--muted)}
+.leaflet-tooltip{position:absolute;padding:3px 6px;background:var(--card);border:1px solid var(--border);border-radius:4px;color:var(--foreground);white-space:nowrap;pointer-events:none;font:500 11px/1.2 var(--font-body)}
+.leaflet-tooltip.plain{background:transparent;border:0;color:var(--muted-foreground);font:500 10px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase}

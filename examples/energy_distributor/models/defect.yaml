@@ -33,6 +33,13 @@ relationships:
     cardinality: one
     temporal: false
     inverse: defects
+documents:
+  photo:
+    media_type: image/jpeg
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "photos/{entity_id}.jpg"
 data_source:
   connection: assets_db
   table: defects
