@@ -289,3 +289,12 @@ def test_read_only_refuses_actions_and_says_so(client, monkeypatch) -> None:
 def test_project_is_writable_by_default(client, monkeypatch) -> None:
     monkeypatch.delenv("HENOSIS_READ_ONLY", raising=False)
     assert client.get("/health").json()["read_only"] is False
+
+
+def test_health_runs_on_the_event_loop() -> None:
+    # A sync route queues behind busy worker threads, so the host's health check fails under load.
+    import inspect
+
+    from henosis.serving.api.routes.health import health
+
+    assert inspect.iscoroutinefunction(health)
