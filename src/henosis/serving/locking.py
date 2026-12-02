@@ -7,9 +7,11 @@ from two sides at once — FastAPI's threadpool for REST routes and the asyncio
 event loop for MCP, which calls sync tools inline. DuckDB's Python connection
 is not safe under concurrent use.
 
-Both sides acquire this lock exactly once per unit of work: REST for the
-request via the `get_engine` dependency, MCP around each tool's handler call.
-Non-reentrant, since neither side acquires it twice on the same call path.
+REST takes it around each engine call (the `get_engine` dependency's wrapper, in
+the request's own thread); MCP around each tool's handler call. Never hold it
+across a `yield` dependency: its release would wait for a threadpool slot that
+the queued requests hold. Non-reentrant, since neither side acquires it twice on
+the same call path.
 """
 
 from __future__ import annotations
