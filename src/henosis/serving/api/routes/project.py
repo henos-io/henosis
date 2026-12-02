@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from henosis.engine.engine import HenosisEngine
 from henosis.ontology.loader import LoaderError
 from henosis.serving.api.deps import get_engine
+from henosis.serving.mcp.handlers import read_only
 
 router = APIRouter(tags=["project"])
 
@@ -34,7 +35,7 @@ def project(engine: HenosisEngine = Depends(get_engine)) -> dict[str, Any]:
         raise HTTPException(
             status_code=503, detail={"error": "ProjectUnavailable", "message": str(e)}
         ) from e
-    result: dict[str, Any] = {"name": p.name, "version": p.version}
+    result: dict[str, Any] = {"name": p.name, "version": p.version, "read_only": read_only()}
     if p.description is not None:
         result["description"] = p.description
     return result

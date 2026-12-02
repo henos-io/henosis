@@ -12,6 +12,7 @@ child directly. See serving/api/app.py and serving/mcp/server.py.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import typer
@@ -33,7 +34,12 @@ def serve_command(
     ),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host (HTTP mode)"),
     port: int = typer.Option(8000, "--port", help="Bind port (HTTP mode)"),
+    read_only: bool = typer.Option(
+        False, "--read-only", help="Refuse every action (for a public demo); reads still work"
+    ),
 ) -> None:
+    if read_only:
+        os.environ["HENOSIS_READ_ONLY"] = "1"
     if stdio:
         if mcp:
             raise typer.BadParameter("--stdio and --mcp are mutually exclusive")

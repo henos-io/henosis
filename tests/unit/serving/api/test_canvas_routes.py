@@ -59,5 +59,5 @@ def test_api_paths_never_fall_back(client, path: str) -> None:
 @needs_build
 def test_explorer_and_api_still_win(client) -> None:
     assert "text/html" in client.get("/explorer").headers["content-type"]
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json()["status"] == "ok"
     assert client.get("/v1/types").status_code == 200

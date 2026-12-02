@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
 import webbrowser
@@ -33,6 +34,9 @@ def canvas_command(
     ),
     host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
     port: int = typer.Option(8000, "--port", help="Bind port"),
+    read_only: bool = typer.Option(
+        False, "--read-only", help="Refuse every action (for a public demo); reads still work"
+    ),
     no_open: bool = typer.Option(False, "--no-open", help="Do not open the browser"),
 ) -> None:
     """Open the Canvas workspace. The same server also answers REST at /v1 and MCP at /mcp."""
@@ -44,6 +48,8 @@ def canvas_command(
         )
         raise typer.Exit(1)
 
+    if read_only:
+        os.environ["HENOSIS_READ_ONLY"] = "1"
     url = f"http://{host}:{port}/"
     typer.echo(f"henosis Canvas for {project} at {url}  (REST /v1, MCP /mcp)")
     if not no_open:

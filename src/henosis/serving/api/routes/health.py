@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from henosis.serving.mcp.handlers import read_only
+
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, str | bool]:
+    return {"status": "ok", "read_only": read_only()}

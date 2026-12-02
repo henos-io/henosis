@@ -18,6 +18,7 @@ from henosis.engine.engine import HenosisEngine
 from henosis.serving.locking import engine_lock
 
 _STATUS: dict[str, int] = {
+    "ReadOnly": 403,
     "TypeNotFound": 404,
     "EntityNotFound": 404,
     "FieldNotFound": 404,

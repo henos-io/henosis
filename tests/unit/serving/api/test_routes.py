@@ -10,7 +10,7 @@ from __future__ import annotations
 def test_health(client) -> None:
     resp = client.get("/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok"}
+    assert resp.json()["status"] == "ok"
 
 
 def test_list_types(client) -> None:
@@ -211,12 +211,17 @@ def test_traverse_endpoint(project_dir) -> None:
         assert payload["last_synced_at"] is not None
 
         # Error mapping.
-        assert c.get(
-            "/v1/entities/Well/well:1/traverse", params={"relationship": "nope"}
-        ).status_code == 404
-        assert c.get(
-            "/v1/entities/Well/well:1/traverse", params={"relationship": "field", "max_depth": 6}
-        ).status_code == 400
+        assert (
+            c.get("/v1/entities/Well/well:1/traverse", params={"relationship": "nope"}).status_code
+            == 404
+        )
+        assert (
+            c.get(
+                "/v1/entities/Well/well:1/traverse",
+                params={"relationship": "field", "max_depth": 6},
+            ).status_code
+            == 400
+        )
         # Inbound walks the edge index backward: from field:1 back to the wells
         # that point at it via `field` (the "upstream entities feeding X" query,
         # e.g. the wells feeding a pipeline).
@@ -259,6 +264,19 @@ def test_graph_endpoint(project_dir) -> None:
         assert {n["id"] for n in induced["nodes"]} == {"well:1"}
 
         # Bad relationship for a given type → 404.
-        assert c.get(
-            "/v1/graph", params={"relationship": "nope", "type": "Well"}
-        ).status_code == 404
+        assert (
+            c.get("/v1/graph", params={"relationship": "nope", "type": "Well"}).status_code == 404
+        )
+
+
+def test_read_only_refuses_actions_and_says_so(client, monkeypatch) -> None:
+    monkeypatch.setenv("HENOSIS_READ_ONLY", "1")
+    resp = client.post("/v1/actions/anything", json={"subject": "well:1", "params": {}})
+    assert resp.status_code == 403
+    assert resp.json()["detail"]["error"] == "ReadOnly"
+    assert client.get("/health").json()["read_only"] is True
+
+
+def test_project_is_writable_by_default(client, monkeypatch) -> None:
+    monkeypatch.delenv("HENOSIS_READ_ONLY", raising=False)
+    assert client.get("/health").json()["read_only"] is False
