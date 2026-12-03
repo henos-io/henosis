@@ -468,6 +468,10 @@ def get_entity_history(
     )
 
 
+def get_sources(engine: HenosisEngine) -> dict[str, Any]:
+    return _safe(engine.get_sources, tool="get_sources", args={})
+
+
 def list_connections(engine: HenosisEngine) -> dict[str, Any]:
     def _call() -> dict[str, Any]:
         return {"connections": [_asdict(c) for c in engine.list_connections()]}

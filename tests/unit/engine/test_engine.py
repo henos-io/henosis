@@ -1433,3 +1433,13 @@ def test_get_related_ids_matches_get_relationships(engine: HenosisEngine) -> Non
             expected[eid] = sorted(i.target.id for i in items)
         got = {k: sorted(v) for k, v in engine.get_related_ids(ids, rel).items()}
         assert {k: v for k, v in got.items() if k in expected} == expected, rel
+
+
+def test_source_fields_keeps_only_names_never_config() -> None:
+    from henosis.engine.engine import _source_fields
+
+    assert _source_fields("well_name") == {"column": "well_name"}
+    assert _source_fields(
+        {"connection": "scada", "table": "t", "password": "x", "dsn": "postgres://u:p@h/db", "n": 3}
+    ) == {"connection": "scada", "table": "t"}
+    assert _source_fields(None) == {}

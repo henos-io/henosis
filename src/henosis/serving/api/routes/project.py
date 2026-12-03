@@ -21,7 +21,8 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from henosis.engine.engine import HenosisEngine
 from henosis.ontology.loader import LoaderError
-from henosis.serving.api.deps import get_engine
+from henosis.serving.api.deps import get_engine, unwrap
+from henosis.serving.mcp import handlers
 from henosis.serving.mcp.handlers import read_only
 
 router = APIRouter(tags=["project"])
@@ -39,3 +40,9 @@ def project(engine: HenosisEngine = Depends(get_engine)) -> dict[str, Any]:
     if p.description is not None:
         result["description"] = p.description
     return result
+
+
+@router.get("/sources")
+def sources(engine: HenosisEngine = Depends(get_engine)) -> dict[str, Any]:
+    """Where each part of the model is read from: connection, table and column names only."""
+    return unwrap(handlers.get_sources(engine))

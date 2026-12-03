@@ -197,6 +197,34 @@ def _action_info(row: store.ActionRow) -> ActionInfo:
     )
 
 
+# Names of tables, columns and paths only: never connection config or credentials.
+_SOURCE_KEYS = frozenset(
+    {
+        "connection",
+        "table",
+        "path_template",
+        "column",
+        "expr",
+        "via_table",
+        "entity_id_column",
+        "timestamp_column",
+        "value_column",
+        "source_column",
+        "target_column",
+        "valid_from_column",
+        "valid_to_column",
+    }
+)
+
+
+def _source_fields(mapping: Any) -> dict[str, Any]:
+    if isinstance(mapping, str):
+        return {"column": mapping}
+    if not isinstance(mapping, dict):
+        return {}
+    return {k: v for k, v in mapping.items() if k in _SOURCE_KEYS and isinstance(v, str)}
+
+
 def _property_detail(p: store.PropertyInfo) -> PropertyDetail:
     return PropertyDetail(
         name=p.name,
@@ -1364,6 +1392,42 @@ class HenosisEngine:
             has_data_source=store.resolve_entity_type(con, name) is not None,
         )
 
+
+    def get_sources(self) -> dict[str, Any]:
+        """Where each type, field, relationship, observation and document is read from."""
+        con = self._session.con
+        types: dict[str, Any] = {}
+        for et in store.list_entity_types(con):
+            entry: dict[str, Any] = {}
+            b = store.resolve_entity_type(con, et.name)
+            if b is not None:
+                entry = {
+                    "connection": b.connection_name,
+                    "connection_type": b.connection_type,
+                    "table": b.source_table,
+                    "id_column": b.id_column,
+                    "fields": {p: _source_fields(m) for p, m in b.column_mapping.items()},
+                    "relationships": {
+                        n: _source_fields(m) for n, m in b.relationship_mapping.items()
+                    },
+                }
+            obs = {
+                p.name: _source_fields(p.data_source)
+                for p in store.list_properties(con, et.name)
+                if p.section == "observations" and p.data_source
+            }
+            docs = {
+                d.name: _source_fields(d.data_source)
+                for d in store.list_entity_documents(con, et.name)
+                if d.data_source
+            }
+            if obs:
+                entry["observations"] = obs
+            if docs:
+                entry["documents"] = docs
+            if entry:
+                types[et.name] = entry
+        return {"types": types}
 
     def list_connections(self) -> list[ConnectionSummary]:
         return [
