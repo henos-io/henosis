@@ -1549,6 +1549,30 @@
         ]
       }
     },
+    "/v1/sources": {
+      "get": {
+        "description": "Where each part of the model is read from: connection, table and column names only.",
+        "operationId": "sources_v1_sources_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Sources V1 Sources Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sources",
+        "tags": [
+          "project"
+        ]
+      }
+    },
     "/v1/types": {
       "get": {
         "operationId": "list_types_v1_types_get",

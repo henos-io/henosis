@@ -5,11 +5,11 @@ description: Set up henosis in the current folder — check uv, scaffold a worke
 
 # Set up henosis
 
-The plugin's MCP server runs `uvx henosis-engine@0.2.0 serve --stdio -p <project root>`.
+The plugin's MCP server runs `uvx henosis-engine@0.2.1 serve --stdio -p <project root>`.
 It only starts when the folder Claude Code was opened in contains a compiled henosis
 project (`henosis.yaml` plus `.henosis/ontology.duckdb`).
 
-Run the engine CLI the same way throughout: `uvx henosis-engine@0.2.0 <command>`.
+Run the engine CLI the same way throughout: `uvx henosis-engine@0.2.1 <command>`.
 
 ## Steps
 
@@ -18,15 +18,15 @@ Run the engine CLI the same way throughout: `uvx henosis-engine@0.2.0 <command>`
    `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`),
    then restart Claude Code so `uvx` is on its PATH. uv fetches a suitable Python itself.
 
-2. **Warm the cache.** Run `uvx henosis-engine@0.2.0 --version`. The first run downloads
+2. **Warm the cache.** Run `uvx henosis-engine@0.2.1 --version`. The first run downloads
    the engine and can take a minute; afterwards the MCP server starts quickly.
 
 3. **Find or create the project.** Look for `henosis.yaml` in ${CLAUDE_PROJECT_DIR}.
-   - **Present:** run `uvx henosis-engine@0.2.0 validate`, then `compile` and `sync` if
+   - **Present:** run `uvx henosis-engine@0.2.1 validate`, then `compile` and `sync` if
      `.henosis/` is missing or stale.
-   - **Absent:** run `uvx henosis-engine@0.2.0 init --list`, let the user pick an example
+   - **Absent:** run `uvx henosis-engine@0.2.1 init --list`, let the user pick an example
      (`cooper-basin` is the default walkthrough), and scaffold it into the current folder
-     with `uvx henosis-engine@0.2.0 init <example> . --force` only if the folder is empty
+     with `uvx henosis-engine@0.2.1 init <example> . --force` only if the folder is empty
      or the user agrees; otherwise scaffold into a new subfolder and tell the user to
      reopen Claude Code there.
 

@@ -46,7 +46,11 @@ henosis canvas -p cooper-basin
 ```
 
 This builds the Cooper Basin example (local SQLite and Parquet data) and opens the
-canvas at <http://127.0.0.1:8000>. Run `henosis init --list` for the other examples.
+canvas at <http://127.0.0.1:8000>. Open **Ontology** to see its sources, types and how
+they link. Run `henosis init --list` for the other examples.
+
+Just looking? `henosis canvas --example cooper-basin` builds the example once into a cache
+and opens it, with nothing to set up.
 
 ## How it works
 
@@ -128,6 +132,7 @@ claude.ai custom connector): `https://oil-gas.try.henos.io/mcp`. Then ask:
 - *Which wells feed the Gidgealpa trunkline, and how are they producing?*
 - *What's within 2 km of Gidgealpa 018?*
 
+To run it locally with no project, use `henosis serve --stdio --example cooper-basin`.
 For your own project, run the engine over stdio. Your client starts it for you and nothing else needs to be
 running:
 
