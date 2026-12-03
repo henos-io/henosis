@@ -90,8 +90,8 @@ content-type = "text/markdown"
 path = "README.md"
 
 [[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
-pattern = '(src|srcset)="logo/'
-replacement = '\1="https://raw.githubusercontent.com/henos-io/henosis/main/logo/'
+pattern = '(src|srcset)="(logo|docs)/'
+replacement = '\1="https://raw.githubusercontent.com/henos-io/henosis/main/\2/'
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/henosis"]
