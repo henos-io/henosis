@@ -10,6 +10,24 @@
     "source": "github",
     "id": "1340549388"
   },
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-mark.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ],
+      "theme": "light"
+    },
+    {
+      "src": "https://raw.githubusercontent.com/henos-io/henosis/main/logo/henosis-mark-dark.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ],
+      "theme": "dark"
+    }
+  ],
   "packages": [
     {
       "registryType": "pypi",
