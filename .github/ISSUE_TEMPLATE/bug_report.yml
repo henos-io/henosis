@@ -1,0 +1,28 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Commands, a `select` expression or an MCP tool call. The bundled examples are ideal if it reproduces there.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: henosis version
+      placeholder: "output of: pip show henosis-engine | grep Version"
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Python version and MCP client (if relevant)

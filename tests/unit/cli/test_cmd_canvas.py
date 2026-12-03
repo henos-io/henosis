@@ -32,6 +32,7 @@ def test_canvas_serves_the_project_with_mcp(monkeypatch, tmp_path: Path) -> None
         "henosis.cli.cmd_canvas.threading.Thread", lambda **kw: opened.append(kw["args"][0])
     )
 
+    (tmp_path / "henosis.yaml").write_text("name: x\n")
     result = runner.invoke(app, ["canvas", "-p", str(tmp_path), "--port", "8123", "--no-open"])
 
     assert result.exit_code == 0, result.output

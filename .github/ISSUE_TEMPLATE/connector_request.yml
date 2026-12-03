@@ -1,0 +1,33 @@
+name: Connector request
+description: A system you'd like henosis to read from or write to
+labels: [connector]
+body:
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: e.g. SAP PM, Maximo, OSIsoft AF, GE Proficy, SharePoint
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: What it holds
+      multiple: true
+      options:
+        - Readings / time series (historian, SCADA)
+        - Asset register or hierarchy
+        - Maintenance (work orders, defects)
+        - Locations (GIS)
+        - Documents
+        - Somewhere to write actions back to
+  - type: textarea
+    id: access
+    attributes:
+      label: How it's accessed
+      description: REST API, database, file export, OPC UA, etc. Anything about versions or auth helps.
+  - type: textarea
+    id: use
+    attributes:
+      label: What you want to do with it
+      description: The question or decision this would answer.

@@ -14,6 +14,7 @@ import typer
 import uvicorn
 
 from henosis.canvas import router as canvas
+from henosis.cli.project_source import resolve_project
 from henosis.serving.api.app import create_app
 
 
@@ -38,6 +39,11 @@ def canvas_command(
         False, "--read-only", help="Refuse every action (for a public demo); reads still work"
     ),
     no_open: bool = typer.Option(False, "--no-open", help="Do not open the browser"),
+    example: str | None = typer.Option(
+        None,
+        "--example",
+        help="Serve a bundled example instead, built on first use (e.g. cooper-basin)",
+    ),
 ) -> None:
     """Open the Canvas workspace. The same server also answers REST at /v1 and MCP at /mcp."""
     if not canvas.available():
@@ -48,6 +54,7 @@ def canvas_command(
         )
         raise typer.Exit(1)
 
+    project = resolve_project(project, example, "canvas")
     if read_only:
         os.environ["HENOSIS_READ_ONLY"] = "1"
     url = f"http://{host}:{port}/"
