@@ -4,6 +4,12 @@
   "title": "henosis",
   "description": "Open-source context engine for physical assets: entities, readings, networks and maps for agents.",
   "version": "0.2.1",
+  "websiteUrl": "https://www.henos.io",
+  "repository": {
+    "url": "https://github.com/henos-io/henosis",
+    "source": "github",
+    "id": "1340549388"
+  },
   "packages": [
     {
       "registryType": "pypi",
