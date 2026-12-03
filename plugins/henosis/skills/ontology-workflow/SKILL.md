@@ -21,5 +21,8 @@ Run the CLI as `uvx henosis-engine@0.2.0 <command>` from the project root.
 4. `uvx henosis-engine@0.2.0 compile`, then `uvx henosis-engine@0.2.0 sync`.
 5. Ask the user to reconnect `henosis` in `/mcp`, then check the change with
    `list_types` / `get_type`.
+6. Point the user at **Ontology** in the canvas (`uvx henosis-engine@0.2.0 canvas`, then
+   `/model`) to review the result: the type map, which sources each type reads from, and
+   the source column or formula behind every field.
 
 Batch several YAML edits before a rebuild so the user only toggles the server once.
