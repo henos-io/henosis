@@ -225,3 +225,14 @@ def test_cooper_basin_select_unknown_reference_fails_once(cooper_basin_dir: Path
         pytest.raises(SelectionError, match="can't locate"),
     ):
         select_entities(engine, "entity.type == 'Well' && near(entity, 'well:nope', 5)")
+
+
+def test_cooper_basin_sources_ties_model_to_tables(cooper_basin_dir: Path) -> None:
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        well = engine.get_sources()["types"]["Well"]
+    assert well["connection"] and well["table"]
+    assert well["fields"]["identity.name"] == {"column": "name"}
+    assert "expr" in well["fields"]["identity.total_depth_m"]
+    assert well["relationships"]["feeds"]["column"]
+    assert all("connection" in o for o in well["observations"].values())
