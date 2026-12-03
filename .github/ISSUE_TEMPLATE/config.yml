@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Documentation
+    url: https://www.henos.io/docs
+    about: Guides for the ontology, connectors and MCP setup
+  - name: Report a vulnerability
+    url: https://github.com/henos-io/henosis/blob/main/SECURITY.md
+    about: Please report security issues privately, not as an issue
