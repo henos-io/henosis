@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 import cel
 from cel import Context
 
+from henosis.engine import geo
 from henosis.engine.types import (
     Entity,
     EntityFilters,
@@ -137,6 +138,24 @@ _RELATED_REF_RE = re.compile(
 def _related_names(*exprs: str | None) -> set[str]:
     """Relationships followed outbound by `related` in these CEL expressions."""
     return {m for e in exprs if e for m in _RELATED_REF_RE.findall(e)}
+
+
+_GEO_REF_RE = re.compile(r"\b(?:distance_km|near|within)\(")
+_GEO_ID_RE = re.compile(r"\b(?:distance_km|near|within)\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]")
+
+
+def _check_geo_refs(engine: HenosisEngine, *exprs: str | None) -> None:
+    """Fail once, up front, on a reference id that has no location (not once per entity)."""
+    for ref in {m for e in exprs if e for m in _GEO_ID_RE.findall(e)}:
+        try:
+            engine.get_geometry(ref)
+        except HenosisError as ex:
+            raise SelectionError(f"can't locate {ref!r}: {ex}") from ex
+
+
+def _scan_fields(*exprs: str | None) -> list[str] | None:
+    """All sourced fields (with location) when a location function is used, else the default."""
+    return ["*"] if any(e and _GEO_REF_RE.search(e) for e in exprs) else None
 
 
 def _batches(items: Iterator[Entity], size: int) -> Iterator[list[Entity]]:
@@ -266,6 +285,59 @@ def _build_functions(
         _related_cache[key] = ids
         return ids
 
+    _geom_cache: dict[str, Any] = {}
+    _geographic: dict[str, bool] = {}
+
+    def _own_geom(entity: dict[str, Any]) -> dict[str, Any] | None:
+        eid = entity["id"]
+        if eid not in _geom_cache:
+            t = entity["type"]
+            if t not in _geographic:
+                _geographic[t] = engine.is_geographic(t)
+            raw = (entity.get("spatial") or {}).get("geometry")
+            _geom_cache[eid] = geo.parse(raw) if _geographic[t] else None
+        return _geom_cache[eid]
+
+    def _ref_geom(ref_id: str) -> dict[str, Any]:
+        key = f"ref:{ref_id}"
+        if key not in _geom_cache:
+            try:
+                _geom_cache[key] = engine.get_geometry(ref_id)
+            except HenosisError as ex:
+                raise SelectionError(f"can't locate {ref_id!r}: {ex}") from ex
+        return _geom_cache[key]
+
+    def distance_km(entity: dict[str, Any], *args: Any) -> float:
+        """distance_km(entity, 'id') or distance_km(entity, lon, lat)."""
+        own = _own_geom(entity)
+        if own is None:
+            raise EntityNotFound(f"{entity['id']!r} has no geographic location")
+        if len(args) == 1 and isinstance(args[0], str):
+            return geo.geometry_distance_km(own, _ref_geom(args[0]))
+        if len(args) == 2:
+            return geo.distance_km((float(args[0]), float(args[1])), own)
+        raise SelectionError("distance_km takes (entity, 'id') or (entity, lon, lat)")
+
+    def near(entity: dict[str, Any], *args: Any) -> bool:
+        """near(entity, 'id', km) or near(entity, lon, lat, km)."""
+        if len(args) not in (2, 3):
+            raise SelectionError("near takes (entity, 'id', km) or (entity, lon, lat, km)")
+        if _own_geom(entity) is None:
+            return False
+        return distance_km(entity, *args[:-1]) <= float(args[-1])
+
+    def within(entity: dict[str, Any], *args: Any) -> bool:
+        """within(entity, 'area id') or within(entity, west, south, east, north)."""
+        own = _own_geom(entity)
+        if len(args) == 1 and isinstance(args[0], str):
+            area = _ref_geom(args[0])
+            return own is not None and geo.within_polygon(own, area)
+        if len(args) == 4:
+            return own is not None and geo.within_bbox(own, *(float(a) for a in args))
+        raise SelectionError(
+            "within takes (entity, 'area id') or (entity, west, south, east, north)"
+        )
+
     def derived(entity: dict[str, Any], prop: str) -> Any:
         key = (entity["type"], entity["id"], prop)
         if key in _derived_cache:
@@ -289,6 +361,9 @@ def _build_functions(
         "count": _windowed("count"),
         "search": search,
         "related": related,
+        "distance_km": distance_km,
+        "near": near,
+        "within": within,
     }, prefetch
 
 
@@ -390,14 +465,20 @@ def _select_ranked_in_source(
     return [e for _, e in collected[:limit]]
 
 
-def _scan(engine: HenosisEngine, type_name: str, pushdown: Any, page: int) -> Iterator[Entity]:
+def _scan(
+    engine: HenosisEngine,
+    type_name: str,
+    pushdown: Any,
+    page: int,
+    fields: list[str] | None = None,
+) -> Iterator[Entity]:
     """Every source row for a type, a page at a time, so a caller can stop as soon as it has enough.
     A type whose source can't be read yields nothing, as before."""
     offset = 0
     while True:
         try:
             items = engine.list_entities(
-                type_name, filters=pushdown, limit=page, offset=offset
+                type_name, filters=pushdown, fields=fields, limit=page, offset=offset
             ).items
         except HenosisError:
             return
@@ -460,6 +541,8 @@ def select_entities(
     functions, prefetch = _build_functions(engine)
     props = _latest_props(expression, order_by, *(project or {}).values())
     rels = _related_names(expression, order_by, *(project or {}).values())
+    fields = _scan_fields(expression, order_by, *(project or {}).values())
+    _check_geo_refs(engine, expression, order_by, *(project or {}).values())
 
     order_ref = _simple_field_ref(order_by) if order_by is not None else None
     if (
@@ -485,7 +568,7 @@ def select_entities(
     results: list[tuple[Any, Entity]] = []
     first_error: tuple[str, str] | None = None
     for type_name in types:
-        for batch in _batches(_scan(engine, type_name, pushdown, page), page):
+        for batch in _batches(_scan(engine, type_name, pushdown, page, fields), page):
             if props or rels:
                 prefetch(batch, props, rels)
             for entity in batch:
@@ -608,12 +691,16 @@ def aggregate_entities(
     functions, prefetch = _build_functions(engine)
     props = _latest_props(expression, group_by, metric)
     rels = _related_names(expression, group_by, metric)
+    fields = _scan_fields(expression, group_by, metric)
+    _check_geo_refs(engine, expression, group_by, metric)
     counts: dict[Any, int] = {}
     metrics: dict[Any, list[float]] = {}
     first_error: tuple[str, str] | None = None
     for type_name in types:
         try:
-            items = engine.list_entities(type_name, filters=pushdown, limit=limit).items
+            items = engine.list_entities(
+                type_name, filters=pushdown, fields=fields, limit=limit
+            ).items
         except HenosisError:
             continue
         if props or rels:
