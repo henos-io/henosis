@@ -23,7 +23,7 @@ from henosis.connectors import duckdb_ext, registry
 from henosis.connectors.attach_base import FileGlobAttachedConnection, sql_literal
 from henosis.connectors.duckdb_ext import AttachedConnection
 from henosis.connectors.fallback_base import FetchRequest, ViewAttachedConnection
-from henosis.engine import mapper, planner, session
+from henosis.engine import geo, mapper, planner, session
 from henosis.engine.types import (
     ActionInfo,
     ActionNotSupported,
@@ -387,6 +387,25 @@ class HenosisEngine:
         for name in derived_names:
             entity.state[name] = self._evaluate_derived_state(binding, id, name)
         return entity
+
+    def is_geographic(self, type: str) -> bool:
+        """Whether a type's geometry is in world lon/lat (not a local frame on an asset)."""
+        row = store.get_entity_spatial(self._session.con, type)
+        return row is not None and row.frame == "geographic"
+
+    def get_geometry(self, entity_id: str) -> dict[str, Any]:
+        """An entity's geographic geometry as parsed GeoJSON, resolved from its id alone."""
+        binding = store.resolve_entity_type_by_id_prefix(self._session.con, entity_id)
+        if binding is None:
+            raise TypeNotFound(f"no EntityType's id_prefix matches {entity_id!r}")
+        type_name = binding.entity_type_name
+        if not self.is_geographic(type_name) or "spatial.geometry" not in binding.column_mapping:
+            raise FieldNotSupported(f"{type_name!r} has no geographic location")
+        entity = self.get_entity(type_name, entity_id, fields=["spatial.geometry"])
+        geom = geo.parse((entity.spatial or {}).get("geometry"))
+        if geom is None:
+            raise EntityNotFound(f"{entity_id!r} has no location")
+        return geom
 
     @staticmethod
     def _resolve_sort_path(binding: PrimaryBinding, name: str) -> str | None:

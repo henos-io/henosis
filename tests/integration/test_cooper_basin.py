@@ -169,3 +169,59 @@ def test_cooper_basin_health_index_computes_from_real_data(cooper_basin_dir: Pat
     value = entity.state["health_index"]
     assert isinstance(value, float)
     assert value == value  # not NaN
+
+
+# --- Location search: near / within / distance_km in select ------------------
+
+
+def test_cooper_basin_select_near_ranks_pipelines_by_distance(cooper_basin_dir: Path) -> None:
+    from henosis.engine.selection import select_entities
+
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        hits = select_entities(
+            engine,
+            f"entity.type == 'Pipeline' && near(entity, '{ANCHOR_WELL}', 2)",
+            project={"km": f"distance_km(entity, '{ANCHOR_WELL}')"},
+            order_by="km",
+        )
+    kms = [h.computed["km"] for h in hits]
+    assert kms and kms == sorted(kms) and kms[-1] <= 2
+
+
+def test_cooper_basin_select_within_field_polygon(cooper_basin_dir: Path) -> None:
+    from henosis.engine.selection import select_entities
+
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        field_id = engine.get_relationships(ANCHOR_WELL, relationship="field").items[0].target.id
+        inside = select_entities(engine, f"entity.type == 'Well' && within(entity, '{field_id}')")
+        all_wells = select_entities(engine, "entity.type == 'Well'")
+    ids = {w.id for w in inside}
+    assert ANCHOR_WELL in ids
+    assert 0 < len(ids) < len(all_wells)
+
+
+def test_cooper_basin_select_near_skips_local_frame_geometry(cooper_basin_dir: Path) -> None:
+    from henosis.engine.selection import select_entities
+
+    _compile(cooper_basin_dir)
+    with HenosisEngine(cooper_basin_dir) as engine:
+        defects = select_entities(
+            engine, f"entity.type == 'Defect' && near(entity, '{ANCHOR_WELL}', 10000)"
+        )
+    assert defects == []
+
+
+def test_cooper_basin_select_unknown_reference_fails_once(cooper_basin_dir: Path) -> None:
+    import pytest
+
+    from henosis.engine.selection import select_entities
+    from henosis.engine.types import SelectionError
+
+    _compile(cooper_basin_dir)
+    with (
+        HenosisEngine(cooper_basin_dir) as engine,
+        pytest.raises(SelectionError, match="can't locate"),
+    ):
+        select_entities(engine, "entity.type == 'Well' && near(entity, 'well:nope', 5)")

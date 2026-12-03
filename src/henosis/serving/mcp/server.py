@@ -67,7 +67,11 @@ _INSTRUCTIONS = (
     "has_obs(entity,prop), related(entity,rel[,'inbound']), search(entity,text). "
     "related's 'inbound' counts entities pointing AT this one (e.g. "
     "size(related(entity,'subject','inbound')) flags interventions on a well) — "
-    "an outbound projection can't reach those.\n\n"
+    "an outbound projection can't reach those. "
+    "Location: near(entity,'id',km) or near(entity,lon,lat,km); "
+    "within(entity,'area id') (inside a Field/Licence polygon) or "
+    "within(entity,west,south,east,north); distance_km(entity,'id'|lon,lat) to rank "
+    "by distance — e.g. pipelines within 2 km of a well, nearest first.\n\n"
     "TO ROLL UP A SET, USE aggregate — NOT select-then-tally. For 'how many per "
     "X' or 'average/total/min/max per X' questions, aggregate(expression, "
     "group_by, metric, aggregate) groups the matched set and returns one ranked "
@@ -288,7 +292,10 @@ def create_server(
         them — use 'inbound' to count entities pointing AT this one, e.g.
         size(related(entity,'subject','inbound')) for interventions targeting a
         well), derived(entity,prop) (a derived_from state value, so you can rank
-        by a computed metric — order_by="derived(entity,'constraint_ratio')").
+        by a computed metric — order_by="derived(entity,'constraint_ratio')"),
+        near(entity,'id',km) | near(entity,lon,lat,km), within(entity,'area id') |
+        within(entity,west,south,east,north), distance_km(entity,'id') |
+        distance_km(entity,lon,lat) (km, great-circle; rank with order_by).
         Guard any observation/maybe-missing-field predicate (has_obs/has(...)).
 
         `project` = {column: cel_expr} computes a scalar per matched entity onto
