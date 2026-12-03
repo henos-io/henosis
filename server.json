@@ -3,7 +3,7 @@
   "name": "io.github.henos-io/henosis",
   "title": "henosis",
   "description": "Open-source context engine for physical assets: entities, readings, networks and maps for agents.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "websiteUrl": "https://www.henos.io",
   "repository": {
     "url": "https://github.com/henos-io/henosis",
@@ -33,7 +33,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "henosis-engine",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

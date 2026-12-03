@@ -9,19 +9,19 @@ The project's YAML files (`henosis.yaml` and the files it references, usually un
 `models/`) are the source of truth. `.henosis/` is generated output; never edit it.
 Authoring guide: https://www.henos.io/docs/ontology-and-data-sources
 
-Run the CLI as `uvx henosis-engine@0.2.1 <command>` from the project root.
+Run the CLI as `uvx henosis-engine@0.2.2 <command>` from the project root.
 
 ## Loop
 
 1. Edit the YAML.
-2. `uvx henosis-engine@0.2.1 validate` — fix every error before going on.
+2. `uvx henosis-engine@0.2.2 validate` — fix every error before going on.
 3. Ask the user to **disconnect** the `henosis` MCP server in `/mcp`. DuckDB allows one
    writer per store, and the running server holds it, so `compile` and `sync` fail with
    `ontology.duckdb is locked by another henosis process` while it is connected.
-4. `uvx henosis-engine@0.2.1 compile`, then `uvx henosis-engine@0.2.1 sync`.
+4. `uvx henosis-engine@0.2.2 compile`, then `uvx henosis-engine@0.2.2 sync`.
 5. Ask the user to reconnect `henosis` in `/mcp`, then check the change with
    `list_types` / `get_type`.
-6. Point the user at **Ontology** in the canvas (`uvx henosis-engine@0.2.1 canvas`, then
+6. Point the user at **Ontology** in the canvas (`uvx henosis-engine@0.2.2 canvas`, then
    `/model`) to review the result: the type map, which sources each type reads from, and
    the source column or formula behind every field.
 

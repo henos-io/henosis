@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.2
+
+- **MCP Registry listing** now links the website and source repository and shows the
+  henosis logo.
+
 ## 0.2.1
 
 - **Ontology page in the canvas** (`/model`, the **Ontology** link in the top bar): your
