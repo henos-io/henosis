@@ -1,9 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
+- **Ontology page in the canvas** (`/model`, the **Ontology** link in the top bar): your
+  sources with live status, a map of every type, and for a selected type each field's
+  source column or formula.
+- **`GET /v1/sources`**: where each type, field, relationship, time series and document is
+  read from (names only, never connection settings or credentials).
 - **Location search** in `select` and `aggregate`: `near(entity, 'id', km)`,
   `within(entity, 'area id')` or a bounding box, and `distance_km` to rank by distance.
+- **Run with nothing set up**: `henosis serve --example cooper-basin` (and `canvas`) builds
+  the bundled example once and reuses it. Without a project, both now explain what to do
+  instead of failing with a traceback.
+- **MCP Registry listing**: `server.json` and the `mcp-name` marker for
+  `io.github.henos-io/henosis`.
+- README rewritten, with live demos and a tour; `CONTRIBUTING.md` and issue templates added.
 
 ## 0.2.0
 
