@@ -18,6 +18,7 @@ from pathlib import Path
 import typer
 import uvicorn
 
+from henosis.cli.project_source import resolve_project
 from henosis.serving.api.app import create_app
 from henosis.serving.mcp.server import run_server
 
@@ -37,12 +38,18 @@ def serve_command(
     read_only: bool = typer.Option(
         False, "--read-only", help="Refuse every action (for a public demo); reads still work"
     ),
+    example: str | None = typer.Option(
+        None,
+        "--example",
+        help="Serve a bundled example instead, built on first use (e.g. cooper-basin)",
+    ),
 ) -> None:
     if read_only:
         os.environ["HENOSIS_READ_ONLY"] = "1"
+    if stdio and mcp:
+        raise typer.BadParameter("--stdio and --mcp are mutually exclusive")
+    project = resolve_project(project, example, "serve")
     if stdio:
-        if mcp:
-            raise typer.BadParameter("--stdio and --mcp are mutually exclusive")
         typer.echo(f"starting henosis MCP server for {project} (stdio transport)", err=True)
         run_server(project)
         return
