@@ -13,6 +13,7 @@ import re
 import uuid
 from collections.abc import Callable, Sequence
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -52,6 +53,7 @@ from henosis.engine.types import (
     HenosisError,
     NetworkGraph,
     NetworkTrace,
+    NoDataAvailable,
     Observation,
     ObservationResult,
     PropertyDetail,
@@ -351,9 +353,9 @@ class HenosisEngine:
         try:
             return self._session.con.execute(sql, list(params))
         except duckdb.Error as e:
-            raise ConnectorError(
-                self._explain_query_error(e, connection_name), cause=e
-            ) from e
+            message = self._explain_query_error(e, connection_name)
+            error_cls = NoDataAvailable if message == "No Data Available" else ConnectorError
+            raise error_cls(message, cause=e) from e
 
     @staticmethod
     def _explain_query_error(e: duckdb.Error, connection_name: str) -> str:
@@ -1224,7 +1226,8 @@ class HenosisEngine:
         sql, params = planner.build_derived_combine_query(input_values, derived["expr"])
         row = self._execute(sql, params, binding.connection_name).fetchone()
         assert row is not None
-        return row[0]
+        # All-literal inputs make DuckDB return DECIMAL, which JSON-serialises as a string.
+        return float(row[0]) if isinstance(row[0], Decimal) else row[0]
 
     def _evaluate_derived_attribute(
         self, binding: PrimaryBinding, entity_id: str, spec: dict[str, Any]
@@ -1262,7 +1265,10 @@ class HenosisEngine:
             spec["agg"],
             spec["default"],
         )
-        row = self._execute(sql, params, prop.data_source["connection"]).fetchone()
+        try:
+            row = self._execute(sql, params, prop.data_source["connection"]).fetchone()
+        except NoDataAvailable:
+            return spec["default"]
         assert row is not None
         return row[0]
 
