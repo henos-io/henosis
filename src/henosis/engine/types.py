@@ -257,6 +257,10 @@ class ConnectorError(HenosisError):
         self.cause = cause
 
 
+class NoDataAvailable(ConnectorError):
+    """A file-shaped source has no file for the requested key: no recorded data, not a fault."""
+
+
 class ActionNotSupported(HenosisError):
     """The action's bound connection type has no execute mechanism (only
     ATTACH-catalog types — sqlite/postgres/mysql — do in the prototype)."""

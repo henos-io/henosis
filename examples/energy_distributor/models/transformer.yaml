@@ -76,10 +76,10 @@ state:
           agg: regr_slope
           default: 0            # <2 points => NULL => treat as flat
       expr: >
-        100
+        GREATEST(0, 100
         - GREATEST(oil_temp_avg_7d - 55, 0) * 2.0
         - GREATEST(load_avg_7d - 85, 0) * 1.2
-        - GREATEST(temp_trend_30d, 0) * 8
+        - GREATEST(temp_trend_30d, 0) * 8)
   operational_status:
     value_type: enum
     values: [in_service, standby, maintenance, faulted, decommissioned]

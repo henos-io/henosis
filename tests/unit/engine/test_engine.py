@@ -833,6 +833,12 @@ def test_get_entity_derived_from_form_a_and_b(engine: HenosisEngine) -> None:
     assert e.state["health_index"] == pytest.approx(22.0)
 
 
+def test_get_entity_derived_form_a_missing_file_uses_default(engine: HenosisEngine) -> None:
+    # well:2 has no water_cut parquet: avg_water_cut falls back to 0; fault_count = 1.
+    e = engine.get_entity("Well", "well:2", fields=["state.health_index"])
+    assert e.state["health_index"] == pytest.approx(1.0)
+
+
 def test_get_entity_derived_from_via_table_not_implemented(engine: HenosisEngine) -> None:
     with pytest.raises(NotImplementedError):
         engine.get_entity("Well", "well:1", fields=["state.inspection_count"])
