@@ -238,6 +238,7 @@ def _property_detail(p: store.PropertyInfo) -> PropertyDetail:
         derived=p.derived_from is not None,
         derived_from=p.derived_from,
         description=p.description,
+        unique=p.unique,
     )
 
 

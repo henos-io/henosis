@@ -747,11 +747,12 @@ class PropertyInfo:
     derived_from: dict[str, Any] | None
     data_source: dict[str, Any] | None
     description: str | None = None
+    unique: bool = False
 
 
 _LIST_PROPERTIES_SELECT = """
     SELECT section, name, value_type, unit, crs, enum_values, derived_from, data_source,
-           description
+           description, unique_prop
     FROM entity_properties
 """
 
@@ -767,6 +768,7 @@ def _row_to_property_info(r: Any) -> PropertyInfo:
         derived_from=json.loads(r[6]) if r[6] is not None else None,
         data_source=json.loads(r[7]) if r[7] is not None else None,
         description=r[8],
+        unique=bool(r[9]),
     )
 
 
