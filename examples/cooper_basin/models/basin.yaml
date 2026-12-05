@@ -15,9 +15,8 @@ spatial: { geometry: polygon, crs: EPSG:4326 }
 actions:
   run_deferment_attribution:
     description: >
-      Assess how much gas the basin's producing wells are deferring because a
-      downstream segment is constrained, attributing each well's deferred volume
-      to its binding constraint. Results federate back as Well.deferred_gas.
+      Calculate how much gas each producing well is losing to downstream
+      pipeline constraints, and which constraint causes it.
     parameters:
       production_date: { type: string, required: true }
       constraint_threshold: { type: float, required: false }
@@ -26,10 +25,9 @@ actions:
       output: deferment
   schedule_maintenance:
     description: >
-      Build next period's maintenance schedule from the open work orders:
-      sequence them into a resource-levelled activity network (crew capacity +
-      network precedence), maximising production recovery, and flag the critical
-      path. Results federate back as Activity entities.
+      Schedule the open work orders: give each a crew and dates within
+      crew capacity, putting the jobs that recover the most production
+      first.
     parameters:
       schedule_start: { type: string, required: true }
       horizon_days: { type: integer, required: false }
@@ -38,9 +36,8 @@ actions:
       output: schedule
   dispatch_schedule:
     description: >
-      Commit the current maintenance schedule to the field: transition every
-      planned activity from scheduled to in_progress. Idempotent — dispatching
-      an already-committed plan is a no-op. Run schedule_maintenance first.
+      Start the current schedule: set every scheduled activity to in
+      progress. Run schedule_maintenance first.
     parameters:
       dispatched_at: { type: string, required: false }
     data_source:

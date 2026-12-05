@@ -101,6 +101,7 @@ class PropertyDetail:
     derived: bool = False
     derived_from: dict[str, Any] | None = None
     description: str | None = None
+    unique: bool = False
 
 
 @dataclass(frozen=True)

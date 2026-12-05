@@ -2,24 +2,8 @@ type: EntityType
 name: Feeder
 extends: PhysicalAsset
 description: >
-  An HV distribution feeder leaving a zone substation — the hero type, the
-  electricity analogue of cooper_basin's Pipeline. This is where the constraint
-  lives. "Behind" a feeder sits everything it serves: traverse `feeds` from it
-  to reach its distribution transformers and their connection points in one
-  move (the same trace the gas demo uses to say "this trunkline curtails these
-  wells").
-
-  Two derived ratios do the narrative work, and they bind in OPPOSITE
-  directions — the South Australian twist:
-    - utilisation_ratio: latest load_current over thermal_rating_a. Binds at
-      the evening demand peak. >= 1.0 means the conductor is at its thermal
-      limit.
-    - voltage_headroom: how far the feeder's max_voltage sits below the 253 V
-      statutory ceiling, as a fraction. Binds at MIDDAY, when rooftop-PV export
-      lifts voltage. Near 0 (or negative) means PV export is constrained.
-  A feeder can be fine on thermal loading at midday and still be constrained on
-  voltage — and constrained on thermal at 6pm. Same asset, two limits, two
-  times of day.
+  A high-voltage line leaving a zone substation that supplies distribution
+  transformers.
 identity:
   name: { type: string, required: true, unique: true }
   code: { type: string, unique: true }
@@ -31,6 +15,11 @@ identity:
     unit: A
     description: Conductor thermal current rating. utilisation_ratio is measured against this.
   installed_year: { type: integer }
+  category:
+    type: enum
+    values: [cbd, urban, rural_short, rural_long]
+    description: Reliability category the regulator sets targets by — CBD, urban, rural short or rural long.
+  customers: { type: integer, description: "Customers supplied by the feeder." }
 spatial: { geometry: linestring, crs: EPSG:4326 }
 observations:
   load_current:
@@ -121,6 +110,8 @@ data_source:
     identity.voltage_kv: voltage_kv
     identity.thermal_rating_a: thermal_rating_a
     identity.installed_year: installed_year
+    identity.category: category
+    identity.customers: customers
     spatial.geometry: geometry_json
     state.operational_status: operational_status
   relationships:

@@ -2,11 +2,7 @@ type: EntityType
 name: Outage
 extends: Event
 description: >
-  A supply interruption on a feeder — planned or unplanned. The record behind
-  the reliability numbers executives recognise: customer_minutes_lost (customers
-  affected x duration) is what rolls up into a service area's SAIDI/SAIFI
-  against its ServiceArea targets. Rank the worst events by
-  customer_minutes_lost.
+  An interruption to supply on a feeder, planned or unplanned.
 identity:
   outage_no: { type: string, required: true, unique: true }
   outage_type:

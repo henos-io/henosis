@@ -2,14 +2,8 @@ type: EntityType
 name: Defect
 extends: Event
 description: >
-  A physical defect observed on an asset — corrosion, a cracked seal, a
-  leak. Lives in the operator's inspection system; henosis routes to it
-  like any other source (no defect data is stored here). There is no
-  closed/resolved flag: a Defect record exists only while the finding is
-  live, so every Defect returned is an OPEN defect. To find assets with
-  open defects, count their `defects` relationship (e.g.
-  size(related(entity,'defects')) > 0); rank concern by `state.severity`
-  (critical > warning > info).
+  A physical defect found on a well or pipeline, such as corrosion, a crack
+  or a leak. A record exists only while the defect is open.
 identity:
   name: { type: string, required: true, description: "Short label for the defect finding." }
   defect_type:

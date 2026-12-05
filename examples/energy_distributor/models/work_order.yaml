@@ -2,14 +2,8 @@ type: EntityType
 name: WorkOrder
 extends: Event
 description: >
-  A maintenance work order raised against a network asset (a Transformer,
-  Feeder, DistributionTransformer, or ZoneSubstation), usually to remediate an
-  open Defect. Created by the
-  `raise_work_order` action's logic component, which writes a store it OWNS
-  (components/work_orders.parquet); this type federates that store back in so
-  raised orders are queryable and traversable. henosis stores nothing itself
-  (Principle I) — in this prototype the component is the source of record; in
-  production the action would route to a real EAM/CMMS via the REST connector.
+  A request to carry out maintenance work on a network asset, often to fix a
+  defect.
 identity:
   work_order: { type: string, required: true, unique: true }
   raised_at: { type: datetime, required: true }

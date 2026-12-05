@@ -2,18 +2,15 @@ type: EntityType
 name: Crew
 extends: Actor
 description: >
-  A field maintenance crew — the schedulable resource the `maintenance_schedule`
-  component levels the work-order backlog across (SCHEDULING_DEMO_SPEC.md). In
-  Primavera-P6 terms this is a resource; `jobs_per_day` is its concurrent
-  capacity, and the scheduler will never assign a crew more than that at once.
-  A static reference entity sourced from the operations roster.
+  A field maintenance crew. jobs_per_day is how many jobs it can work at
+  once.
 identity:
   crew_code: { type: string, required: true, unique: true, description: "Short unique crew code." }
   name: { type: string, required: true, description: "Human-readable crew name." }
   discipline:
     type: enum
     values: [mechanical, electrical, instrumentation, integrity]
-    description: The crew's trade — its work-breakdown grouping (P6 WBS flavour).
+    description: The crew's trade — its work-breakdown grouping.
   jobs_per_day:
     type: integer
     description: Concurrent activities this crew can run — its resource capacity.

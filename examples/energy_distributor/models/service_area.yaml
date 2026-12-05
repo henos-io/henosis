@@ -2,9 +2,8 @@ type: EntityType
 name: ServiceArea
 extends: Location
 description: >
-  A distribution network service area (region) with a boundary. The thing you
-  group and filter the map by, and where the network-performance targets live
-  (SAIDI/SAIFI) that Outage records are measured against.
+  A region of the distribution network, with its reliability (SAIDI/SAIFI)
+  targets.
 identity:
   code: { type: string, required: true, unique: true }
   name: { type: string, required: true }

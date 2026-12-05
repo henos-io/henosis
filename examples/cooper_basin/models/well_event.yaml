@@ -2,8 +2,8 @@ type: EntityType
 name: WellEvent
 extends: Event
 description: >
-  Anything that happened to a well — drilling milestones, interventions,
-  faults, status changes. Captured as an immutable record.
+  Something that happened to a well, such as a drilling milestone, an
+  intervention, a fault or a status change.
 identity:
   event_type:
     type: enum

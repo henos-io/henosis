@@ -24,6 +24,7 @@ ENTITY_TYPES = {
     "Compressor",
     "Crew",
     "Defect",
+    "Deferment",
     "Field",
     "Formation",
     "Licence",

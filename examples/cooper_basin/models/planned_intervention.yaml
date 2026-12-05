@@ -19,8 +19,7 @@ state:
     value_type: boolean
     description: >
       True when planned_end is in the past and status is neither completed nor
-      cancelled — work that should have happened but hasn't. The canonical
-      "overdue intervention" flag; prefer it over recomputing from planned_end.
+      cancelled.
 relationships:
   subject:
     target: Well

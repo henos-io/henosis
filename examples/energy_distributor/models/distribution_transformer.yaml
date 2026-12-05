@@ -2,12 +2,8 @@ type: EntityType
 name: DistributionTransformer
 extends: PhysicalAsset
 description: >
-  A pole- or pad-mounted distribution transformer — the aggregation point
-  between a feeder and the customers behind it, and a second, more LOCAL
-  constraint. Where a feeder is constrained across a whole area, an individual
-  distribution transformer can be overloaded on its own (a single hot street),
-  so it carries its own utilisation_ratio. Sits on the `feeds` supply chain
-  between Feeder and ConnectionPoint.
+  A pole- or pad-mounted transformer that steps feeder voltage down to
+  supply customers' connection points.
 identity:
   name: { type: string, required: true, unique: true }
   code: { type: string, unique: true }
@@ -34,8 +30,7 @@ state:
   utilisation_ratio:
     value_type: float
     description: >
-      Live load_kva as a fraction of rating_kva (>= 1.0 is overloaded). Flags
-      the individual street transformer that is the local bottleneck. Derived.
+      Live load_kva as a fraction of rating_kva (>= 1.0 is overloaded). Derived.
     derived_from:
       inputs:
         load_now:

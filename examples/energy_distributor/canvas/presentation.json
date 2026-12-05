@@ -1,14 +1,8 @@
 {
-  "nav": [
-    "ZoneSubstation",
-    "Transformer",
-    "Feeder",
-    "DistributionTransformer",
-    "ConnectionPoint",
-    "Defect",
-    "WorkOrder",
-    "Outage"
-  ],
+  "units": {
+    "acronyms": ["NMI", "DTx", "HV", "PV", "SAIDI", "SAIFI"]
+  },
+  "nav": ["ZoneSubstation", "Transformer", "Feeder", "DistributionTransformer", "ConnectionPoint", "Defect", "WorkOrder", "Outage"],
   "types": {
     "ZoneSubstation": {
       "symbol": "substation"
@@ -35,6 +29,28 @@
         "capacity": "identity.thermal_rating_a",
         "by": "source_substation",
         "goal": "limit"
+      }
+    },
+    "Outage": {
+      "losses": {
+        "value": "identity.customer_minutes_lost",
+        "cause": "identity.cause",
+        "at": "identity.started_at",
+        "where": "feeder",
+        "by": "area",
+        "only": {
+          "field": "identity.outage_type",
+          "values": ["unplanned"]
+        },
+        "per": {
+          "field": "identity.customers",
+          "label": "SAIDI",
+          "unit": "min",
+          "count": "identity.customers_affected",
+          "countLabel": "SAIFI",
+          "target": "identity.target_saidi_min",
+          "countTarget": "identity.target_saifi"
+        }
       }
     }
   }

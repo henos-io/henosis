@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0
+
+- **Performance page leads with losses**: what was lost, why and where, from a `losses`
+  hint on a record type: totals, a trend, a ranking by cause, and the worst assets rolled up
+  by a link. With `per`, losses are reported per customer (SAIDI and SAIFI) against targets
+  on the roll-up entity.
+- **Units from presentation hints**: a project declares its unit systems, conversions,
+  large-value steps (e.g. mboe and mmboe) and abbreviations in `presentation.json`
+  `units`. The chosen system is remembered per project.
+- **`unique` on property details** in `/v1/types`: the canvas uses it to pick each type's
+  code (UWI, NMI, work-order number).
+- **Examples**: Cooper Basin gains Deferment records with a loss history and opens in US
+  oilfield units. The energy distributor's outages are calibrated to SA Power Networks'
+  2025/26 reliability figures, with feeder categories, customer counts and targets. Type
+  and field descriptions rewritten as plain definitions.
+- **Fix**: derived values use their input defaults when an observation file is missing.
+
 ## 0.2.2
 
 - **MCP Registry listing** now links the website and source repository and shows the

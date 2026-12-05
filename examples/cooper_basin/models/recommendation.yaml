@@ -2,12 +2,8 @@ type: EntityType
 name: Recommendation
 extends: Event
 description: >
-  A recommendation an agent has made about an asset or finding: a title, a short
-  summary, a priority, the action it proposes, and a full HTML report. Written by
-  the `save_recommendation` action's component to a store it owns
-  (components/recommendations.parquet, reports in components/recommendations/);
-  this type federates it back in. A person accepts or dismisses it with
-  `review_recommendation`. henosis stores nothing itself.
+  A recommendation about an asset or defect, with a priority, a proposed
+  action and a supporting report.
 identity:
   title: { type: string, required: true, description: "One-line recommendation (what to do and why)." }
   summary: { type: string, description: "Two or three sentences a reader can act on without opening the report." }

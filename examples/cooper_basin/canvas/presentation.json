@@ -1,23 +1,47 @@
 {
-  "nav": [
-    "Well",
-    "Pipeline",
-    "Compressor",
-    "Plant",
-    "Field",
-    "Defect",
-    "WorkOrder",
-    "Activity"
-  ],
+  "units": {
+    "default": "field",
+    "systems": {
+      "field": {
+        "label": "US oilfield",
+        "convert": {
+          "kPa": ["psi", 0.1450377],
+          "metre": ["ft", 3.28084],
+          "m3/d": ["mscf/d", 0.0353147],
+          "Sm3": ["boe", 0.005885783333333333],
+          "m3/m3": ["scf/bbl", 5.614583],
+          "millimetre": ["in", 0.03937007874015748]
+        }
+      }
+    },
+    "steps": {
+      "boe": [
+        [1000, "mboe"],
+        [1000000, "mmboe"]
+      ],
+      "mscf/d": [
+        [1000, "mmscf/d"],
+        [1000000, "bcf/d"]
+      ],
+      "Sm3": [
+        [1000, "10³ Sm³"],
+        [1000000, "10⁶ Sm³"]
+      ],
+      "m3/d": [
+        [1000, "10³ m³/d"],
+        [1000000, "10⁶ m³/d"]
+      ]
+    },
+    "labels": {
+      "Sm3": "Sm³"
+    },
+    "acronyms": ["UWI", "MAWP"]
+  },
+  "nav": ["Well", "Pipeline", "Compressor", "Plant", "Field", "Defect", "WorkOrder", "Activity"],
   "types": {
     "Pipeline": {
       "status": "state.operational_status",
-      "headline": [
-        "state.constraint_ratio",
-        "identity.mawp_kpa",
-        "identity.diameter_mm",
-        "identity.installed_year"
-      ],
+      "headline": ["state.constraint_ratio", "identity.mawp_kpa", "identity.diameter_mm", "identity.installed_year"],
       "primary": "inlet_pressure",
       "limits": {
         "inlet_pressure": "identity.mawp_kpa"
@@ -47,11 +71,7 @@
     },
     "Well": {
       "status": "state.operational_status",
-      "headline": [
-        "state.health_index",
-        "identity.total_depth_m",
-        "identity.spud_date"
-      ],
+      "headline": ["state.health_index", "identity.total_depth_m", "identity.spud_date"],
       "primary": "gas_rate",
       "attention": [
         {
@@ -77,10 +97,7 @@
     },
     "Defect": {
       "status": "state.severity",
-      "headline": [
-        "identity.defect_type",
-        "identity.occurred_at"
-      ],
+      "headline": ["identity.defect_type", "identity.occurred_at"],
       "attention": [
         {
           "field": "state.severity",
@@ -94,11 +111,7 @@
     },
     "WorkOrder": {
       "status": "state.status",
-      "headline": [
-        "state.priority",
-        "identity.work_order",
-        "identity.raised_at"
-      ]
+      "headline": ["state.priority", "identity.work_order", "identity.raised_at"]
     },
     "Compressor": {
       "symbol": "compressor"
@@ -108,11 +121,17 @@
     },
     "Activity": {
       "schedule": {
-        "lanes": [
-          "crew",
-          "asset"
-        ],
+        "lanes": ["crew", "asset"],
         "emphasis": "state.is_critical"
+      }
+    },
+    "Deferment": {
+      "losses": {
+        "value": "identity.deferred_volume",
+        "cause": "identity.cause",
+        "at": "identity.started_at",
+        "where": "well",
+        "by": "field"
       }
     }
   },
@@ -120,11 +139,7 @@
     "raise_work_order": {
       "params": {
         "priority": {
-          "options": [
-            "routine",
-            "elevated",
-            "urgent"
-          ],
+          "options": ["routine", "elevated", "urgent"],
           "from": {
             "field": "state.severity",
             "map": {

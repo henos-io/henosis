@@ -2,13 +2,8 @@ type: EntityType
 name: Compressor
 extends: PhysicalAsset
 description: >
-  A field compression station. In the Cooper Basin gathering network a
-  satellite compressor sits inline between a field's well flowlines and the
-  trunkline to Moomba: the well `<Field> N Flowline`s `feed` the compressor
-  (Pipeline → Compressor), and the compressor `feeds` the `<Field> to Moomba
-  Trunkline` (Compressor → Pipeline). It is therefore a first-class node in the
-  same `feeds` flow the Schematic traces — well → flowline → compressor →
-  trunkline → plant.
+  A compressor station that boosts gas from a field's well flowlines into
+  the trunkline to the plant.
 identity:
   name: { type: string, required: true, unique: true, description: "The compression station's name." }
   station_type:
