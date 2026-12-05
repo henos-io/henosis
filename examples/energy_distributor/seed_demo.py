@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import random
 import shutil
 import sqlite3
@@ -60,8 +61,9 @@ SERVICE_AREAS = [
         "network_class": "metropolitan",
         "established_year": 1956,
         "bbox": (138.56, -34.90, 138.72, -34.80),  # (min_lon, min_lat, max_lon, max_lat)
-        "target_saidi_min": 95.0,  # avg customer minutes off-supply/yr (target)
-        "target_saifi": 1.05,  # avg interruptions/customer/yr (target)
+        "target_saidi_min": 110.0,
+        "target_saifi": 1.15,
+        "feeder_category": "urban",
         "substations": ["Enfield", "Prospect", "Parafield", "Salisbury"],
     },
     {
@@ -70,8 +72,9 @@ SERVICE_AREAS = [
         "network_class": "metropolitan",
         "established_year": 1961,
         "bbox": (138.50, -35.08, 138.70, -34.98),
-        "target_saidi_min": 98.0,
-        "target_saifi": 1.10,
+        "target_saidi_min": 110.0,
+        "target_saifi": 1.15,
+        "feeder_category": "urban",
         "substations": ["Marion", "Morphett", "Reynella", "Hallett Cove"],
     },
     {
@@ -80,8 +83,9 @@ SERVICE_AREAS = [
         "network_class": "metropolitan",
         "established_year": 1959,
         "bbox": (138.64, -34.95, 138.78, -34.85),
-        "target_saidi_min": 96.0,
-        "target_saifi": 1.05,
+        "target_saidi_min": 110.0,
+        "target_saifi": 1.15,
+        "feeder_category": "urban",
         "substations": ["Norwood", "Magill", "Campbelltown"],
     },
     {
@@ -90,8 +94,9 @@ SERVICE_AREAS = [
         "network_class": "metropolitan",
         "established_year": 1963,
         "bbox": (138.46, -34.96, 138.58, -34.86),
-        "target_saidi_min": 97.0,
-        "target_saifi": 1.08,
+        "target_saidi_min": 110.0,
+        "target_saifi": 1.15,
+        "feeder_category": "urban",
         "substations": ["Woodville", "Port Adelaide", "Henley"],
     },
     {
@@ -100,8 +105,9 @@ SERVICE_AREAS = [
         "network_class": "rural",
         "established_year": 1972,
         "bbox": (138.72, -35.02, 138.90, -34.90),
-        "target_saidi_min": 210.0,  # rural areas: longer restoration, higher target
-        "target_saifi": 2.40,
+        "target_saidi_min": 200.0,
+        "target_saifi": 1.65,
+        "feeder_category": "rural_short",
         "substations": ["Stirling", "Mount Barker", "Woodside"],
     },
     {
@@ -110,8 +116,9 @@ SERVICE_AREAS = [
         "network_class": "regional",
         "established_year": 1968,
         "bbox": (138.88, -34.62, 139.06, -34.48),
-        "target_saidi_min": 180.0,
-        "target_saifi": 2.10,
+        "target_saidi_min": 200.0,
+        "target_saifi": 1.65,
+        "feeder_category": "rural_short",
         "substations": ["Nuriootpa", "Tanunda", "Angaston"],
     },
     {
@@ -120,8 +127,9 @@ SERVICE_AREAS = [
         "network_class": "regional",
         "established_year": 1975,
         "bbox": (138.44, -35.42, 138.66, -35.28),
-        "target_saidi_min": 195.0,
-        "target_saifi": 2.25,
+        "target_saidi_min": 290.0,
+        "target_saifi": 1.75,
+        "feeder_category": "rural_long",
         "substations": ["Victor Harbor", "Goolwa", "Yankalilla"],
     },
 ]
@@ -364,6 +372,8 @@ def build_network() -> dict[str, list[dict]]:
                         "voltage_kv": rng.choice(["33", "22", "11"]),
                         "thermal_rating_a": thermal_rating_a,
                         "installed_year": rng.randint(1970, 2019),
+                        "category": area["feeder_category"],
+                        "customers": _feeder_customers(fd_id, area["feeder_category"]),
                         "geometry_json": _linestring(
                             [(s_lon, s_lat), (mid_lon, mid_lat), (end_lon, end_lat)]
                         ),
@@ -619,55 +629,93 @@ def _build_defects(rng, transformers, feeders, dtx) -> list[dict]:
     return defects
 
 
-_OUTAGE_CAUSES = [
-    "vegetation",
-    "equipment_failure",
-    "storm",
-    "third_party",
-    "planned_maintenance",
-    "animal",
+# Reliability calibrated to SA Power Networks' Annual Public Performance Report 2025/26:
+# normalised unplanned SAIDI/SAIFI by ESCOSA feeder category (Table 1) and minutes by cause
+# (weather incl. unknown 86, equipment failure 52, other 22 of ~160).
+_CATEGORY = {
+    # category: (customers per feeder, unplanned SAIFI, CAIDI minutes)
+    "cbd": ((800, 1_500), 0.08, 111),
+    "urban": ((1_800, 3_200), 0.93, 118),
+    "rural_short": ((900, 1_800), 1.29, 141),
+    "rural_long": ((300, 900), 1.87, 199),
+}
+_UNPLANNED_CAUSES = [
+    ("storm", 0.36),
+    ("vegetation", 0.12),
+    ("equipment_failure", 0.36),
+    ("third_party", 0.09),
+    ("animal", 0.07),
 ]
+_FY_START = datetime(2025, 7, 1, tzinfo=UTC)
+_FY_DAYS = 365
+
+
+def _feeder_customers(feeder_id: int, category: str) -> int:
+    lo, hi = _CATEGORY[category][0]
+    return random.Random(5_000 + feeder_id).randint(lo, hi)
+
+
+def _outage_start(rng: random.Random, cause: str) -> datetime:
+    """Weather outages cluster in winter storms and summer heat; the rest are spread evenly."""
+    while True:
+        day = rng.randrange(_FY_DAYS)
+        month = (_FY_START + timedelta(days=day)).month
+        weight = 1.0
+        if cause in ("storm", "vegetation"):
+            weight = 1.8 if month in (6, 7, 8) else 1.3 if month in (12, 1, 2) else 0.6
+        if rng.random() < weight / 1.8:
+            return _FY_START + timedelta(days=day, hours=rng.randint(0, 23), minutes=rng.choice([0, 15, 30, 45]))
 
 
 def _build_outages(rng, feeders, connection_points) -> list[dict]:
-    """Outages on feeders — the SAIDI/SAIFI story. customer_minutes_lost is the
-    number executives recognise; here it is customers_affected × duration."""
+    """A financial year of outages per feeder. Unplanned frequency and duration follow the
+    category's SAIFI and CAIDI, so each area's SAIDI lands near the published figures."""
+    rng = random.Random(632)  # own stream: the network above stays unchanged
     outages: list[dict] = []
-    n = 0
     for fd in feeders:
-        # ~35% of feeders have had a logged outage in the window.
-        if rng.random() > 0.35:
-            continue
-        for _ in range(rng.randint(1, 2)):
-            n += 1
-            cause = rng.choice(_OUTAGE_CAUSES)
-            planned = cause == "planned_maintenance"
-            customers = rng.randint(35, 900)
-            duration_min = rng.randint(20, 380)
-            status = rng.choices(["restored", "restored", "restored", "active"], k=1)[0]
-            start_day = rng.randint(1, 175)
-            start = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(
-                days=start_day, hours=rng.randint(0, 23)
-            )
-            end = start + timedelta(minutes=duration_min)
-            outages.append(
-                {
-                    "id": n,
-                    "outage_no": f"OUT-2026-{n:04d}",
-                    "outage_type": "planned" if planned else "unplanned",
-                    "cause": cause,
-                    "status": status,
-                    "started_at": start.replace(microsecond=0).isoformat(),
-                    "ended_at": None
-                    if status == "active"
-                    else end.replace(microsecond=0).isoformat(),
-                    "duration_min": duration_min,
-                    "customers_affected": customers,
-                    "customer_minutes_lost": customers * duration_min,
-                    "feeder_id": fd["id"],
-                }
-            )
-    return outages
+        _, saifi, caidi = _CATEGORY[fd["category"]]
+        customers = fd["customers"]
+        mean_share = 0.4  # an outage takes out part of the feeder after sectionalising
+        n_unplanned = _poisson(rng, saifi / mean_share)
+        events = [(rng.choices([c for c, _ in _UNPLANNED_CAUSES], [w for _, w in _UNPLANNED_CAUSES])[0], False) for _ in range(n_unplanned)]
+        events += [("planned_maintenance", True) for _ in range(_poisson(rng, 0.6))]
+        for cause, planned in events:
+            share = rng.uniform(0.03, 0.25) if planned else min(1.0, rng.expovariate(1 / mean_share))
+            affected = max(1, round(customers * share))
+            mean_min = 300 if planned else caidi * (1.25 if cause == "storm" else 0.95)
+            duration = max(4, round(rng.lognormvariate(math.log(mean_min) - 0.18, 0.6)))
+            start = _outage_start(rng, cause)
+            outages.append({"cause": cause, "planned": planned, "start": start, "duration_min": duration,
+                            "customers_affected": affected, "feeder_id": fd["id"]})
+    outages.sort(key=lambda o: o["start"])
+    rows = []
+    for n, o in enumerate(outages, start=1):
+        end = o["start"] + timedelta(minutes=o["duration_min"])
+        rows.append(
+            {
+                "id": n,
+                "outage_no": f"OUT-{o['start']:%y%m}-{n:04d}",
+                "outage_type": "planned" if o["planned"] else "unplanned",
+                "cause": o["cause"],
+                "status": "restored",
+                "started_at": o["start"].replace(microsecond=0).isoformat(),
+                "ended_at": end.replace(microsecond=0).isoformat(),
+                "duration_min": o["duration_min"],
+                "customers_affected": o["customers_affected"],
+                "customer_minutes_lost": o["customers_affected"] * o["duration_min"],
+                "feeder_id": o["feeder_id"],
+            }
+        )
+    return rows
+
+
+def _poisson(rng: random.Random, lam: float) -> int:
+    k, p, limit = 0, 1.0, math.exp(-lam)
+    while True:
+        p *= rng.random()
+        if p <= limit:
+            return k
+        k += 1
 
 
 # ---- observation generators -------------------------------------------------
