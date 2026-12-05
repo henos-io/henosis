@@ -664,7 +664,9 @@ def _outage_start(rng: random.Random, cause: str) -> datetime:
         if cause in ("storm", "vegetation"):
             weight = 1.8 if month in (6, 7, 8) else 1.3 if month in (12, 1, 2) else 0.6
         if rng.random() < weight / 1.8:
-            return _FY_START + timedelta(days=day, hours=rng.randint(0, 23), minutes=rng.choice([0, 15, 30, 45]))
+            return _FY_START + timedelta(
+                days=day, hours=rng.randint(0, 23), minutes=rng.choice([0, 15, 30, 45])
+            )
 
 
 def _build_outages(rng, feeders, connection_points) -> list[dict]:
@@ -677,16 +679,34 @@ def _build_outages(rng, feeders, connection_points) -> list[dict]:
         customers = fd["customers"]
         mean_share = 0.4  # an outage takes out part of the feeder after sectionalising
         n_unplanned = _poisson(rng, saifi / mean_share)
-        events = [(rng.choices([c for c, _ in _UNPLANNED_CAUSES], [w for _, w in _UNPLANNED_CAUSES])[0], False) for _ in range(n_unplanned)]
+        events = [
+            (
+                rng.choices([c for c, _ in _UNPLANNED_CAUSES], [w for _, w in _UNPLANNED_CAUSES])[
+                    0
+                ],
+                False,
+            )
+            for _ in range(n_unplanned)
+        ]
         events += [("planned_maintenance", True) for _ in range(_poisson(rng, 0.6))]
         for cause, planned in events:
-            share = rng.uniform(0.03, 0.25) if planned else min(1.0, rng.expovariate(1 / mean_share))
+            share = (
+                rng.uniform(0.03, 0.25) if planned else min(1.0, rng.expovariate(1 / mean_share))
+            )
             affected = max(1, round(customers * share))
             mean_min = 300 if planned else caidi * (1.25 if cause == "storm" else 0.95)
             duration = max(4, round(rng.lognormvariate(math.log(mean_min) - 0.18, 0.6)))
             start = _outage_start(rng, cause)
-            outages.append({"cause": cause, "planned": planned, "start": start, "duration_min": duration,
-                            "customers_affected": affected, "feeder_id": fd["id"]})
+            outages.append(
+                {
+                    "cause": cause,
+                    "planned": planned,
+                    "start": start,
+                    "duration_min": duration,
+                    "customers_affected": affected,
+                    "feeder_id": fd["id"],
+                }
+            )
     outages.sort(key=lambda o: o["start"])
     rows = []
     for n, o in enumerate(outages, start=1):
@@ -921,9 +941,7 @@ def _populate() -> None:
     ):
         # No cap: the store should reflect every open defect, not an arbitrary
         # slice of them.
-        defects = engine.select(
-            "entity.type == 'Defect'", order_by="occurred_at", limit=10_000
-        )
+        defects = engine.select("entity.type == 'Defect'", order_by="occurred_at", limit=10_000)
         for done, defect in enumerate(defects.items, start=1):
             step.count(done, len(defects.items), "work orders")
             engine.perform_action("raise_work_order", defect.id, {"raised_at": raised_at})
@@ -970,9 +988,7 @@ def main() -> None:
             _generate_transformer_observations(
                 duck, DATA_DIR / "observations", network["transformers"], step
             )
-            _generate_feeder_observations(
-                duck, DATA_DIR / "observations", network["feeders"], step
-            )
+            _generate_feeder_observations(duck, DATA_DIR / "observations", network["feeders"], step)
             _generate_dt_observations(
                 duck, DATA_DIR / "observations", network["distribution_transformers"], step
             )

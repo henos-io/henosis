@@ -347,13 +347,31 @@ def _build_deferments(fixtures: dict) -> list[dict]:
             at = start
             while at < end - timedelta(days=2):
                 hours = rng.uniform(48, 144)
-                events.append((well["id"], "downstream_constraint", at, hours, rate - _CHOKED_GAS_BASE + rng.uniform(-8_000, 8_000)))
+                events.append(
+                    (
+                        well["id"],
+                        "downstream_constraint",
+                        at,
+                        hours,
+                        rate - _CHOKED_GAS_BASE + rng.uniform(-8_000, 8_000),
+                    )
+                )
                 at += timedelta(hours=hours + rng.uniform(12, 72))
     decline_start = end - timedelta(days=_MOOMBA12_DECLINE_DAYS)
-    events.append((_MOOMBA12_ID, "unexplained", decline_start, _MOOMBA12_DECLINE_DAYS * 24.0, _MOOMBA12_GAS_BASE * _MOOMBA12_DECLINE_FRAC / 2))
+    events.append(
+        (
+            _MOOMBA12_ID,
+            "unexplained",
+            decline_start,
+            _MOOMBA12_DECLINE_DAYS * 24.0,
+            _MOOMBA12_GAS_BASE * _MOOMBA12_DECLINE_FRAC / 2,
+        )
+    )
 
     rows: list[dict] = []
-    for n, (well_id, cause, at, hours, rate_lost) in enumerate(sorted(events, key=lambda e: e[2]), start=1):
+    for n, (well_id, cause, at, hours, rate_lost) in enumerate(
+        sorted(events, key=lambda e: e[2]), start=1
+    ):
         finish = min(at + timedelta(hours=hours), end)
         hours = (finish - at).total_seconds() / 3600
         rows.append(
