@@ -2,12 +2,8 @@ type: EntityType
 name: ConnectionPoint
 extends: PhysicalAsset
 description: >
-  A network connection point identified by its NMI (National Metering
-  Identifier) — the leaf of the supply chain and what the network actually
-  models (not the retail customer). This is what gets COUNTED when you ask
-  "what's behind the bottleneck": how many connection points a constrained
-  feeder serves, and how much rooftop PV sits behind it. pv_capacity_kw is the
-  driver of the feeder voltage-headroom problem.
+  A customer's connection to the network, identified by its NMI (National
+  Metering Identifier).
 identity:
   name: { type: string, required: true, unique: true }
   nmi: { type: string, required: true, unique: true }

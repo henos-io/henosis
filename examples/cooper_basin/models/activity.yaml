@@ -2,17 +2,8 @@ type: EntityType
 name: Activity
 extends: Event
 description: >
-  A scheduled maintenance activity — one line of the Primavera-P6-shaped plan
-  the `maintenance_schedule` logic component builds from the open work-order
-  backlog (SCHEDULING_DEMO_SPEC.md). Each activity carries a duration, planned
-  start/finish, total float and a critical-path flag (classic CPM), a levelled
-  crew assignment, and the production recovery that drove its priority. The
-  component writes a store it OWNS (components/schedule.parquet); this type
-  federates that store back so the plan is ordinary queryable, traversable
-  data — "next week's schedule" and "what's on the critical path" become plain
-  selects. henosis stores nothing itself (Principle I); in production the
-  schedule action would route to the planning/CMMS system via the REST
-  connector, unchanged in shape.
+  A piece of maintenance work booked into the schedule: one work order on one
+  asset, assigned to a crew, with planned start and finish dates.
 identity:
   activity_id: { type: string, required: true, unique: true, description: "Unique identifier for this scheduled activity (one line of the plan)." }
   name: { type: string, description: "Short scannable activity title carried from the work order (e.g. 'Remediate corrosion — Moomba 012')." }
@@ -20,7 +11,7 @@ identity:
   planned_start: { type: datetime, required: true, description: "Planned start datetime after resource levelling (CPM early start)." }
   planned_finish: { type: datetime, required: true, description: "Planned finish datetime." }
   duration_days: { type: integer, description: "Estimated activity duration, in days." }
-  crew_name: { type: string, description: "Denormalised crew name for direct display; the crew relationship carries the actual link." }
+  crew_name: { type: string, description: "Name of the assigned crew." }
 state:
   status:
     value_type: enum
@@ -59,7 +50,7 @@ relationships:
     target: Activity
     cardinality: one
     temporal: false
-    description: The driving predecessor activity this one must follow (P6 finish-to-start); empty if none.
+    description: The driving predecessor activity this one must follow (finish-to-start); empty if none.
 data_source:
   connection: schedule_store
   table: schedule.parquet

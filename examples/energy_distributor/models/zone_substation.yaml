@@ -2,10 +2,8 @@ type: EntityType
 name: ZoneSubstation
 extends: PhysicalAsset
 description: >
-  A zone (or distribution) substation — the source node of the supply chain.
-  Steps transmission voltage down and feeds the local HV distribution network
-  over its feeders. `substation_type` is a property, not a subtype: a switching
-  yard and a zone substation are the same shape with a different role.
+  A substation that steps transmission voltage down and supplies the local
+  high-voltage feeders.
 identity:
   name: { type: string, required: true, unique: true }
   code: { type: string, unique: true }

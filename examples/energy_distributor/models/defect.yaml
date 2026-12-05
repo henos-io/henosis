@@ -2,13 +2,8 @@ type: EntityType
 name: Defect
 extends: Event
 description: >
-  A localised defect or inspection finding on a network asset. POLYMORPHIC —
-  a Transformer (a wellhead-style finding positioned on the unit's 3D model),
-  a Feeder (a line/span finding), or a DistributionTransformer. Rank concern by
-  `state.severity` (critical > warning > info) and filter open ones by
-  `state.status`. Federated source data (an inspection/EAM finding), never
-  authored in the Canvas — read-only until henosis has writeback. The
-  raise_work_order action (models/actions.yaml) closes the loop.
+  A defect found on a network asset: a transformer, a feeder or a
+  distribution transformer.
 identity:
   name: { type: string, required: true, unique: true }
   defect_type:

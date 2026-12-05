@@ -70,8 +70,8 @@ actions:
         WHERE wt.field_id = CAST({entity_raw_id} AS INTEGER)
   run_network_allocation:
     description: >
-      Multi-level production allocation across this field's producing-well
-      network, computed by the production_allocation logic component.
+      Allocate this field's metered gas level by level through its
+      producing-well network.
     parameters:
       production_date: { type: string, required: true }
     data_source:

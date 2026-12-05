@@ -2,16 +2,8 @@ type: EntityType
 name: Pipeline
 extends: PhysicalAsset
 description: >
-  A gas-gathering pipeline segment. Topology: a FLOWLINE carries a single
-  well; a TRUNKLINE aggregates many wells (via compressors) toward the plant.
-  `feeds` is a directional kind:network link (well → flowline → compressor →
-  trunkline → plant) — to find the wells behind a segment, traverse `feeds`
-  INBOUND from it and keep entity_type=='Well'. "Constrained" means a segment
-  running its `inlet_pressure` observation close to its `mawp_kpa`: near that
-  ratio it cannot accept more gas and curtails the wells upstream of it
-  (ratio = latest inlet_pressure ÷ mawp_kpa; ≥1.0 is an overpressure). A
-  trunkline is the bottleneck that curtails MANY wells; a hot flowline
-  curtails only its one well.
+  A gas pipeline segment. A flowline carries one well's gas; a trunkline
+  carries gas from many wells to the plant.
 identity:
   name: { type: string, required: true, unique: true, description: "The pipeline segment's name." }
   diameter_mm: { type: float, unit: millimetre, description: "Nominal internal diameter of the segment, in millimetres." }

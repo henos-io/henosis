@@ -3,12 +3,9 @@ type: Action
 name: raise_work_order
 label: Raise work order
 description: >
-  Raise a maintenance work order against an asset. The subject may be a Well,
-  Pipeline or Compressor (raise directly on the asset) or a Defect (raise on the
-  asset the defect sits on, remediating it). Priority defaults from a defect's
-  severity (critical→urgent, warning→elevated, info→routine) unless overridden;
-  a work order raised directly on an asset defaults to routine. Results federate
-  back as WorkOrder entities.
+  Raise a maintenance work order on an asset, or on a defect (the order then
+  targets the defect's asset). Priority follows the defect's severity unless
+  set; orders raised directly on an asset default to routine.
 subject:
   target: [Well, Pipeline, Compressor, Defect]
   required: true

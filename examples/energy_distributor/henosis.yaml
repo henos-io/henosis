@@ -5,8 +5,8 @@ description: >
   Synthetic electricity distribution network modelled on greater Adelaide /
   South Australia. Service areas contain zone substations, which feed HV
   feeders down through distribution transformers to connection points (NMIs),
-  many carrying rooftop PV. The feeder is the hero type — constrained on
-  thermal loading at the evening peak and on PV voltage rise at midday.
+  many carrying rooftop PV. Feeders are constrained on thermal loading at the
+  evening peak and on PV voltage rise at midday.
 
 connections:
   assets_db:
