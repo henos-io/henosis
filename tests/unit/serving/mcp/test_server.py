@@ -34,6 +34,7 @@ async def test_registers_the_generic_data_tools(project_dir: Path) -> None:
         "get_type",
         "get_relationships",
         "traverse",
+        "impact",
         "get_observations",
         "get_latest_observation",
         "get_entity_history",

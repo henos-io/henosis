@@ -427,6 +427,23 @@ def create_server(
             )
 
     @_profile_tool(annotations=_READ_ONLY)
+    def impact(
+        entity_id: str,
+        relationship: str,
+        ctx: Context,
+        measures: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """What-if outage over one `kind: network` relationship: which nodes lose
+        their path if `entity_id` goes out of service. Downstream nodes with no other
+        path from a source are cut off; upstream nodes with no other path to a sink
+        are stranded; `rerouted` counts the ones still served another way. `totals`
+        gives a count per entity_type and, for each property in `measures`, the sum
+        of latest values — e.g. impact(compressor_id, 'feeds', measures=['gas_rate'])
+        is the gas shut in if that compressor trips. Reads the synced graph index."""
+        with _locked_engine(ctx) as engine:
+            return handlers.impact(engine, entity_id, relationship, measures)
+
+    @_profile_tool(annotations=_READ_ONLY)
     def get_observations(
         entity_id: str,
         property: str,

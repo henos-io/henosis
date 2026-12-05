@@ -355,6 +355,33 @@ class NetworkTrace:
 
 
 @dataclass(frozen=True)
+class ImpactNode:
+    id: str
+    entity_type: str
+    side: str  # "origin" | "upstream" | "downstream"
+
+
+@dataclass(frozen=True)
+class ImpactTotal:
+    entity_type: str
+    count: int
+    sums: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class NetworkImpact:
+    """What loses its path through a network when `origin` goes out of service."""
+
+    origin: str
+    relationship: str
+    nodes: list[ImpactNode]
+    totals: list[ImpactTotal]
+    rerouted: int
+    truncated: bool = False
+    last_synced_at: datetime | None = None
+
+
+@dataclass(frozen=True)
 class GraphNode:
     id: str
     entity_type: str

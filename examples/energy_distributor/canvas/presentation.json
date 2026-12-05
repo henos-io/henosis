@@ -23,6 +23,7 @@
       "symbol": "load"
     },
     "Feeder": {
+      "trendEvents": ["Outage", "Defect"],
       "symbol": "line",
       "performance": {
         "actual": "load_current",

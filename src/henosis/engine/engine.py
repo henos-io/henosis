@@ -11,7 +11,7 @@ import json
 import operator
 import re
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -51,7 +51,10 @@ from henosis.engine.types import (
     FieldNotSupported,
     GraphNode,
     HenosisError,
+    ImpactNode,
+    ImpactTotal,
     NetworkGraph,
+    NetworkImpact,
     NetworkTrace,
     NoDataAvailable,
     Observation,
@@ -1807,6 +1810,89 @@ class HenosisEngine:
             edges=edges,
             truncated=truncated,
             last_synced_at=store.get_sync_watermark(con, origin_type, section=relationship),
+        )
+
+    def impact(
+        self,
+        start_id: str,
+        relationship: str,
+        *,
+        measures: Sequence[str] = (),
+        max_nodes: int = 500,
+    ) -> NetworkImpact:
+        """What loses its path if `start_id` goes out of service, over one network
+        relationship whose edges point along the flow. Downstream nodes with no other
+        path from a source (no inbound edge) are cut off; upstream nodes with no other
+        path to a sink (no outbound edge) are stranded. `measures` are observation
+        properties summed (latest value) per type over the origin and affected nodes."""
+        con = self._session.con
+        rows = con.execute(
+            "SELECT from_id, to_id FROM graph_edges WHERE relationship = ?", [relationship]
+        ).fetchall()
+        if not rows:
+            raise FieldNotFound(
+                f"{relationship!r} is not a synced relationship in the graph index "
+                "(run `henosis sync`)"
+            )
+        down: dict[str, set[str]] = {}
+        up: dict[str, set[str]] = {}
+        for f, t in rows:
+            down.setdefault(f, set()).add(t)
+            up.setdefault(t, set()).add(f)
+        if start_id not in down and start_id not in up:
+            raise EntityNotFound(f"{start_id!r} is not on the {relationship!r} network")
+
+        def reach(starts: Iterable[str], adj: dict[str, set[str]]) -> set[str]:
+            seen = {s for s in starts if s != start_id}
+            stack = list(seen)
+            while stack:
+                for n in adj.get(stack.pop(), ()):
+                    if n != start_id and n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+            return seen
+
+        nodes = set(down) | set(up)
+        below = reach(down.get(start_id, ()), down)
+        above = reach(up.get(start_id, ()), up)
+        served = reach((n for n in nodes if n not in up), down)
+        drained = reach((n for n in nodes if n not in down), up)
+        cut = below - served
+        stranded = above - drained - cut
+
+        affected = (
+            {start_id: "origin"}
+            | dict.fromkeys(sorted(stranded), "upstream")
+            | dict.fromkeys(sorted(cut), "downstream")
+        )
+        types = self._node_types(con, set(affected))
+        origin_type = types.get(start_id)
+        by_type: dict[str, list[str]] = {}
+        for nid in affected:
+            by_type.setdefault(types.get(nid, "Unknown"), []).append(nid)
+        sums: dict[str, dict[str, float]] = {}
+        for prop in measures:
+            for eid, obs in self.get_latest_observations(list(affected), prop).items():
+                if isinstance(obs.value, int | float) and not isinstance(obs.value, bool):
+                    per = sums.setdefault(types.get(eid, "Unknown"), {})
+                    per[prop] = per.get(prop, 0.0) + float(obs.value)
+        totals = [
+            ImpactTotal(entity_type=t, count=len(ids), sums=sums.get(t, {}))
+            for t, ids in sorted(by_type.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        ]
+        listed = list(affected.items())[:max_nodes]
+        return NetworkImpact(
+            origin=start_id,
+            relationship=relationship,
+            nodes=[ImpactNode(n, types.get(n, "Unknown"), s) for n, s in listed],
+            totals=totals,
+            rerouted=len((below & served) | (above & drained)),
+            truncated=len(affected) > max_nodes,
+            last_synced_at=(
+                store.get_sync_watermark(con, origin_type, section=relationship)
+                if origin_type
+                else None
+            ),
         )
 
     def network_graph(

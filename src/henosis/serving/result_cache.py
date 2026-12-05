@@ -41,6 +41,7 @@ CACHEABLE = frozenset(
         "get_related_ids",
         "graph_report",
         "traverse",
+        "impact",
         "network_graph",
     }
 )

@@ -1276,6 +1276,53 @@ def test_traverse_bad_direction_raises(writable_engine: HenosisEngine) -> None:
         writable_engine.traverse("field:1", "contains", direction="sideways")
 
 
+# --- impact (what-if outage over a flow network) ------------------------------
+
+_FLOW = [
+    ("well:1", "n:a"), ("n:a", "n:x"), ("n:e", "n:x"),  # only route out is via x
+    ("n:x", "n:b"), ("n:b", "n:sink1"),
+    ("well:2", "n:c"), ("n:c", "n:b"),  # b also fed another way
+    ("n:x", "n:d"), ("n:d", "n:sink2"),  # d only fed via x
+]
+
+
+def _flow_engine(engine: HenosisEngine) -> HenosisEngine:
+    engine.sync()
+    for f, t in _FLOW:
+        engine._session.con.execute(
+            "INSERT INTO graph_edges (from_id, relationship, to_id, source_id) "
+            "VALUES (?, 'flows', ?, 'db')",
+            [f, t],
+        )
+    return engine
+
+
+def test_impact_cuts_off_and_strands_only_single_path_nodes(writable_engine: HenosisEngine) -> None:
+    result = _flow_engine(writable_engine).impact("n:x", "flows")
+    sides = {n.id: n.side for n in result.nodes}
+    assert sides == {
+        "n:x": "origin",
+        "n:a": "upstream", "n:e": "upstream", "well:1": "upstream",
+        "n:d": "downstream", "n:sink2": "downstream",
+    }
+    assert result.rerouted == 2  # b and sink1 still fed from well:2
+
+
+def test_impact_sums_measures_per_type(writable_engine: HenosisEngine) -> None:
+    result = _flow_engine(writable_engine).impact("n:x", "flows", measures=["tubing_pressure"])
+    wells = next(t for t in result.totals if t.entity_type == "Well")
+    assert wells.count == 1
+    assert wells.sums == {"tubing_pressure": 55.0}  # well:1 only; well:2 is rerouted
+
+
+def test_impact_unknown_relationship_or_node_raises(writable_engine: HenosisEngine) -> None:
+    engine = _flow_engine(writable_engine)
+    with pytest.raises(FieldNotFound):
+        engine.impact("n:x", "nonexistent")
+    with pytest.raises(EntityNotFound):
+        engine.impact("n:nowhere", "flows")
+
+
 # --- network_graph (un-centred show-all — SELECTION_LANGUAGE.md follow-up) ----
 
 

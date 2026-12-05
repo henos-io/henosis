@@ -839,6 +839,95 @@
         ]
       }
     },
+    "/v1/entities/{type}/{id}/impact": {
+      "get": {
+        "description": "What is cut off if this node goes out of service. `measures` is a\ncomma-separated list of observation properties to sum over the affected nodes.",
+        "operationId": "impact_v1_entities__type___id__impact_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "title": "Type",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "relationship",
+            "required": true,
+            "schema": {
+              "title": "Relationship",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "measures",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Measures"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_nodes",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "title": "Max Nodes",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Impact V1 Entities  Type   Id  Impact Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Impact",
+        "tags": [
+          "relationships"
+        ]
+      }
+    },
     "/v1/entities/{type}/{id}/observations": {
       "get": {
         "operationId": "get_observations_v1_entities__type___id__observations_get",
