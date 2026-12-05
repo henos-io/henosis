@@ -24,6 +24,7 @@ _STATUS: dict[str, int] = {
     "FieldNotFound": 404,
     "ConnectionNotFound": 404,
     "DocumentNotFound": 404,
+    "NoDataAvailable": 404,  # the entity has no recorded readings: not a fault
     "FieldNotSupported": 400,
     "ActionNotSupported": 400,
     "ActionParameterError": 400,
