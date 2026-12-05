@@ -359,6 +359,32 @@ def traverse(
     )
 
 
+def impact(
+    engine: HenosisEngine,
+    entity_id: str,
+    relationship: str,
+    measures: list[str] | None = None,
+    max_nodes: int = 500,
+) -> dict[str, Any]:
+    """What is cut off if one network node goes out of service."""
+    def _call() -> dict[str, Any]:
+        result = engine.impact(
+            entity_id, relationship, measures=measures or (), max_nodes=max_nodes
+        )
+        return _asdict(result)
+
+    return _safe(
+        _call,
+        tool="impact",
+        args={
+            "entity_id": entity_id,
+            "relationship": relationship,
+            "measures": measures,
+            "max_nodes": max_nodes,
+        },
+    )
+
+
 def network_graph(
     engine: HenosisEngine,
     relationship: str | None = None,

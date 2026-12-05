@@ -70,6 +70,7 @@
       "symbol": "line"
     },
     "Well": {
+      "trendEvents": ["Deferment", "WellEvent", "CompletedIntervention", "Defect"],
       "status": "state.operational_status",
       "headline": ["state.health_index", "identity.total_depth_m", "identity.spud_date"],
       "primary": "gas_rate",

@@ -54,3 +54,18 @@ def traverse(
             engine, id, relationship, max_depth, max_nodes, direction, None
         )
     )
+
+
+@router.get("/{type}/{id}/impact")
+def impact(
+    type: str,
+    id: str,
+    relationship: str,
+    measures: str | None = None,
+    max_nodes: int = 500,
+    engine: HenosisEngine = Depends(get_engine),
+) -> dict[str, Any]:
+    """What is cut off if this node goes out of service. `measures` is a
+    comma-separated list of observation properties to sum over the affected nodes."""
+    measure_list = [m for m in (measures or "").split(",") if m]
+    return unwrap(handlers.impact(engine, id, relationship, measure_list, max_nodes))
