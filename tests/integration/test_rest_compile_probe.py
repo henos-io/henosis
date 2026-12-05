@@ -5,11 +5,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from _rest_project import compile_dir, page_number_block, validate, write_project
 from _rest_server import rest_server
 
 
-def test_unreachable_endpoint_surfaces_a_probe_diagnostic(tmp_path: Path) -> None:
+def test_unreachable_endpoint_surfaces_a_probe_diagnostic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # One attempt: dlt's retry backoff would spend ~15 s on a port meant to be down.
+    monkeypatch.setenv("RUNTIME__REQUEST_MAX_ATTEMPTS", "1")
     # Point at a port with nothing listening — reachability fails.
     write_project(tmp_path, "http://127.0.0.1:9", page_number_block())
     result = validate(tmp_path)

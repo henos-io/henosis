@@ -36,7 +36,8 @@ jobs:
 
       - run: uv run mypy
 
-      - run: uv run pytest -q
+      # Parallel across the runner's cores (pytest-xdist).
+      - run: uv run pytest -q -n auto
 
   # Guards the one failure the unit tests structurally cannot catch: hatch_build.py
   # ships _examples/ into the wheel, and if that stops working the package still
