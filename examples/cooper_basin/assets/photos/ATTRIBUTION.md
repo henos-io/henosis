@@ -1,6 +1,6 @@
 # Defect photos
 
-Stand-in photos for the example's defect types, from Wikimedia Commons. Each keeps its own licence (not the repository's MIT licence).
+Stand-in photos for the example's defect types, from Wikimedia Commons. Each keeps its own licence (not the repository's Apache 2.0 licence).
 
 | File | Source | Author | Licence |
 |---|---|---|---|

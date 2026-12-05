@@ -3,8 +3,8 @@ name = "henosis-engine"
 version = "0.3.0"
 dynamic = ["readme"]
 description = "An open-source context engine for physical assets."
-license = "MIT"
-license-files = ["LICENSE"]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "Chris Bouras", email = "chris.bouras@henos.io" }]
 keywords = [
     "ontology",

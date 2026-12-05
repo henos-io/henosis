@@ -45,4 +45,4 @@ Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not
 public issue.
 
 By contributing, you agree that your contributions are licensed under the
-[MIT License](LICENSE).
+[Apache License 2.0](LICENSE).
