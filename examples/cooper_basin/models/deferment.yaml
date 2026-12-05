@@ -1,0 +1,47 @@
+type: EntityType
+name: Deferment
+extends: Event
+description: >
+  A period when a well produced less gas than it could, with the cause
+  recorded.
+identity:
+  deferment_no: { type: string, required: true, unique: true }
+  cause:
+    type: enum
+    values: [downstream_constraint, compressor_trip, planned_maintenance, liquid_loading, hydrate, equipment_failure, unexplained]
+    description: >
+      Why the gas was lost — a constraint in the gathering network, a
+      compressor trip, planned work, a well problem (liquid loading, hydrate,
+      equipment failure), or not yet explained.
+  started_at: { type: datetime, required: true }
+  ended_at: { type: datetime }
+  duration_h: { type: float, unit: h }
+  rate_lost: { type: float, unit: m3/d, description: "Average gas rate lost while the event lasted." }
+  deferred_volume:
+    type: float
+    unit: Sm3
+    description: rate_lost x duration — the gas not produced over the event.
+relationships:
+  well:
+    target: Well
+    cardinality: one
+    temporal: false
+    description: The well that lost the production.
+    inverse: deferments
+data_source:
+  connection: entities_db
+  table: deferments
+  id_column: id
+  id_prefix: "deferment:"
+  columns:
+    identity.deferment_no: deferment_no
+    identity.cause: cause
+    identity.started_at: started_at
+    identity.ended_at: ended_at
+    identity.duration_h: duration_h
+    identity.rate_lost: rate_lost_m3d
+    identity.deferred_volume: deferred_volume_m3
+  relationships:
+    well:
+      column: well_id
+      id_prefix: "well:"

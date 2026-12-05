@@ -314,6 +314,64 @@ def _build_well_tests(fixtures: dict) -> list[dict]:
     return tests
 
 
+# Loss accounting: (cause, events per well over the window, hours range, share of rate lost).
+_DEFERMENT_CAUSES = [
+    ("compressor_trip", 0.8, (2, 14), 1.0),
+    ("planned_maintenance", 0.35, (12, 60), 1.0),
+    ("liquid_loading", 0.5, (24, 120), 0.35),
+    ("hydrate", 0.25, (4, 20), 0.8),
+    ("equipment_failure", 0.3, (8, 72), 1.0),
+]
+
+
+def _build_deferments(fixtures: dict) -> list[dict]:
+    """Deferment events over the observation window. The choked wells carry a
+    recurring downstream_constraint loss; Moomba 12's recent decline is booked
+    as unexplained, so the loss screen points at the same story as its trend."""
+    rng = random.Random(77)
+    end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+    start = end - timedelta(days=OBSERVATION_DAYS)
+    producing = [w for w in fixtures["wells"] if w.get("status_code") in _PRODUCING_STATUS_CODES]
+    events: list[tuple[object, str, datetime, float, float]] = []
+    for well in producing:
+        choked = well["id"] in CHOKED_WELL_IDS
+        rate = _CHOKED_GAS_BASE * 1.42 if choked else _NORMAL_GAS_BASE * 1.02
+        for cause, per_well, (h_lo, h_hi), share in _DEFERMENT_CAUSES:
+            n = int(per_well) + (1 if rng.random() < per_well % 1 else 0)
+            for _ in range(n):
+                hours = rng.uniform(h_lo, h_hi)
+                at = start + timedelta(hours=rng.uniform(0, OBSERVATION_DAYS * 24 - hours))
+                events.append((well["id"], cause, at, hours, rate * share * rng.uniform(0.7, 1.0)))
+        if choked:
+            # The constraint binds most weeks: back-to-back multi-day curtailments.
+            at = start
+            while at < end - timedelta(days=2):
+                hours = rng.uniform(48, 144)
+                events.append((well["id"], "downstream_constraint", at, hours, rate - _CHOKED_GAS_BASE + rng.uniform(-8_000, 8_000)))
+                at += timedelta(hours=hours + rng.uniform(12, 72))
+    decline_start = end - timedelta(days=_MOOMBA12_DECLINE_DAYS)
+    events.append((_MOOMBA12_ID, "unexplained", decline_start, _MOOMBA12_DECLINE_DAYS * 24.0, _MOOMBA12_GAS_BASE * _MOOMBA12_DECLINE_FRAC / 2))
+
+    rows: list[dict] = []
+    for n, (well_id, cause, at, hours, rate_lost) in enumerate(sorted(events, key=lambda e: e[2]), start=1):
+        finish = min(at + timedelta(hours=hours), end)
+        hours = (finish - at).total_seconds() / 3600
+        rows.append(
+            {
+                "id": n,
+                "deferment_no": f"DEF-{n:05d}",
+                "well_id": str(well_id),
+                "cause": cause,
+                "started_at": at.replace(microsecond=0).isoformat(),
+                "ended_at": None if finish >= end else finish.replace(microsecond=0).isoformat(),
+                "duration_h": round(hours, 1),
+                "rate_lost_m3d": round(rate_lost, 1),
+                "deferred_volume_m3": round(rate_lost * hours / 24, 1),
+            }
+        )
+    return rows
+
+
 def _write_empty_deferment_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/deferment.parquet with the schema the
     deferment_attribution component writes (DEMO_SPEC.md §5.1). This lets
@@ -547,6 +605,7 @@ def main() -> None:
             for done, (table_name, rows) in enumerate(fixtures.items(), start=1):
                 step.count(done, len(fixtures), table_name)
                 _create_and_insert(sqlite_con, table_name, rows)
+            _create_and_insert(sqlite_con, "deferments", _build_deferments(fixtures))
             _create_allocation_tables(sqlite_con, fixtures)
             sqlite_con.commit()
         finally:
