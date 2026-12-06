@@ -30,7 +30,10 @@
   gain derived figures (30-day production and deferral, 7-day peaks, open defects, outages
   and customer minutes lost). A `figures` hint orders them on the entity page.
 - **Canvas Overview**: leads with the flagged assets and what they put at risk (impact
-  hints summed), problem cards from `reason`/`impact`, and every type as one row of counts.
+  hints summed), then each asset type as a bar split by status and records by what is still
+  open; an `overview.next` hint leads instead with the next hours of a scheduled type's
+  flagged lanes (the fleet's flights). Problems draw their `cause` hint, a path of linked
+  record types (system, part, defect, work order), as linked steps with their status.
 - **Canvas Timeline**: chosen entities on one time axis, their readings and linked records
   as lanes, opened from any entity page; click a record to see what it links to.
 - **Entity pickers in action forms**: a `pick` hint on an action parameter fills it by
