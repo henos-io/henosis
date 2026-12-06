@@ -22,7 +22,7 @@ observations:
     value_type: string
     description: operational, degraded or failed, as last assessed.
     data_source:
-      connection: availability_store
+      connection: availability_model
       table: system_status.parquet
       entity_id_column: entity_id
       timestamp_column: assessed_at
@@ -53,7 +53,7 @@ relationships:
     kind: network
     inverse: system
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: aircraft_systems
   id_column: id
   id_prefix: "system:"

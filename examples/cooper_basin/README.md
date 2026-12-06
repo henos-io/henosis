@@ -105,10 +105,10 @@ Wells carry nine time-series properties (`gas_rate`, `water_cut`,
 
 **Four source systems**, none of them henosis:
 
-- `entities_db` — `data/entities.db`, SQLite: the asset registry.
-- `scada` — `data/observations/`, Parquet: the historian.
-- `doc_store` — `data/documents/`, files: a 3D wellhead model.
-- `deferment_store` / `work_order_store` / `schedule_store` —
+- `asset_register` — `data/entities.db`, SQLite: the asset registry.
+- `scada_historian` — `data/observations/`, Parquet: the historian.
+- `document_library` — `data/documents/`, files: a 3D wellhead model.
+- `deferment_model` / `cmms` / `maintenance_planner` —
   `components/*.parquet`, owned by the logic components, federated back in.
 
 **Five actions**, covering both routed-write forms:
@@ -118,7 +118,7 @@ Wells carry nine time-series properties (`gas_rate`, `water_cut`,
 | `run_deferment_attribution` | `Basin` | component |
 | `schedule_maintenance` | `Basin` | component |
 | `dispatch_schedule` | `Basin` | component |
-| `run_production_allocation` | `Field` | `execute` — SQL against `entities_db` |
+| `run_production_allocation` | `Field` | `execute` — SQL against `asset_register` |
 | `raise_work_order` | `Well` · `Pipeline` · `Compressor` · `Defect` | component |
 
 The `execute` form routes SQL to the source system. The `component` form calls

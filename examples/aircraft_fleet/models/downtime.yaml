@@ -32,7 +32,7 @@ relationships:
     temporal: false
     description: The defect that took the aircraft out of service.
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: downtime_live
   id_column: id
   id_prefix: "downtime:"

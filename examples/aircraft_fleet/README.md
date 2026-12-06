@@ -294,20 +294,20 @@ zone at a time.
 
 **Sources:**
 
-- `mro_db`: `data/mro.db`, SQLite. The maintenance and operations system,
+- `mro_system`: `data/mro.db`, SQLite. The maintenance and operations system,
   with live views for flight status, checks and downtime.
-- `adsb`: `data/adsb_feed.parquet`, a `replay` stream. The recorded
+- `adsb_feed`: `data/adsb_feed.parquet`, a `replay` stream. The recorded
   transponder feed: one message per report on `adsb/<registration>`, carrying
   position, track, ground speed and altitude (each observation picks its
   `field`). Swap it for an `mqtt` connection to use a live feed; the
   observations don't change.
-- `work_order_store`: `components/work_orders.parquet`, owned by
+- `cmms`: `components/work_orders.parquet`, owned by
   `work_order_dispatch`. Completed orders carry labour and parts cost, read
   back as the aircraft's `maintenance_cost` observation.
-- `availability_store`: `components/availability.parquet` and
+- `availability_model`: `components/availability.parquet` and
   `system_status.parquet`, owned by `availability_assessment`.
-- `recovery_store`: `components/recovery.parquet`, owned by `disruption_recovery`.
-- `doc_store`: `data/documents/`, the generated aircraft models, one file per aircraft
+- `ops_control`: `components/recovery.parquet`, owned by `disruption_recovery`.
+- `technical_library`: `data/documents/`, the generated aircraft models, one file per aircraft
   (`models/{entity_id}.glb`) so each shows its own type.
 
 **Seven actions:** `assess_availability` (on an aircraft), `raise_work_order`

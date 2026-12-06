@@ -40,7 +40,7 @@ relationships:
     temporal: false
     description: Where the replacement aircraft is ferried from, when it isn't already there.
 data_source:
-  connection: recovery_store
+  connection: ops_control
   table: recovery.parquet
   id_column: id
   id_prefix: "recovery:"

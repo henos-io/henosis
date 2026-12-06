@@ -49,7 +49,7 @@ parameters:
     required: true
     description: Registration of the aircraft taking the flights, e.g. VH-FVO.
 data_source:
-  connection: mro_db
+  connection: mro_system
   execute: >
     UPDATE mro_db.flights SET aircraft_id = {to_aircraft}
     WHERE aircraft_id = {subject_raw_id}
@@ -76,7 +76,7 @@ parameters:
     required: true
     description: Employee number of the crew member taking the flights, e.g. C1043.
 data_source:
-  connection: mro_db
+  connection: mro_system
   execute: >
     UPDATE mro_db.flight_crew SET crew_id = {with_crew}
     WHERE crew_id = {subject_raw_id}
@@ -100,7 +100,7 @@ parameters:
     required: true
     description: Registration of the aircraft taking the flight, e.g. VH-FVO.
 data_source:
-  connection: mro_db
+  connection: mro_system
   execute: >
     UPDATE mro_db.flights SET aircraft_id = {to_aircraft} WHERE id = {subject_raw_id}
 ---
@@ -120,7 +120,7 @@ parameters:
     required: true
     description: Employee number of the crew member taking the seat, e.g. C1087.
 data_source:
-  connection: mro_db
+  connection: mro_system
   execute: >
     UPDATE mro_db.flight_crew SET crew_id = {with_crew}
     WHERE flight_id = {subject_raw_id}

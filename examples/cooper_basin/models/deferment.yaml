@@ -29,7 +29,7 @@ relationships:
     description: The well that lost the production.
     inverse: deferments
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: deferments
   id_column: id
   id_prefix: "deferment:"

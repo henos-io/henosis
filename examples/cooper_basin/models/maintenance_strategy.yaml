@@ -18,7 +18,7 @@ identity:
     description: Unit for interval_value — calendar days/months/years, or accumulated runtime hours.
   duration_estimate_hours: { type: float, description: "Estimated time to perform the activity, in hours." }
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: maintenance_strategies
   id_column: id
   id_prefix: "strategy:"

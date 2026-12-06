@@ -9,22 +9,22 @@ description: >
   rolled up from their condition, open defects and deferrals.
 
 connections:
-  mro_db:
+  mro_system:
     type: sqlite
     path: data/mro.db
-  adsb:
+  adsb_feed:
     type: replay
     path: data/adsb_feed.parquet
-  doc_store:
+  technical_library:
     type: file
     path: data/documents/
-  work_order_store:
+  cmms:
     type: parquet_directory
     path: components/
-  availability_store:
+  availability_model:
     type: parquet_directory
     path: components/
-  recovery_store:
+  ops_control:
     type: parquet_directory
     path: components/
 

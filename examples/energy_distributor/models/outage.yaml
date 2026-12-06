@@ -30,7 +30,7 @@ relationships:
     temporal: false
     inverse: outages
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: outages
   id_column: id
   id_prefix: "outage:"

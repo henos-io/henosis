@@ -37,7 +37,7 @@ parameters:
   report_html: { type: string, required: false }
   author: { type: string, required: false }
 data_source:
-  component: recommendation_store
+  component: recommendation_log
   output: recommendations
 ---
 type: Action
@@ -52,5 +52,5 @@ subject:
 parameters:
   status: { type: string, required: true }
 data_source:
-  component: recommendation_store
+  component: recommendation_log
   output: recommendations

@@ -39,7 +39,7 @@ observations:
     unit: m3/d
     description: Gas flow through the segment, m³/day at standard conditions.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -48,7 +48,7 @@ observations:
     unit: kPa
     description: Pressure at the segment inlet, in kPa; compared against mawp_kpa to gauge constraint.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -102,7 +102,7 @@ state:
           default: 0
       expr: n
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: pipelines
   id_column: id
   id_prefix: "pipeline:"

@@ -35,7 +35,7 @@
     "labels": {
       "Sm3": "Sm³"
     },
-    "acronyms": ["UWI", "MAWP"]
+    "acronyms": ["SCADA", "CMMS", "UWI", "MAWP"]
   },
   "nav": ["Well", "Pipeline", "Compressor", "Plant", "Field", "Defect", "WorkOrder", "Activity"],
   "types": {

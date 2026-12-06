@@ -108,10 +108,10 @@ what those transforms are for: the source system does not have to change.
 
 **Four source systems:**
 
-- `assets_db` — `data/assets.db`, SQLite: the asset register.
-- `scada` — `data/observations/`, Parquet: the SCADA/AMI historian.
-- `doc_store` — `data/documents/`, files: 3D substation and transformer models.
-- `work_order_store` — `components/work_orders.parquet`, owned by the
+- `network_gis` — `data/assets.db`, SQLite: the asset register.
+- `scada_historian` — `data/observations/`, Parquet: the SCADA/AMI historian.
+- `document_library` — `data/documents/`, files: 3D substation and transformer models.
+- `cmms` — `components/work_orders.parquet`, owned by the
   `work_order_dispatch` component.
 
 **One action.** `raise_work_order` takes a `Transformer`, `Feeder`,

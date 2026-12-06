@@ -24,7 +24,7 @@ relationships:
     cardinality: one
     temporal: false
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: crew_live
   id_column: id
   id_prefix: "crew:"

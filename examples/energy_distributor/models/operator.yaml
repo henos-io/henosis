@@ -9,7 +9,7 @@ identity:
     type: enum
     values: [dnsp, tnsp, retailer]
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: operators
   id_column: id
   id_prefix: "operator:"

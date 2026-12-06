@@ -70,7 +70,7 @@ relationships:
     inverse: flights
     description: The crew rostered on the flight.
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: flights_live
   id_column: id
   id_prefix: "flight:"

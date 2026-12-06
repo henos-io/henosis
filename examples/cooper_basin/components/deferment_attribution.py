@@ -14,7 +14,7 @@ the physical network *and* per-well production math. The component:
 
 It reads everything through the read-only engine handle (`traverse`,
 `get_entity`, `get_latest_observation`) and writes the result to a store it
-OWNS (`deferment.parquet`), which the `deferment_store` connection federates
+OWNS (`deferment.parquet`), which the `deferment_model` connection federates
 back in as `Well.deferred_gas`. henosis stores nothing itself (Principle I).
 
 The network-solver app in DEMO_SPEC.md §6 is this same shape — traverse →
@@ -107,7 +107,7 @@ class DefermentAttribution:
                     {
                         "production_date": production_date,
                         # Raw id as TEXT — well ids are identifiers, not ints
-                        # (well:moomba-12), and the deferment_store federation
+                        # (well:moomba-12), and the deferment_model federation
                         # joins Well.deferred_gas on this raw `well_id` column
                         # (well.yaml). A numeric cast makes the column mixed-type.
                         "well_id": raw_id,

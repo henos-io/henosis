@@ -34,7 +34,7 @@ documents:
     media_type: application/pdf
     cardinality: one
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: completed_interventions
   id_column: id
   id_prefix: "completed:"

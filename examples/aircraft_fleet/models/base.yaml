@@ -16,7 +16,7 @@ identity:
     description: Has a ground power unit for starting engines without the APU.
 spatial: { geometry: point, crs: EPSG:4326 }
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: bases
   id_column: id
   id_prefix: "base:"

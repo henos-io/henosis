@@ -19,7 +19,7 @@ observations:
     unit: degC
     description: Top-oil temperature.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -28,7 +28,7 @@ observations:
     unit: degC
     description: Hot-spot winding temperature (calculated).
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -38,7 +38,7 @@ observations:
     range: [0, 130]
     description: Loading as a percentage of nameplate rating.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -47,7 +47,7 @@ observations:
     unit: MVA
     description: Apparent power through the transformer.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -127,10 +127,10 @@ documents:
     media_type: model/gltf-binary
     cardinality: one
     data_source:
-      connection: doc_store
+      connection: document_library
       path_template: "models/transformer.glb"
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: transformers
   id_column: id
   id_prefix: "transformer:"

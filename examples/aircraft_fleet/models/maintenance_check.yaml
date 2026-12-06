@@ -23,7 +23,7 @@ relationships:
     cardinality: one
     temporal: false
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: checks_live
   id_column: id
   id_prefix: "check:"

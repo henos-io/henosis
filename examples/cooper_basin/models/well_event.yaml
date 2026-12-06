@@ -22,7 +22,7 @@ relationships:
     description: The well this event happened to.
     inverse: well_events
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: well_events
   id_column: id
   id_prefix: "event:"

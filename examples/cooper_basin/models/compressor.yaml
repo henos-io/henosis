@@ -40,7 +40,7 @@ observations:
     unit: kPa
     description: Gas pressure at the compressor discharge, in kPa.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -49,7 +49,7 @@ observations:
     unit: m3/d
     description: Gas throughput handled by the station, m³/day at standard conditions.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -75,7 +75,7 @@ state:
         v: { observation: discharge_pressure, agg: latest, default: 0 }
       expr: v
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: compressors
   id_column: id
   id_prefix: "compressor:"

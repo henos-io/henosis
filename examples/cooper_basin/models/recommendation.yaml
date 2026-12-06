@@ -31,10 +31,10 @@ documents:
     media_type: text/html
     cardinality: one
     data_source:
-      connection: recommendation_docs
+      connection: recommendation_reports
       path_template: "recommendations/{entity_id}.html"
 data_source:
-  connection: recommendation_store
+  connection: recommendation_log
   table: recommendations.parquet
   id_column: id
   id_prefix: "recommendation:"

@@ -32,7 +32,7 @@ observations:
     unit: m3/d
     description: Metered gas at the field inlet meter.
     data_source:
-      connection: entities_db
+      connection: asset_register
       table: field_meter
       entity_id_column: field_id
       timestamp_column: t
@@ -52,7 +52,7 @@ actions:
         agg: avg
         default: 0
     data_source:
-      connection: entities_db
+      connection: asset_register
       execute: >
         INSERT INTO entities_db.allocated_production
           (field_id, well_id, production_date, measured_gas_m3,
@@ -78,7 +78,7 @@ actions:
       component: production_allocation
       output: network_allocation
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: fields
   id_column: id
   id_prefix: "field:"

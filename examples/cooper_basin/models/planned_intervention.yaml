@@ -32,7 +32,7 @@ relationships:
     temporal: false
     description: The maintenance strategy (policy) this intervention follows.
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: planned_interventions
   id_column: id
   id_prefix: "planned:"

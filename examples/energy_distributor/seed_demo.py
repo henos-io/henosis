@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Generates data/assets.db (SQLite) and data/observations/*.parquet for the
 energy_distributor demo — the stand-in "existing systems" (an asset register
-and a SCADA/AMI historian) that henosis.yaml's `assets_db` and `scada`
+and a SCADA/AMI historian) that henosis.yaml's `network_gis` and `scada_historian`
 connections point at.
 
 The network is built programmatically from a deterministic RNG as a connected
@@ -890,7 +890,7 @@ def _strip_private(rows: list[dict]) -> list[dict]:
 def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/work_orders.parquet with the schema the
     work_order_dispatch component writes. Lets the WorkOrder EntityType's
-    `work_order_store` binding resolve at compile time before any work order
+    `cmms` binding resolve at compile time before any work order
     has been raised; the first raise_work_order accumulates real rows into it
     atomically."""
     path = HERE / "components" / "work_orders.parquet"
