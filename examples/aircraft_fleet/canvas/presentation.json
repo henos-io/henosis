@@ -142,7 +142,35 @@
         "target": 0.85,
         "label": "available"
       },
-      "reason": "state.availability_reason"
+      "reason": "state.availability_reason",
+      "impact": [
+        "state.flights_at_risk",
+        "state.passengers_at_risk",
+        "state.connections_at_risk"
+      ],
+      "identity": [
+        {
+          "label": "Airframe",
+          "fields": [
+            "identity.registration",
+            "identity.serial_number",
+            "identity.aircraft_type",
+            "identity.seats",
+            "identity.entered_service"
+          ]
+        },
+        {
+          "label": "Assignment",
+          "fields": [
+            "identity.role",
+            "home_base",
+            "located_at",
+            "current_flight",
+            "identity.planned_daily_hours",
+            "state.grounding_cause"
+          ]
+        }
+      ]
     },
     "AircraftSystem": {
       "symbol": "module",
@@ -254,9 +282,7 @@
         "state.risk",
         "identity.aircraft_back_at",
         "identity.passengers",
-        "identity.connecting_passengers",
-        "identity.delay_minutes",
-        "identity.delay_cause"
+        "identity.connecting_passengers"
       ],
       "schedule": {
         "start": "identity.departure",
@@ -303,6 +329,36 @@
       },
       "open": [
         "at_risk"
+      ],
+      "impact": [
+        "identity.passengers",
+        "identity.connecting_passengers"
+      ],
+      "identity": [
+        {
+          "label": "Schedule",
+          "fields": [
+            "identity.flight_no",
+            "origin",
+            "destination",
+            "identity.scheduled_departure",
+            "identity.departure",
+            "identity.arrival",
+            "identity.block_hours"
+          ]
+        },
+        {
+          "label": "Operation",
+          "fields": [
+            "aircraft",
+            "aircraft_at",
+            "state.risk",
+            "identity.aircraft_back_at",
+            "identity.delay_minutes",
+            "identity.delay_code",
+            "identity.delay_cause"
+          ]
+        }
       ]
     },
     "MaintenanceCheck": {
