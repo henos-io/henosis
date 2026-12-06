@@ -211,6 +211,7 @@
       "network": "entity"
     },
     "Component": {
+      "short": "identity.abbreviation",
       "symbol": "part",
       "status": "state.condition",
       "headline": [

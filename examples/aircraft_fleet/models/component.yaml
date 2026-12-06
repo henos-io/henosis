@@ -6,6 +6,7 @@ description: >
   pump, radio or actuator. Positioned in the aircraft's own frame.
 identity:
   name: { type: string, required: true }
+  abbreviation: { type: string, description: "The short name engineers use, e.g. ADC 2; empty when there is no standard one." }
   part_number: { type: string }
   serial_no: { type: string, unique: true }
   zone:
@@ -80,6 +81,7 @@ data_source:
   id_prefix: "component:"
   columns:
     identity.name: name
+    identity.abbreviation: abbreviation
     identity.part_number: part_number
     identity.serial_no: serial_no
     identity.zone: zone
