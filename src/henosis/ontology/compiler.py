@@ -185,6 +185,7 @@ def _compile_state_properties(con, et: EntityType) -> int:
                 section="state",
                 name=prop_name,
                 value_type=prop.value_type.value,
+                unit=prop.unit,
                 enum_values=prop.values,
                 derived_from=derived_from,
                 description=prop.description,

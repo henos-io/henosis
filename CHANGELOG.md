@@ -22,6 +22,13 @@
   hint shows a likely fix in its own card under the reason, from a field or from the
   latest record of a plan type that links to the entity, with links to what it names and
   its action pre-filled. An `open` hint says which statuses count as open work.
+- **State units**: a `state` property can declare `unit:`, so a derived figure such as a
+  30-day average gas rate shows and converts like the observation it comes from.
+- **Fix**: a `derived_from` input over related entities counted nothing when the related
+  type's link column holds the full id (no `id_prefix` on the binding).
+- **Key figures**: wells, pipelines, compressors, feeders and transformers in the examples
+  gain derived figures (30-day production and deferral, 7-day peaks, open defects, outages
+  and customer minutes lost). A `figures` hint orders them on the entity page.
 - **Entity pickers in action forms**: a `pick` hint on an action parameter fills it by
   choosing an entity (filtered by an expression) instead of typing an id.
 - **Streaming observations**: an observation bound with `topic_template` reads from a live

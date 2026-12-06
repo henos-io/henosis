@@ -558,6 +558,7 @@ class DerivedFrom(HenosisModel):
 class StateProperty(HenosisModel):
     value_type: StateValueType
     values: list[str] | None = None
+    unit: str | None = None
     description: str | None = None
     derived_from: DerivedFrom | None = None
 

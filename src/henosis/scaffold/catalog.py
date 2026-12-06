@@ -85,7 +85,7 @@ AIRCRAFT_FLEET = Example(
     slug="aircraft-fleet",
     directory="aircraft_fleet",
     title="Aircraft fleet — regional turboprop availability",
-    summary="9 entity types · aircraft, systems, components · availability + live flights demo",
+    summary="11 entity types · aircraft, flights, crew · availability + disruption recovery demo",
     include=(
         "README.md",
         "henosis.yaml",
@@ -94,6 +94,7 @@ AIRCRAFT_FLEET = Example(
         "components/*.py",
         "seed_demo.py",
         "glb_gen.py",
+        "glb_jet.py",
     ),
     seed_script="seed_demo.py",
     docs=("README.md",),
