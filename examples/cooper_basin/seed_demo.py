@@ -542,6 +542,65 @@ def _sync() -> None:
         sync_command(project=HERE, max_rows=None)
 
 
+def _example_recommendation(engine) -> None:
+    """One recommendation about the basin's biggest deferment, written from the data as an agent
+    would, so the Recommendations page has something to review."""
+    import html
+
+    worst, worst_loss = None, 0.0
+    for w in engine.list_entities("Well", limit=5000).items:
+        try:
+            value = engine.get_latest_observation(w.id, "deferred_gas").value
+        except Exception:  # noqa: BLE001 — a well with no deferment
+            continue
+        if isinstance(value, (int, float)) and value > worst_loss:
+            worst, worst_loss = w, float(value)
+    if worst is None:
+        return
+    name = worst.identity.get("name") or worst.id
+    findings = [
+        r.target
+        for r in engine.get_relationships(worst.id, "defects").items
+        if r.target.state.get("severity") in {"critical", "warning"}
+    ]
+    items = "".join(
+        f"<li><b>{html.escape(str(d.identity.get('name') or d.id))}</b> "
+        f"({html.escape(str(d.state.get('severity')))})</li>"
+        for d in findings
+    )
+    report = (
+        '<article style="font-family:system-ui,sans-serif;line-height:1.5;max-width:46rem">'
+        '<h2 style="font-size:1.1rem;margin:0 0 .5rem">'
+        f"Recover the deferred gas at {html.escape(name)}</h2>"
+        f"<p>{html.escape(name)} is the largest single source of deferred gas in the basin, at "
+        f"<b>{worst_loss:,.0f} m&sup3;/d</b>. It is curtailed by a constraint downstream, so the "
+        "network has to be relieved for the well to recover.</p>"
+        + (
+            f"<p>It also has open findings that need a shut-in to fix:</p><ul>{items}</ul>"
+            if items
+            else ""
+        )
+        + "<h3 style='font-size:1rem;margin:1rem 0 .25rem'>Recommendation</h3>"
+        "<p>Raise a work order for the open findings and schedule it inside the window when the "
+        "downstream constraint is relieved, so the well is shut in once, not twice.</p></article>"
+    )
+    engine.perform_action(
+        "save_recommendation",
+        worst.id,
+        {
+            "title": f"Recover {name}'s deferred gas: relieve the constraint and fix its "
+            "findings in one shut-in",
+            "summary": f"{name} is the basin's largest deferment ({worst_loss:,.0f} m³/d). "
+            "Clear the "
+            "downstream constraint and repair its open findings in the same shut-in.",
+            "priority": "urgent" if findings else "elevated",
+            "proposed_action": "raise_work_order",
+            "report_html": report,
+            "author": "henosis agent",
+        },
+    )
+
+
 def _populate() -> None:
     """Run the actions that fill the component-owned stores.
 
@@ -558,6 +617,7 @@ def _populate() -> None:
     sys.path.insert(0, str(HERE))
     from components.deferment_attribution import DefermentAttribution
     from components.maintenance_schedule import MaintenanceSchedule
+    from components.recommendation_store import RecommendationStore
     from components.schedule_dispatch import ScheduleDispatch
     from components.work_order_dispatch import WorkOrderDispatch
 
@@ -565,6 +625,7 @@ def _populate() -> None:
     register_component("work_order_dispatch", WorkOrderDispatch)
     register_component("maintenance_schedule", MaintenanceSchedule)
     register_component("schedule_dispatch", ScheduleDispatch)
+    register_component("recommendation_log", RecommendationStore)
 
     today = date.today()
     # Next Monday, so the plan lands inside the Canvas schedule's default window.
@@ -593,6 +654,9 @@ def _populate() -> None:
         schedule = engine.perform_action(
             "schedule_maintenance", basin.id, {"schedule_start": schedule_start}
         )
+
+        step.detail("example recommendation")
+        _example_recommendation(engine)
 
     # Seeding actions are setup, not activity: start the demo with an empty action log.
     (HERE / ".henosis" / "action_log.jsonl").unlink(missing_ok=True)
