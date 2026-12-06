@@ -33,10 +33,14 @@ import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 
 from henosis.cli.progress import phase
+
+if TYPE_CHECKING:
+    from henosis.engine.engine import HenosisEngine
 
 HERE = Path(__file__).parent
 DATA_DIR = HERE / "data"
@@ -1965,6 +1969,29 @@ def _assess() -> None:
         engine.perform_action("plan_recovery")
     # Seeding actions are setup, not activity: start the demo with an empty action log.
     (HERE / ".henosis" / "action_log.jsonl").unlink(missing_ok=True)
+    with phase("requests waiting for approval", indent="    "), HenosisEngine(HERE) as engine:
+        _example_requests(engine)
+
+
+def _example_requests(engine: HenosisEngine) -> None:
+    """Two fixes from the recovery plan, asked for but not yet approved: one by the agent, one
+    by a controller. They show on Approvals even where actions are switched off."""
+    asked: set[str] = set()
+    for plan in engine.list_entities("RecoveryAction", limit=500).items:
+        links = {r.relationship: r.target for r in engine.get_relationships(plan.id).items}
+        flight = links.get("flight")
+        if flight is None:
+            continue
+        if "reassign_flight" not in asked and (to := links.get("replacement_aircraft")):
+            reg = to.identity.get("registration")
+            engine.perform_action("reassign_flight", flight.id, {"to_aircraft": reg}, "agent")
+            asked.add("reassign_flight")
+        elif "assign_crew" not in asked and (crew := links.get("replacement_crew")):
+            no = crew.identity.get("employee_no")
+            engine.perform_action("assign_crew", flight.id, {"with_crew": no}, "duty controller")
+            asked.add("assign_crew")
+        if len(asked) == 2:
+            break
 
 
 def main() -> None:
