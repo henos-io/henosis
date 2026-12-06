@@ -79,28 +79,28 @@ state:
     description: Average daily flow over the last 30 days.
     derived_from:
       inputs:
-        v: { observation: flow_rate, window: 30d, agg: avg, default: 0 }
-      expr: v
+        flow_rate_avg_30d: { observation: flow_rate, window: 30d, agg: avg, default: 0 }
+      expr: flow_rate_avg_30d
   inlet_pressure_now:
     value_type: float
     unit: kPa
     description: Latest inlet pressure.
     derived_from:
       inputs:
-        v: { observation: inlet_pressure, agg: latest, default: 0 }
-      expr: v
+        inlet_pressure_now: { observation: inlet_pressure, agg: latest, default: 0 }
+      expr: inlet_pressure_now
   defects_12m:
     value_type: integer
     description: Integrity findings recorded against the pipeline in the last year.
     derived_from:
       inputs:
-        n:
+        defects_count:
           from: defects
           filter: "1 = 1"
           agg: count
           window: 365d
           default: 0
-      expr: n
+      expr: defects_count
 data_source:
   connection: asset_register
   table: pipelines

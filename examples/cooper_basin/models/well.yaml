@@ -187,36 +187,36 @@ state:
     description: Average daily gas rate over the last 30 days.
     derived_from:
       inputs:
-        v: { observation: gas_rate, window: 30d, agg: avg, default: 0 }
-      expr: v
+        gas_rate_avg_30d: { observation: gas_rate, window: 30d, agg: avg, default: 0 }
+      expr: gas_rate_avg_30d
   deferred_gas_30d:
     value_type: float
     unit: m3/d
     description: Average daily gas deferred by downstream constraints over the last 30 days.
     derived_from:
       inputs:
-        v: { observation: deferred_gas, window: 30d, agg: avg, default: 0 }
-      expr: v
+        deferred_gas_avg_30d: { observation: deferred_gas, window: 30d, agg: avg, default: 0 }
+      expr: deferred_gas_avg_30d
   water_cut_30d:
     value_type: float
     unit: percent
     description: Average water cut over the last 30 days.
     derived_from:
       inputs:
-        v: { observation: water_cut, window: 30d, agg: avg, default: 0 }
-      expr: v
+        water_cut_avg_30d: { observation: water_cut, window: 30d, agg: avg, default: 0 }
+      expr: water_cut_avg_30d
   defects_12m:
     value_type: integer
     description: Integrity findings recorded against the well in the last year.
     derived_from:
       inputs:
-        n:
+        defects_count:
           from: defects
           filter: "1 = 1"
           agg: count
           window: 365d
           default: 0
-      expr: n
+      expr: defects_count
 documents:
   completion_report:
     media_type: application/pdf
