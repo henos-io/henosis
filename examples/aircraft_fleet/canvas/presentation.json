@@ -13,6 +13,7 @@
       "IATA"
     ]
   },
+  "overview": { "next": "Flight", "hours": 48 },
   "nav": [
     "Aircraft",
     "Flight",
@@ -53,6 +54,7 @@
   },
   "types": {
     "Aircraft": {
+      "cause": ["AircraftSystem", "Component", "Defect", "WorkOrder"],
       "symbol": "plane",
       "status": "state.availability",
       "headline": [

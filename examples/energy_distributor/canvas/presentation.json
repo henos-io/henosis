@@ -38,6 +38,7 @@
       }
     },
     "Outage": {
+      "open": ["planned", "active"],
       "losses": {
         "value": "identity.customer_minutes_lost",
         "cause": "identity.cause",
