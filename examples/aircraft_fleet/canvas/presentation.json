@@ -14,6 +14,7 @@
     ]
   },
   "overview": { "next": "Flight", "hours": 48 },
+  "map": { "basemap": "street" },
   "nav": [
     "Aircraft",
     "Flight",
@@ -118,6 +119,7 @@
         "speedUnit": "kt"
       },
       "map": {
+        "zoom": 10,
         "icon": "plane",
         "tooltip": [
           "identity.serial_number",
