@@ -2,6 +2,7 @@
   "units": {
     "acronyms": ["SCADA", "CMMS", "GIS", "NMI", "DTx", "HV", "PV", "SAIDI", "SAIFI"]
   },
+  "diagram": { "labels": "name" },
   "nav": ["ZoneSubstation", "Transformer", "Feeder", "DistributionTransformer", "ConnectionPoint", "Defect", "WorkOrder", "Outage"],
   "types": {
     "ZoneSubstation": {
