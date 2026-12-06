@@ -35,8 +35,10 @@ from henosis.serving.api.routes import (
     relationships,
     search,
     select,
+    stream,
 )
 from henosis.serving.mcp.server import MCPServer, create_server
+from henosis.streaming import hub_for
 
 
 class _MCPTransport:
@@ -68,6 +70,11 @@ def _mcp_security() -> TransportSecuritySettings | None:
     )
 
 
+# On stop, requests get this long to finish before open event streams are closed; a stream
+# never ends by itself, so without a limit one open map would keep the server running.
+SHUTDOWN_GRACE_S = 2
+
+
 def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
     mcp = create_server(project_dir, engine_provider=lambda: app.state.engine) if with_mcp else None
     if mcp is not None:
@@ -78,11 +85,14 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
         register_project_components(project_dir)
         with HenosisEngine(project_dir) as engine:
             app.state.engine = engine
-            if mcp is not None:
-                async with mcp.session_manager.run():
+            try:
+                if mcp is not None:
+                    async with mcp.session_manager.run():
+                        yield
+                else:
                     yield
-            else:
-                yield
+            finally:
+                hub_for(project_dir).stop()
 
     app = FastAPI(title="henosis", lifespan=lifespan)
 
@@ -106,6 +116,7 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
     app.include_router(observations.router, prefix="/v1")
     app.include_router(connections.router, prefix="/v1")
     app.include_router(project.router, prefix="/v1")
+    app.include_router(stream.router, prefix="/v1")
     app.include_router(health.router)
     register_explorer(app)
 
