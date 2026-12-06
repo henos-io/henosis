@@ -33,10 +33,14 @@ import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 
 from henosis.cli.progress import phase
+
+if TYPE_CHECKING:
+    from henosis.engine.engine import HenosisEngine
 
 HERE = Path(__file__).parent
 DATA_DIR = HERE / "data"
