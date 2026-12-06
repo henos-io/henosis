@@ -1094,6 +1094,7 @@ def build(now: datetime, rng: random.Random) -> dict[str, list[dict]]:
                         "system_id": sid,
                         "aircraft_id": reg,
                         "name": part,
+                        "abbreviation": _abbreviation(part),
                         "part_number": f"{ata}-{sum(map(ord, part)) * 7 % 9000 + 1000}",
                         "serial_no": f"SN{70000 + c}",
                         "zone": ZONE_OF[part],
@@ -1667,6 +1668,33 @@ LEFT JOIN last ON last.aircraft_id = a.id
 LEFT JOIN down ON down.aircraft_id = a.id
 LEFT JOIN dr ON dr.aircraft_id = a.id;
 """
+
+
+# The short names engineers write in tech logs; parts without a standard one keep the full name.
+ABBREVIATIONS = {
+    "Air data computer": "ADC",
+    "Auxiliary power unit": "APU",
+    "DC generator": "DC GEN",
+    "Flight management computer": "FMC",
+    "GPS receiver": "GPS",
+    "Integrated drive generator": "IDG",
+    "VHF radio": "VHF",
+    "Weather radar": "WXR",
+    "Pressurisation controller": "CPC",
+    "Air conditioning pack": "PACK",
+    "Main battery": "MAIN BAT",
+    "Engine": "ENG",
+    "Propeller": "PROP",
+}
+
+
+def _abbreviation(part: str) -> str | None:
+    """ "Air data computer 2" -> "ADC 2"; a side or number carries over."""
+    base, _, suffix = part.rpartition(" ")
+    if not (suffix.isdigit() or suffix in ("L", "R")):
+        base, suffix = part, ""
+    short = ABBREVIATIONS.get(base)
+    return f"{short} {suffix}".strip() if short else None
 
 
 FLIGHTS_KEPT_DAYS = 14
