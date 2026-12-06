@@ -343,6 +343,27 @@ def build_get_entity_query(
     return sql, params
 
 
+def build_get_entities_query(
+    binding: PrimaryBinding,
+    attached: AttachedConnection,
+    projection: list[str],
+    entity_ids: list[str],
+) -> tuple[str, list[Any]]:
+    """Current rows of many entities of one type by id, in one read."""
+    raw_ids = [strip_id_prefix(binding, eid) for eid in entity_ids]
+    select_list = build_select_list(binding, projection)
+    id_col = _quote_ident(binding.id_column)
+    native = f"{id_col} IN ({', '.join(_native_literal(r) for r in raw_ids)})"
+    pushdown = ScanPushdown(where=_and_native([native, _native_temporal(binding, None)]))
+    from_clause = attached.scan(binding.source_table, pushdown)
+    temporal_sql, temporal_params = build_temporal_clause(binding, None)
+    marks = ", ".join("?" for _ in raw_ids)
+    where_clause, params = _combine_where(
+        f"{id_col} IN ({marks})", temporal_sql, raw_ids, temporal_params
+    )
+    return f"SELECT {select_list} FROM {from_clause}{where_clause}", params
+
+
 def build_list_entities_query(
     binding: PrimaryBinding,
     attached: AttachedConnection,
@@ -809,17 +830,17 @@ def build_derived_form_b_query(
     other_source_table: str,
     fk_column: str,
     raw_fk_value: str,
-    occurred_at_sql: str,
+    occurred_at_sql: str | None,
     filter_sql: str,
-    window: str,
+    window: str | None,
     default: Any,
+    agg: str = "count",
+    value_sql: str | None = None,
 ) -> tuple[str, list[Any]]:
-    """COUNT(*) of the other EntityType's own rows matching the FK filter,
-    window, and substituted `filter` predicate — the mirror image of
-    build_fk_lookup_query's outbound direction: "this column holds the
-    FK, filter by this entity's id," just counting instead of resolving
-    target ids. `occurred_at_sql`/`filter_sql` are already-resolved SQL
-    (via column_sql/substitute_field_paths), not bare field paths.
+    """Aggregate of the other EntityType's rows whose FK points at this entity,
+    within `window` (if any) and matching `filter_sql`: COUNT(*), or
+    SUM/AVG/MIN/MAX of `value_sql`. `occurred_at_sql`/`filter_sql`/`value_sql`
+    are already-resolved column SQL.
 
     The FK predicate is pushed into the source (only this entity's related rows
     transfer); the outer WHERE re-applies it, so non-pushdown connections are
@@ -829,15 +850,46 @@ def build_derived_form_b_query(
     other_from_clause = attached.scan(
         other_source_table, ScanPushdown(where=f"{fk} = {_native_literal(raw_fk_value)}")
     )
-    window_start = datetime.now() - _duration_to_timedelta(window)
-    where_parts = [f"{fk} = ?", f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?"]
+    where_parts = [f"{fk} = ?"]
+    params: list[Any] = [default, raw_fk_value]
+    if window is not None:
+        where_parts.append(f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?")
+        params.append(datetime.now() - _duration_to_timedelta(window))
     if filter_sql:
         where_parts.append(f"({filter_sql})")
+    measure = "COUNT(*)" if agg == "count" else f"{agg.upper()}({value_sql})"
     sql = (
-        f"SELECT COALESCE(COUNT(*), ?) AS value FROM {other_from_clause} "
+        f"SELECT COALESCE({measure}, ?) AS value FROM {other_from_clause} "
         f"WHERE {' AND '.join(where_parts)}"
     )
-    params: list[Any] = [default, raw_fk_value, window_start]
+    return sql, params
+
+
+def build_derived_form_b_grouped_query(
+    attached: AttachedConnection,
+    other_source_table: str,
+    fk_column: str,
+    occurred_at_sql: str | None,
+    filter_sql: str,
+    window: str | None,
+    agg: str = "count",
+    value_sql: str | None = None,
+) -> tuple[str, list[Any]]:
+    """The Form B aggregate for every FK value at once (one scan), as (fk, value) rows."""
+    fk = _quote_ident(fk_column)
+    where_parts = [f"{fk} IS NOT NULL"]
+    params: list[Any] = []
+    if window is not None:
+        where_parts.append(f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?")
+        params.append(datetime.now() - _duration_to_timedelta(window))
+    if filter_sql:
+        where_parts.append(f"({filter_sql})")
+    measure = "COUNT(*)" if agg == "count" else f"{agg.upper()}({value_sql})"
+    sql = (
+        f"SELECT CAST({fk} AS VARCHAR) AS fk, {measure} AS value "
+        f"FROM {attached.scan(other_source_table)} "
+        f"WHERE {' AND '.join(where_parts)} GROUP BY {fk}"
+    )
     return sql, params
 
 

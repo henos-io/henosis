@@ -531,9 +531,25 @@ def create_server(
         source system. `subject` is the entity id the action acts on (its
         EntityType is inferred from the id prefix and checked against the
         action's declared subject.target); omit it for a subject-less global
-        action. `params` supply the action's declared inputs."""
+        action. `params` supply the action's declared inputs. An action
+        declared `approval: required` is not run: it returns
+        status 'pending_approval' and a request_id, and runs once a person
+        approves it (check with list_action_requests)."""
         with _locked_engine(ctx) as engine:
-            return handlers.perform_action(engine, action, subject, params)
+            return handlers.perform_action(engine, action, subject, params, requested_by="agent")
+
+    @_profile_tool(annotations=_READ_ONLY)
+    def list_action_requests(
+        ctx: Context,
+        status: str | None = None,
+        subject: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Action requests, newest first, with who asked, who decided and the
+        outcome. `status`: pending | rejected | done | failed. `subject`
+        narrows to one entity id."""
+        with _locked_engine(ctx) as engine:
+            return handlers.list_action_requests(engine, status, subject, limit)
 
     return mcp
 

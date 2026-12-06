@@ -102,6 +102,8 @@ class PropertyDetail:
     derived_from: dict[str, Any] | None = None
     description: str | None = None
     unique: bool = False
+    streamed: bool = False
+    """An observation read from a live stream (a topic binding)."""
 
 
 @dataclass(frozen=True)
@@ -298,6 +300,7 @@ class ActionResult:
     rows_affected: int | None = None
     run_id: str | None = None
     status: str | None = None
+    request_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -328,6 +331,7 @@ class ActionInfo:
     label: str | None = None
     parameters: list[ActionParameterInfo] = field(default_factory=list)
     description: str | None = None
+    approval: str = "none"
 
 
 @dataclass(frozen=True)

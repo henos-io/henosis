@@ -105,7 +105,8 @@ CREATE TABLE entity_spatial (
     geometry        TEXT NOT NULL,
     frame           TEXT NOT NULL DEFAULT 'geographic',
     crs             TEXT,                   -- geographic frame only; NULL for local
-    frame_of        TEXT                    -- local frame only: relationship name
+    frame_of        TEXT,                   -- local frame only: relationship name
+    from_observation TEXT                   -- location = latest reading of this observation
 )
 """
 
@@ -143,6 +144,7 @@ CREATE TABLE actions (
     parameters       JSON NOT NULL DEFAULT '{}',  -- {param: {type, required, ...}}
     inputs           JSON NOT NULL DEFAULT '{}',  -- {name: derived_from-style input}
     data_source      JSON NOT NULL,               -- {connection, execute} | {component, output}
+    approval         TEXT NOT NULL DEFAULT 'none', -- none | required (queued until approved)
     PRIMARY KEY (name)
 )
 """
@@ -392,13 +394,22 @@ class EntitySpatialRow:
     frame: str = "geographic"
     crs: str | None = "EPSG:4326"
     frame_of: str | None = None
+    from_observation: str | None = None
 
 
 def insert_entity_spatial(con: duckdb.DuckDBPyConnection, row: EntitySpatialRow) -> None:
     con.execute(
-        "INSERT INTO entity_spatial (entity_type_name, geometry, frame, crs, frame_of)"
-        " VALUES (?, ?, ?, ?, ?)",
-        [row.entity_type_name, row.geometry, row.frame, row.crs, row.frame_of],
+        "INSERT INTO entity_spatial"
+        " (entity_type_name, geometry, frame, crs, frame_of, from_observation)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            row.entity_type_name,
+            row.geometry,
+            row.frame,
+            row.crs,
+            row.frame_of,
+            row.from_observation,
+        ],
     )
 
 
@@ -457,14 +468,15 @@ class ActionRow:
     inputs: dict[str, Any] | None = None
     description: str | None = None
     label: str | None = None
+    approval: str = "none"
 
 
 def insert_action(con: duckdb.DuckDBPyConnection, row: ActionRow) -> None:
     con.execute(
         "INSERT INTO actions "
         "(name, owner_type, subject_target, subject_required, description, "
-        " parameters, inputs, data_source, label) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " parameters, inputs, data_source, label, approval) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             row.name,
             row.owner_type,
@@ -475,6 +487,7 @@ def insert_action(con: duckdb.DuckDBPyConnection, row: ActionRow) -> None:
             _dumps(row.inputs or {}),
             _dumps(row.data_source),
             row.label,
+            row.approval,
         ],
     )
 
@@ -857,15 +870,27 @@ def get_entity_type(con: duckdb.DuckDBPyConnection, name: str) -> EntityTypeRow 
 def get_entity_spatial(
     con: duckdb.DuckDBPyConnection, entity_type_name: str
 ) -> EntitySpatialRow | None:
-    row = con.execute(
-        "SELECT entity_type_name, geometry, frame, crs, frame_of"
-        " FROM entity_spatial WHERE entity_type_name = ?",
-        [entity_type_name],
-    ).fetchone()
+    try:
+        row = con.execute(
+            "SELECT entity_type_name, geometry, frame, crs, frame_of, from_observation"
+            " FROM entity_spatial WHERE entity_type_name = ?",
+            [entity_type_name],
+        ).fetchone()
+    except duckdb.BinderException:  # compiled before from_observation existed
+        row = con.execute(
+            "SELECT entity_type_name, geometry, frame, crs, frame_of, NULL"
+            " FROM entity_spatial WHERE entity_type_name = ?",
+            [entity_type_name],
+        ).fetchone()
     if row is None:
         return None
     return EntitySpatialRow(
-        entity_type_name=row[0], geometry=row[1], frame=row[2], crs=row[3], frame_of=row[4]
+        entity_type_name=row[0],
+        geometry=row[1],
+        frame=row[2],
+        crs=row[3],
+        frame_of=row[4],
+        from_observation=row[5],
     )
 
 
@@ -912,12 +937,13 @@ def _action_row(r: tuple) -> ActionRow:
         inputs=json.loads(r[6]) if r[6] is not None else {},
         data_source=json.loads(r[7]),
         label=r[8],
+        approval=r[9] or "none",
     )
 
 
 _ACTION_COLUMNS = (
     "name, owner_type, subject_target, subject_required, description, "
-    "parameters, inputs, data_source, label"
+    "parameters, inputs, data_source, label, approval"
 )
 
 

@@ -41,6 +41,7 @@ async def test_registers_the_generic_data_tools(project_dir: Path) -> None:
         "get_document",
         "list_actions",
         "perform_action",
+        "list_action_requests",
     }
 
 

@@ -196,7 +196,7 @@ def test_derived_from_form_a_observation_resolves_correctly() -> None:
     assert not any("does not name a declared" in i.message for i in result.errors)
 
 
-def test_derived_from_form_b_agg_must_be_count() -> None:
+def test_derived_from_form_b_field_agg_needs_field() -> None:
     well_event = EntityType.model_validate(
         {
             "type": "EntityType",
@@ -221,6 +221,38 @@ def test_derived_from_form_b_agg_must_be_count() -> None:
                         }
                     },
                     "expr": "100 - faults",
+                },
+            }
+        },
+    )
+    result = validate_documents([_doc(well_event), _doc(well)])
+    assert any("needs `field:`" in i.message for i in result.errors)
+
+    well.state["health_index"].derived_from.inputs["faults"].field = "identity.duration_h"
+    result = validate_documents([_doc(well_event), _doc(well)])
+    assert not any("Form B agg" in i.message for i in result.errors)
+
+
+def test_derived_from_form_b_unknown_agg_rejected() -> None:
+    well_event = EntityType.model_validate(
+        {
+            "type": "EntityType",
+            "name": "WellEvent",
+            "extends": "Event",
+            "identity": {"occurred_at": {"type": "datetime", "required": True}},
+            "relationships": {"subject": {"target": "Well", "inverse": "well_events"}},
+        }
+    )
+    well = _et(
+        state={
+            "n": {
+                "value_type": "float",
+                "derived_from": {
+                    "inputs": {
+                        "x": {"from": "well_events", "filter": "", "agg": "median",
+                              "field": "identity.duration_h", "default": 0}
+                    },
+                    "expr": "x",
                 },
             }
         },

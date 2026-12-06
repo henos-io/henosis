@@ -671,6 +671,16 @@ def test_derived_form_b_pushes_fk_predicate_into_snowflake() -> None:
     assert "FROM __sf_view_1__ WHERE" in sql
 
 
+def test_derived_form_b_sums_a_field_without_window() -> None:
+    sql, params = planner.build_derived_form_b_query(
+        ATTACHED, "flights", "aircraft_id", "VH-A", None, "\"status\" = 'at_risk'", None, 0,
+        "sum", '"passengers"',
+    )
+    assert sql.startswith('SELECT COALESCE(SUM("passengers"), ?) AS value FROM db."flights"')
+    assert "TIMESTAMP" not in sql
+    assert params == [0, "VH-A"]
+
+
 def test_entity_history_pushes_id_predicate_into_snowflake() -> None:
     snow = _RecordingSnowflake()
     binding = _order_binding(valid_from_column="VF", valid_to_column="VT")
@@ -693,3 +703,14 @@ def test_node_scan_default_connection_reads_whole_table() -> None:
     # A non-pushdown connection ignores the pushdown: the whole table is the
     # source and the outer SELECT does the projection (behaviour unchanged).
     assert planner.build_node_scan_query(_binding(), ATTACHED) == 'SELECT "id" FROM db."wells"'
+
+
+def test_derived_form_b_grouped_query_aggregates_every_fk() -> None:
+    sql, params = planner.build_derived_form_b_grouped_query(
+        ATTACHED, "flights", "aircraft_id", None, "\"status\" = 'at_risk'", None, "sum", '"pax"'
+    )
+    assert sql == (
+        'SELECT CAST("aircraft_id" AS VARCHAR) AS fk, SUM("pax") AS value FROM db."flights" '
+        "WHERE \"aircraft_id\" IS NOT NULL AND (\"status\" = 'at_risk') GROUP BY \"aircraft_id\""
+    )
+    assert params == []
