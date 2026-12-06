@@ -25,6 +25,7 @@
       "symbol": "load"
     },
     "Feeder": {
+      "impact": ["identity.customers"],
       "figures": ["state.utilisation_ratio", "state.peak_utilisation_7d", "state.voltage_headroom", "state.open_defects", "state.unplanned_outages", "state.customer_minutes_lost"],
       "formats": { "state.utilisation_ratio": "pct", "state.peak_utilisation_7d": "pct", "state.voltage_headroom": "pct" },
       "trendEvents": ["Outage", "Defect"],

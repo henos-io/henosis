@@ -71,6 +71,7 @@
       "symbol": "line"
     },
     "Well": {
+      "impact": ["state.deferred_gas_30d"],
       "figures": ["state.health_index", "state.gas_rate_30d", "state.deferred_gas_30d", "state.water_cut_30d", "state.defects_12m"],
       "trendEvents": ["Deferment", "WellEvent", "CompletedIntervention", "Defect"],
       "status": "state.operational_status",

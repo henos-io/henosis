@@ -310,6 +310,9 @@
         "hidden": true
       },
       "name": "identity.flight_no",
+      "attention": [
+        { "field": "state.status", "op": "==", "value": "at_risk", "tone": "crit", "say": "At risk", "short": "At risk" }
+      ],
       "reason": "state.risk_reason",
       "suggestion": {
         "type": "RecoveryAction",
