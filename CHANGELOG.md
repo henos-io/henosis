@@ -29,6 +29,10 @@
 - **Key figures**: wells, pipelines, compressors, feeders and transformers in the examples
   gain derived figures (30-day production and deferral, 7-day peaks, open defects, outages
   and customer minutes lost). A `figures` hint orders them on the entity page.
+- **Canvas Overview**: leads with the flagged assets and what they put at risk (impact
+  hints summed), problem cards from `reason`/`impact`, and every type as one row of counts.
+- **Canvas Timeline**: chosen entities on one time axis, their readings and linked records
+  as lanes, opened from any entity page; click a record to see what it links to.
 - **Entity pickers in action forms**: a `pick` hint on an action parameter fills it by
   choosing an entity (filtered by an expression) instead of typing an id.
 - **Streaming observations**: an observation bound with `topic_template` reads from a live
