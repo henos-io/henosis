@@ -1,0 +1,28 @@
+type: EntityType
+name: Base
+extends: Location
+description: An airport the fleet operates from.
+identity:
+  icao: { type: string, required: true, unique: true, description: "ICAO airport code." }
+  name: { type: string, required: true }
+  role:
+    type: enum
+    values: [maintenance_base, line_station, outstation]
+    description: >
+      maintenance_base has hangars and heavy maintenance; line_station has
+      engineers for daily checks and minor repairs; outstation has neither.
+  ground_power:
+    type: boolean
+    description: Has a ground power unit for starting engines without the APU.
+spatial: { geometry: point, crs: EPSG:4326 }
+data_source:
+  connection: mro_db
+  table: bases
+  id_column: id
+  id_prefix: "base:"
+  columns:
+    identity.icao: id
+    identity.name: name
+    identity.role: role
+    identity.ground_power: { expr: "CAST(ground_power AS BOOLEAN)" }
+    spatial.geometry: geometry_json

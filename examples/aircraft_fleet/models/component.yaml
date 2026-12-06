@@ -1,0 +1,103 @@
+type: EntityType
+name: Component
+extends: PhysicalAsset
+description: >
+  A serialised part installed in an aircraft system, such as an engine,
+  pump, radio or actuator. Positioned in the aircraft's own frame.
+identity:
+  name: { type: string, required: true }
+  part_number: { type: string }
+  serial_no: { type: string, unique: true }
+  zone:
+    type: enum
+    values: [nose, fuselage, tail, left_wing, right_wing, left_engine, right_engine, landing_gear]
+  installed_at: { type: date }
+  hours_since_overhaul: { type: float, unit: h, description: "Hours since new or since the last overhaul." }
+  life_limit_hours:
+    type: float
+    unit: h
+    description: Hours at which the part must be removed for overhaul; none if on-condition.
+state:
+  condition:
+    value_type: enum
+    values: [serviceable, unserviceable]
+  life_used:
+    value_type: float
+    description: hours_since_overhaul as a fraction of life_limit_hours; none if on-condition.
+    derived_from:
+      inputs:
+        used:
+          attribute: identity.hours_since_overhaul
+          default: 0
+        life_limit:
+          attribute: identity.life_limit_hours
+          default: 0
+      expr: "CASE WHEN life_limit > 0 THEN used / life_limit ELSE NULL END"
+observations:
+  itt_deviation:
+    value_type: float
+    unit: degC
+    description: >
+      Engine inter-turbine temperature above the engine's new baseline, in a
+      daily cruise snapshot corrected to standard day. Engines only.
+    data_source: &trend
+      connection: mro_db
+      table: engine_trend
+      entity_id_column: component_id
+      timestamp_column: t
+      value_column: itt_deviation
+  fuel_flow_deviation:
+    value_type: float
+    unit: percent
+    description: Engine fuel flow above the new baseline, from the same snapshot. Engines only.
+    data_source: { <<: *trend, value_column: fuel_flow_deviation }
+  vibration:
+    value_type: float
+    unit: in/s
+    description: Engine vibration velocity from the same snapshot. Engines only.
+    data_source: { <<: *trend, value_column: vibration }
+spatial:
+  geometry: point
+  frame: local
+  frame_of: aircraft
+relationships:
+  system:
+    target: AircraftSystem
+    cardinality: one
+    temporal: false
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  defects:
+    target: Defect
+    cardinality: many
+    temporal: false
+data_source:
+  connection: mro_db
+  table: components
+  id_column: id
+  id_prefix: "component:"
+  columns:
+    identity.name: name
+    identity.part_number: part_number
+    identity.serial_no: serial_no
+    identity.zone: zone
+    identity.installed_at: installed_at
+    identity.hours_since_overhaul: hours_since_overhaul
+    identity.life_limit_hours: life_limit_hours
+    state.condition: condition
+    spatial.geometry: geometry_json
+  relationships:
+    system:
+      column: system_id
+      id_prefix: "system:"
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    defects:
+      via_table: defects
+      via_from_column: component_id
+      via_to_column: id
+      via_from_prefix: "component:"
+      via_to_prefix: "defect:"

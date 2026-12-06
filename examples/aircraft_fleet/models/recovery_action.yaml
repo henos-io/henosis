@@ -1,0 +1,67 @@
+type: EntityType
+name: RecoveryAction
+extends: Event
+description: >
+  A proposed fix for one at-risk flight, from the latest recovery plan: another aircraft
+  (with a ferry flight if it has to be repositioned), or a crew member to cover an
+  unavailable one. Nothing changes until someone applies it.
+identity:
+  summary: { type: string, required: true }
+  planned_at: { type: datetime, required: true }
+  kind:
+    type: enum
+    values: [aircraft, crew, none]
+    description: "none: the plan found no aircraft or crew member that can cover the flight."
+state:
+  status:
+    value_type: enum
+    values: [proposed]
+relationships:
+  flight:
+    target: Flight
+    cardinality: one
+    temporal: false
+    inverse: recovery
+  replacement_aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  replacement_crew:
+    target: CrewMember
+    cardinality: one
+    temporal: false
+  replaces_crew:
+    target: CrewMember
+    cardinality: one
+    temporal: false
+  ferry_from:
+    target: Base
+    cardinality: one
+    temporal: false
+    description: Where the replacement aircraft is ferried from, when it isn't already there.
+data_source:
+  connection: recovery_store
+  table: recovery.parquet
+  id_column: id
+  id_prefix: "recovery:"
+  columns:
+    identity.summary: summary
+    identity.planned_at: planned_at
+    identity.kind: kind
+    state.status: { expr: "'proposed'" }
+  relationships:
+    flight:
+      column: flight_id
+      id_prefix: "flight:"
+    replacement_aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    replacement_crew:
+      column: crew_id
+      id_prefix: "crew:"
+    replaces_crew:
+      column: replaces_crew_id
+      id_prefix: "crew:"
+    ferry_from:
+      column: ferry_from_id
+      id_prefix: "base:"

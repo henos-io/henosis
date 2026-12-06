@@ -1,0 +1,60 @@
+type: EntityType
+name: WorkOrder
+extends: Event
+description: Maintenance work on an aircraft, usually to clear a defect, with its labour and parts cost.
+identity:
+  work_order: { type: string, required: true, unique: true }
+  raised_at: { type: datetime, required: true }
+  completed_at: { type: datetime }
+  description: { type: string }
+  labour_hours: { type: float, unit: h }
+  labour_cost: { type: float, unit: AUD }
+  parts_cost: { type: float, unit: AUD }
+  total_cost: { type: float, unit: AUD }
+  part_eta: { type: datetime, description: "When the awaited part is due to arrive." }
+state:
+  status:
+    value_type: enum
+    values: [open, in_progress, awaiting_parts, completed, cancelled]
+  priority:
+    value_type: enum
+    values: [routine, elevated, urgent]
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  remediates:
+    target: Defect
+    cardinality: one
+    temporal: false
+  subject:
+    target: [Aircraft, Component, Defect]
+    cardinality: one
+    temporal: false
+data_source:
+  connection: work_order_store
+  table: work_orders.parquet
+  id_column: id
+  id_prefix: "wo:"
+  columns:
+    identity.work_order: work_order
+    identity.raised_at: raised_at
+    identity.completed_at: completed_at
+    identity.description: description
+    identity.labour_hours: labour_hours
+    identity.labour_cost: labour_cost
+    identity.parts_cost: parts_cost
+    identity.total_cost: total_cost
+    identity.part_eta: part_eta
+    state.status: status
+    state.priority: priority
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    remediates:
+      column: defect_id
+      id_prefix: "defect:"
+    subject:
+      column: subject_id

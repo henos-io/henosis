@@ -1,0 +1,56 @@
+type: EntityType
+name: Downtime
+extends: Event
+description: A period an aircraft could not fly, with the cause.
+identity:
+  downtime_no: { type: string, required: true, unique: true }
+  cause:
+    type: enum
+    values: [scheduled_check, maintenance, awaiting_parts, deferral_expired, damage]
+  started_at: { type: datetime, required: true }
+  ended_at: { type: datetime }
+  expected_return:
+    type: datetime
+    description: When the aircraft is expected back in service, while the downtime is open.
+  hours_lost: { type: float, unit: h }
+state:
+  status:
+    value_type: enum
+    values: [active, ended]
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  base:
+    target: Base
+    cardinality: one
+    temporal: false
+  defect:
+    target: Defect
+    cardinality: one
+    temporal: false
+    description: The defect that took the aircraft out of service.
+data_source:
+  connection: mro_db
+  table: downtime_live
+  id_column: id
+  id_prefix: "downtime:"
+  columns:
+    identity.downtime_no: downtime_no
+    identity.cause: cause
+    identity.started_at: started_at
+    identity.ended_at: ended_at
+    identity.expected_return: expected_return
+    identity.hours_lost: { expr: "CAST(hours_lost AS DOUBLE)" }
+    state.status: status
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    base:
+      column: base_id
+      id_prefix: "base:"
+    defect:
+      column: defect_id
+      id_prefix: "defect:"
