@@ -438,6 +438,7 @@
     "reassign_flights": {
       "params": {
         "to_aircraft": {
+          "was": "identity.registration",
           "pick": {
             "type": "Aircraft",
             "value": "identity.registration",
@@ -453,6 +454,7 @@
     "replace_crew": {
       "params": {
         "with_crew": {
+          "was": "identity.employee_no",
           "pick": {
             "type": "CrewMember",
             "value": "identity.employee_no",
@@ -467,6 +469,7 @@
     "reassign_flight": {
       "params": {
         "to_aircraft": {
+          "was": "aircraft.identity.registration",
           "pick": {
             "type": "Aircraft",
             "value": "identity.registration",
@@ -482,6 +485,7 @@
     "assign_crew": {
       "params": {
         "with_crew": {
+          "was": "crew.identity.employee_no",
           "pick": {
             "type": "CrewMember",
             "value": "identity.employee_no",
