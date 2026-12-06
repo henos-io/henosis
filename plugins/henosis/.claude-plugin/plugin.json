@@ -10,6 +10,6 @@
   },
   "homepage": "https://www.henos.io",
   "repository": "https://github.com/henos-io/henosis",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "keywords": ["ontology", "asset-management", "digital-twin", "industrial", "mcp"]
 }

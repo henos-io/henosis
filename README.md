@@ -15,7 +15,7 @@ and give people, apps and AI agents one live view, without moving your data.
 
 [![PyPI](https://img.shields.io/pypi/v/henosis-engine?label=pypi&color=0c4a32)](https://pypi.org/project/henosis-engine/)
 [![python](https://img.shields.io/badge/python-3.11+-3776ab)](https://www.python.org/)
-[![license](https://img.shields.io/badge/license-MIT-574bab)](https://github.com/henos-io/henosis/blob/main/LICENSE)
+[![license](https://img.shields.io/badge/license-Apache--2.0-574bab)](https://github.com/henos-io/henosis/blob/main/LICENSE)
 [![interfaces](https://img.shields.io/badge/interfaces-REST%20·%20MCP-3ba372)](#connect-an-ai-agent)
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#claude-code-plugin)
 [![status](https://img.shields.io/badge/status-early%20preview-orange)](#status)
@@ -181,4 +181,4 @@ hostname. See [SECURITY.md](https://github.com/henos-io/henosis/blob/main/SECURI
 
 ## License
 
-[MIT](https://github.com/henos-io/henosis/blob/main/LICENSE)
+[Apache 2.0](https://github.com/henos-io/henosis/blob/main/LICENSE)
