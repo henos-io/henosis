@@ -594,6 +594,8 @@ def _populate() -> None:
             "schedule_maintenance", basin.id, {"schedule_start": schedule_start}
         )
 
+    # Seeding actions are setup, not activity: start the demo with an empty action log.
+    (HERE / ".henosis" / "action_log.jsonl").unlink(missing_ok=True)
     print(
         f"populated: {len(defects.items)} work order(s), "
         f"{schedule.rows_affected} scheduled activity(s)",

@@ -130,6 +130,17 @@ def project_dir(tmp_path: Path) -> Path:
                         ),
                     },
                 },
+                "shut_in": {
+                    "approval": "required",
+                    "parameters": {"priority": {"type": "string", "required": True}},
+                    "data_source": {
+                        "connection": "db",
+                        "execute": (
+                            "INSERT INTO db.work_orders (well_id, priority, note) "
+                            "VALUES ({entity_id}, {priority}, 'shut in')"
+                        ),
+                    },
+                },
                 # Bound to a non-catalog connection — must raise ActionNotSupported.
                 "bad_action": {
                     "data_source": {"connection": "files", "execute": "noop"},
@@ -281,6 +292,7 @@ def test_list_actions_returns_parameter_schema(project_dir: Path) -> None:
         assert set(actions) == {
             "bad_action",
             "raise_work_order",
+            "shut_in",
             "snapshot_downstream",
             "snapshot_gas",
         }
@@ -494,3 +506,70 @@ def test_parquet_connector_has_no_execute() -> None:
     assert connector.supports_actions is False
     with pytest.raises(NotImplementedError):
         connector.build_execute_sql("x", "noop")
+
+
+def test_approval_required_queues_until_approved(project_dir: Path) -> None:
+    with HenosisEngine(project_dir, read_only=False) as engine:
+        result = engine.perform_action(
+            "shut_in", "well:moomba-12", {"priority": "high"}, requested_by="agent"
+        )
+        assert result.status == "pending_approval"
+        assert result.request_id
+        assert _work_orders(engine) == []
+        pending = engine.list_action_requests(status="pending")
+        assert [r["id"] for r in pending] == [result.request_id]
+        assert pending[0]["requested_by"] == "agent"
+
+        done = engine.decide_action_request(result.request_id, True, decided_by="chris")
+        assert done["status"] == "done"
+        assert done["decided_by"] == "chris"
+        assert _work_orders(engine) == [("well:moomba-12", "high", "shut in")]
+        with pytest.raises(ActionParameterError, match="not pending"):
+            engine.decide_action_request(result.request_id, True)
+
+
+def test_rejected_request_never_runs(project_dir: Path) -> None:
+    with HenosisEngine(project_dir, read_only=False) as engine:
+        result = engine.perform_action("shut_in", "well:moomba-12", {"priority": "low"})
+        rejected = engine.decide_action_request(result.request_id, False, note="not now")
+        assert rejected["status"] == "rejected"
+        assert _work_orders(engine) == []
+
+
+def test_queued_request_validates_params_up_front(project_dir: Path) -> None:
+    with HenosisEngine(project_dir, read_only=False) as engine:
+        with pytest.raises(ActionParameterError, match="priority"):
+            engine.perform_action("shut_in", "well:moomba-12", {})
+        assert engine.list_action_requests() == []
+
+
+def test_direct_actions_are_logged(project_dir: Path) -> None:
+    with HenosisEngine(project_dir, read_only=False) as engine:
+        result = engine.perform_action(
+            "raise_work_order", "well:moomba-12", {"priority": "high", "note": "x"}
+        )
+        [record] = engine.list_action_requests(subject_id="well:moomba-12")
+        assert record["id"] == result.request_id
+        assert record["status"] == "done"
+        assert record["rows_affected"] == 1
+
+
+def test_list_actions_reports_approval(project_dir: Path) -> None:
+    with HenosisEngine(project_dir) as engine:
+        by_name = {a.name: a for a in engine.list_actions()}
+        assert by_name["shut_in"].approval == "required"
+        assert by_name["raise_work_order"].approval == "none"
+
+
+def test_action_writes_through_a_read_only_engine(project_dir: Path) -> None:
+    # `henosis serve` opens the engine read-only; a write action still reaches the source.
+    with HenosisEngine(project_dir) as engine:
+        result = engine.perform_action(
+            "raise_work_order", "well:moomba-12", {"priority": "high", "note": "x"}
+        )
+        assert result.ok and result.rows_affected == 1
+    con = sqlite3.connect(str(project_dir / "cmms.db"))
+    assert con.execute("SELECT well_id, priority FROM work_orders").fetchall() == [
+        ("well:moomba-12", "high")
+    ]
+    con.close()

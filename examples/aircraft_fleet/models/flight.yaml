@@ -1,0 +1,114 @@
+type: EntityType
+name: Flight
+extends: Event
+description: A scheduled flight by one aircraft between two airports.
+identity:
+  flight_no: { type: string, required: true }
+  scheduled_departure: { type: datetime }
+  departure: { type: datetime, required: true }
+  arrival: { type: datetime, required: true }
+  block_hours: { type: float, unit: h }
+  delay_minutes: { type: integer, unit: min, description: "Minutes the departure was late." }
+  delay_code: { type: string, description: "IATA delay code of the main cause." }
+  delay_cause:
+    type: enum
+    values: [passenger, ground_handling, technical, crew, weather, atc, reactionary]
+    description: "reactionary: late because the aircraft arrived late from its previous flight."
+  passengers: { type: integer, description: "Passengers booked (flown, once landed)." }
+  connecting_passengers:
+    type: integer
+    description: Passengers booked on to another flight after this one.
+  aircraft_back_at:
+    type: datetime
+    description: When the assigned aircraft is expected back in service, if it is out of service.
+state:
+  status:
+    value_type: enum
+    values: [scheduled, at_risk, airborne, landed, cancelled]
+    description: >
+      at_risk: something the flight needs won't be there at departure (see risk).
+      cancelled: departure time passed while the aircraft was out of service.
+  risk:
+    value_type: enum
+    values: [aircraft_out_of_service, aircraft_out_of_position, crew_unavailable, station_equipment]
+    description: >
+      The first reason an upcoming flight is at risk. aircraft_out_of_position: the aircraft
+      will be at another airport when the flight departs. station_equipment: a deferred item
+      on the aircraft needs equipment the departure station doesn't have.
+  risk_reason:
+    value_type: string
+    description: Every reason the flight is at risk, in words.
+spatial: { geometry: linestring, crs: EPSG:4326 }
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+    inverse: flights
+  origin:
+    target: Base
+    cardinality: one
+    temporal: false
+  destination:
+    target: Base
+    cardinality: one
+    temporal: false
+  blocked_by:
+    target: Downtime
+    cardinality: one
+    temporal: false
+    description: The downtime that takes the aircraft out of service at departure.
+  aircraft_at:
+    target: Base
+    cardinality: one
+    temporal: false
+    description: Where the aircraft will be when an upcoming flight departs.
+  crew:
+    target: CrewMember
+    cardinality: many
+    temporal: false
+    inverse: flights
+    description: The crew rostered on the flight.
+data_source:
+  connection: mro_db
+  table: flights_live
+  id_column: id
+  id_prefix: "flight:"
+  columns:
+    identity.flight_no: flight_no
+    identity.scheduled_departure: scheduled_departure
+    identity.departure: departure
+    identity.arrival: arrival
+    identity.block_hours: block_hours
+    identity.delay_minutes: { expr: "CAST(delay_minutes AS INTEGER)" }
+    identity.delay_code: delay_code
+    identity.delay_cause: delay_cause
+    identity.passengers: { expr: "CAST(passengers AS INTEGER)" }
+    identity.connecting_passengers: { expr: "CAST(connecting_passengers AS INTEGER)" }
+    state.status: status
+    state.risk: risk
+    state.risk_reason: risk_reason
+    identity.aircraft_back_at: aircraft_back_at
+    spatial.geometry: geometry_json
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    origin:
+      column: origin_id
+      id_prefix: "base:"
+    destination:
+      column: destination_id
+      id_prefix: "base:"
+    blocked_by:
+      column: blocked_by_id
+      id_prefix: "downtime:"
+    aircraft_at:
+      column: aircraft_at_id
+      id_prefix: "base:"
+    crew:
+      via_table: flight_crew
+      via_from_column: flight_id
+      via_to_column: crew_id
+      via_from_prefix: "flight:"
+      via_to_prefix: "crew:"

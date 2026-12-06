@@ -1,0 +1,75 @@
+type: EntityType
+name: AircraftSystem
+extends: PhysicalAsset
+description: >
+  One system on one aircraft, by ATA chapter (hydraulics, landing gear,
+  navigation). It works while enough of its components are serviceable.
+identity:
+  name: { type: string, required: true }
+  ata_chapter: { type: integer, description: "ATA 100 chapter number." }
+  required_serviceable:
+    type: integer
+    description: How many of its components must be serviceable for the system to work.
+  dispatch_rule:
+    type: enum
+    values: [no_go, go_if]
+    description: >
+      no_go: the aircraft cannot fly while the system has failed. go_if: it
+      can fly under the restriction while the failure is deferred.
+  restriction: { type: string, description: "The operating limit while a go_if failure is deferred." }
+observations:
+  assessed_status:
+    value_type: string
+    description: operational, degraded or failed, as last assessed.
+    data_source:
+      connection: availability_store
+      table: system_status.parquet
+      entity_id_column: entity_id
+      timestamp_column: assessed_at
+      value_column: status
+state:
+  status:
+    value_type: enum
+    values: [operational, degraded, failed]
+    description: >
+      operational: every component serviceable. degraded: some unserviceable
+      but enough remain. failed: fewer serviceable than required.
+    derived_from:
+      inputs:
+        s:
+          observation: assessed_status
+          agg: latest
+          default: operational
+      expr: s
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  parts:
+    target: Component
+    cardinality: many
+    temporal: false
+    kind: network
+    inverse: system
+data_source:
+  connection: mro_db
+  table: aircraft_systems
+  id_column: id
+  id_prefix: "system:"
+  columns:
+    identity.name: name
+    identity.ata_chapter: ata_chapter
+    identity.required_serviceable: required_serviceable
+    identity.dispatch_rule: dispatch_rule
+    identity.restriction: restriction
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    parts:
+      via_table: components
+      via_from_column: system_id
+      via_to_column: id
+      via_from_prefix: "system:"
+      via_to_prefix: "component:"

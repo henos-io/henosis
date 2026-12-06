@@ -7,12 +7,14 @@ row->Entity mapping.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import operator
 import re
+import time
 import uuid
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -24,7 +26,7 @@ from henosis.connectors import duckdb_ext, registry
 from henosis.connectors.attach_base import FileGlobAttachedConnection, sql_literal
 from henosis.connectors.duckdb_ext import AttachedConnection
 from henosis.connectors.fallback_base import FetchRequest, ViewAttachedConnection
-from henosis.engine import geo, mapper, planner, session
+from henosis.engine import action_log, geo, mapper, planner, session
 from henosis.engine.types import (
     ActionInfo,
     ActionNotSupported,
@@ -74,6 +76,8 @@ from henosis.ontology import store
 from henosis.ontology.loader import LoaderError, load_project_manifest
 from henosis.ontology.models import Project
 from henosis.ontology.store import PrimaryBinding
+from henosis.security.credentials import get_backend_for_name
+from henosis.streaming.hub import STREAM_TYPES, StreamHub, expand_topic, hub_for, topic_pattern
 
 _RANGE_COMPARATORS: dict[str, Callable[[Any, Any], bool]] = {
     "gte": operator.ge,
@@ -83,6 +87,89 @@ _RANGE_COMPARATORS: dict[str, Callable[[Any, Any], bool]] = {
 }
 
 _ACTION_PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+
+
+def _naive_utc(t: datetime) -> datetime:
+    return t.astimezone(UTC).replace(tzinfo=None) if t.tzinfo else t
+
+
+def _cast_stream(value: Any, value_type: str) -> Any:
+    """A streamed reading (often text off the wire) as the property's declared type."""
+    if value is None:
+        return None
+    try:
+        if value_type == "float":
+            return float(value)
+        if value_type == "integer":
+            return int(float(value))
+        if value_type == "boolean":
+            return (
+                value
+                if isinstance(value, bool)
+                else str(value).lower() in ("1", "true", "yes", "on")
+            )
+    except (TypeError, ValueError):
+        return None
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+_MISSING = object()
+
+
+def _pick(value: Any, field: str | None) -> Any:
+    """The `field` of a message carrying several observations (a JSON object), or the message
+    itself when the binding has no field; `_MISSING` when the message lacks the field."""
+    if field is None:
+        return value
+    if isinstance(value, str | bytes):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return _MISSING
+    return value.get(field, _MISSING) if isinstance(value, dict) else _MISSING
+
+
+def latest_stream_reading(
+    hub: StreamHub, connection: str, topic: str, field: str | None
+) -> tuple[datetime, Any] | None:
+    """The newest reading on a topic that carries `field` (any reading when there's no field)."""
+    reading = hub.latest(connection, topic)
+    if reading is None or _pick(reading[1], field) is not _MISSING:
+        return None if reading is None else (reading[0], _pick(reading[1], field))
+    now = datetime.now(UTC)
+    rows = _stream_rows(hub.window(connection, topic, now - hub.retain(connection), now), field)
+    return rows[-1] if rows else None
+
+
+def _stream_rows(
+    rows: list[tuple[datetime, Any]], field: str | None
+) -> list[tuple[datetime, Any]]:
+    picked = [(t, _pick(v, field)) for t, v in rows]
+    return [(t, v) for t, v in picked if v is not _MISSING]
+
+
+@dataclasses.dataclass(frozen=True)
+class StreamBinding:
+    property: str
+    value_type: str
+    connection: str
+    pattern: re.Pattern[str]
+    id_prefix: str
+    field: str | None = None
+
+    def value(self, raw: Any) -> Any:
+        """This binding's typed value from a message, or `_MISSING` when it isn't in it."""
+        v = _pick(raw, self.field)
+        return v if v is _MISSING else _cast_stream(v, self.value_type)
+
+    def entity_id(self, topic: str) -> str | None:
+        m = self.pattern.match(topic)
+        if m is None:
+            return None
+        found = m.groupdict()
+        if found.get("entity_id"):
+            return found["entity_id"]
+        return f"{self.id_prefix}{found['raw_id']}" if found.get("raw_id") else None
 
 
 class _ObsSource(NamedTuple):
@@ -199,6 +286,7 @@ def _action_info(row: store.ActionRow) -> ActionInfo:
             for pname, spec in params.items()
         ],
         description=row.description,
+        approval=row.approval,
     )
 
 
@@ -242,6 +330,7 @@ def _property_detail(p: store.PropertyInfo) -> PropertyDetail:
         derived_from=p.derived_from,
         description=p.description,
         unique=p.unique,
+        streamed="topic_template" in (p.data_source or {}),
     )
 
 
@@ -297,10 +386,15 @@ def _entity_matches_filters(entity: Entity, filters: EntityFilters | None) -> bo
     return True
 
 
+_FORM_B_TTL_S = 2.0
+
+
 class HenosisEngine:
     def __init__(self, project_dir: Path, *, read_only: bool = True) -> None:
         self._project_dir = Path(project_dir)
         self._session = session.open_session(project_dir, read_only=read_only)
+        self._log: action_log.ActionLog | None = None
+        self._form_b_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
     def close(self) -> None:
         self._session.close()
@@ -405,6 +499,7 @@ class HenosisEngine:
         binding = self._require_binding(type)
         attached = self._resolve_attached(binding)
         self._ensure_fallback_view(binding, attached, ids=[planner.strip_id_prefix(binding, id)])
+        fields, located_by = self._split_location(type, fields)
         projection = planner.resolve_projection(con, binding, fields, include_derived_state=True)
         sourced_projection = [p for p in projection if p in binding.column_mapping]
         derived_names = [p.split(".", 1)[1] for p in projection if p not in binding.column_mapping]
@@ -420,7 +515,71 @@ class HenosisEngine:
 
         for name in derived_names:
             entity.state[name] = self._evaluate_derived_state(binding, id, name)
-        return entity
+        return self._with_location([entity], located_by)[0]
+
+    def get_entities(
+        self, type: str, ids: Sequence[str], fields: list[str] | None = None
+    ) -> dict[str, Entity]:
+        """Many entities of one type by id, keyed by id; missing ids are left out. One read per
+        500 ids for sourced fields; derived fields fall back to `get_entity` per id."""
+        con = self._session.con
+        binding = self._require_binding(type)
+        located_fields, located_by = self._split_location(type, fields)
+        projection = planner.resolve_projection(con, binding, located_fields)
+        if any(p not in binding.column_mapping for p in projection):
+            out: dict[str, Entity] = {}
+            for eid in ids:
+                try:
+                    out[eid] = self.get_entity(type, eid, fields=fields)
+                except EntityNotFound:
+                    pass
+            return out
+        attached = self._resolve_attached(binding)
+        out = {}
+        unique = list(dict.fromkeys(ids))
+        for start in range(0, len(unique), 500):
+            chunk = unique[start : start + 500]
+            self._ensure_fallback_view(
+                binding, attached, ids=[planner.strip_id_prefix(binding, i) for i in chunk]
+            )
+            sql, params = planner.build_get_entities_query(binding, attached, projection, chunk)
+            cur = self._execute(sql, params, binding.connection_name)
+            columns = [d[0] for d in cur.description]
+            entities = mapper.rows_to_entities(binding, columns, cur.fetchall())
+            out.update((e.id, e) for e in self._with_location(entities, located_by))
+        return out
+
+    def _observed_location(self, type: str) -> str | None:
+        """The geometry observation a moving type's location is read from, if any."""
+        row = store.get_entity_spatial(self._session.con, type)
+        return row.from_observation if row is not None and row.frame == "geographic" else None
+
+    def _split_location(
+        self, type: str, fields: list[str] | None
+    ) -> tuple[list[str] | None, str | None]:
+        """`fields` without an observed location, and the observation to fill it from when asked."""
+        obs = self._observed_location(type)
+        if obs is None or fields is None:
+            return fields, None
+        wants = any(f in ("*", "spatial.*", "spatial.geometry") for f in fields)
+        rest = [f for f in fields if f not in ("spatial.*", "spatial.geometry")]
+        return (rest or None), (obs if wants else None)
+
+    def _with_location(self, entities: list[Entity], obs: str | None) -> list[Entity]:
+        """Entities with their location set from the latest reading of `obs`."""
+        if obs is None or not entities:
+            return entities
+        latest = self.get_latest_observations([e.id for e in entities], obs)
+        out = []
+        for e in entities:
+            reading = latest.get(e.id)
+            if reading is None or reading.value is None:
+                out.append(e)
+            else:
+                out.append(
+                    dataclasses.replace(e, spatial={**(e.spatial or {}), "geometry": reading.value})
+                )
+        return out
 
     def is_geographic(self, type: str) -> bool:
         """Whether a type's geometry is in world lon/lat (not a local frame on an asset)."""
@@ -433,7 +592,8 @@ class HenosisEngine:
         if binding is None:
             raise TypeNotFound(f"no EntityType's id_prefix matches {entity_id!r}")
         type_name = binding.entity_type_name
-        if not self.is_geographic(type_name) or "spatial.geometry" not in binding.column_mapping:
+        located = "spatial.geometry" in binding.column_mapping or self._observed_location(type_name)
+        if not self.is_geographic(type_name) or not located:
             raise FieldNotSupported(f"{type_name!r} has no geographic location")
         entity = self.get_entity(type_name, entity_id, fields=["spatial.geometry"])
         geom = geo.parse((entity.spatial or {}).get("geometry"))
@@ -483,6 +643,7 @@ class HenosisEngine:
                     f"order_by {order_by!r} is not a sourced, orderable field on {type!r}"
                     " (only a bare source column can be ordered server-side)"
                 )
+        fields, located_by = self._split_location(type, fields)
         projection = planner.resolve_projection(con, binding, fields)
         sql, params = planner.build_list_entities_query(
             binding, attached, projection, filters, at, limit, offset, order_path, descending
@@ -495,7 +656,7 @@ class HenosisEngine:
         total_row = self._execute(count_sql, count_params, binding.connection_name).fetchone()
         assert total_row is not None
 
-        items = mapper.rows_to_entities(binding, columns, rows)
+        items = self._with_location(mapper.rows_to_entities(binding, columns, rows), located_by)
         return EntityList(items=items, total=total_row[0], limit=limit, offset=offset)
 
     def count_entities(
@@ -588,15 +749,20 @@ class HenosisEngine:
             if not search_paths:
                 continue
             attached = self._resolve_attached(binding)
-            projection = planner.resolve_projection(
-                con, binding, fields if types is not None and len(types) == 1 else None
+            scoped, located_by = self._split_location(
+                type_name, fields if types is not None and len(types) == 1 else None
             )
+            projection = planner.resolve_projection(con, binding, scoped)
             sql, params = planner.build_search_query(
                 binding, attached, projection, search_paths, query, None, limit
             )
             cur = self._execute(sql, params, binding.connection_name)
             columns = [d[0] for d in cur.description]
-            items.extend(mapper.rows_to_entities(binding, columns, cur.fetchall()))
+            items.extend(
+                self._with_location(
+                    mapper.rows_to_entities(binding, columns, cur.fetchall()), located_by
+                )
+            )
 
         items = items[:limit]
         return EntityList(items=items, total=len(items), limit=limit, offset=0)
@@ -726,6 +892,7 @@ class HenosisEngine:
         action: str,
         subject_id: str | None = None,
         params: dict[str, Any] | None = None,
+        requested_by: str = "api",
     ) -> ActionResult:
         """Dispatch a declared write action against its source system.
 
@@ -737,8 +904,9 @@ class HenosisEngine:
         the supplied `params` (`{name}`) are substituted into the `execute`
         statement as SQL literals, then run via the connector's execute
         mechanism (postgres/mysql `<type>_execute` pass-through, or a direct
-        sqlite write). The source stays authoritative. Prototype — no
-        approval flow / audit yet.
+        sqlite write). The source stays authoritative. An action declared
+        `approval: required` is queued as a pending request instead (see
+        decide_action_request); every request and outcome is in the action log.
 
         `{entity_id}`/`{entity_raw_id}` remain accepted as aliases of the
         subject placeholders, so pre-subject action YAML keeps working.
@@ -749,9 +917,119 @@ class HenosisEngine:
             raise FieldNotFound(f"{action!r} is not a declared action")
 
         subject_type = self._resolve_action_subject(decl, subject_id)
+        params = params or {}
+        self._check_action_params(decl, params)
+        log = self._action_log()
+        record: dict[str, Any] = {
+            "id": log.new_id(),
+            "action": decl.name,
+            "label": decl.label,
+            "subject_id": subject_id,
+            "subject_type": subject_type,
+            "params": params,
+            "requested_by": requested_by,
+            "requested_at": action_log.now_iso(),
+        }
+        if decl.approval == "required":
+            record.update(status="pending", updated_at=record["requested_at"])
+            log.write(record)
+            return ActionResult(
+                action=decl.name,
+                connection=decl.data_source.get("connection") or decl.data_source.get("output", ""),
+                ok=True,
+                subject_type=subject_type,
+                subject_id=subject_id,
+                status="pending_approval",
+                request_id=record["id"],
+            )
+        return self._run_logged(decl, subject_type, record)
 
+    def _action_log(self) -> action_log.ActionLog:
+        if self._log is None:
+            self._log = action_log.ActionLog(self._project_dir)
+        return self._log
+
+    def _check_action_params(self, decl: store.ActionRow, params: dict[str, Any]) -> None:
+        declared = decl.parameters or {}
+        unknown = set(params) - set(declared)
+        if unknown:
+            raise ActionParameterError(
+                f"unknown parameter(s) for action {decl.name!r}: {sorted(unknown)} "
+                f"(declared: {sorted(declared)})"
+            )
+        for name, spec in declared.items():
+            if spec.get("required", False) and name not in params:
+                raise ActionParameterError(
+                    f"missing required parameter {name!r} for action {decl.name!r}"
+                )
+
+    def _run_logged(
+        self, decl: store.ActionRow, subject_type: str | None, record: dict[str, Any]
+    ) -> ActionResult:
+        """Dispatch and append the outcome to the action log."""
+        log = self._action_log()
+        self._form_b_cache.clear()
+        try:
+            result = self._dispatch_action(
+                decl, subject_type, record["subject_id"], record["params"]
+            )
+        except Exception as exc:
+            log.write({**record, "status": "failed", "failure": str(exc),
+                       "updated_at": action_log.now_iso()})
+            raise
+        log.write({
+            **record,
+            "status": "done" if result.ok else "failed",
+            "rows_affected": result.rows_affected,
+            "run_id": result.run_id,
+            "updated_at": action_log.now_iso(),
+        })
+        return dataclasses.replace(result, request_id=record["id"])
+
+    def list_action_requests(
+        self, status: str | None = None, subject_id: str | None = None, limit: int = 100
+    ) -> list[dict[str, Any]]:
+        """Action requests, newest first: pending ones and the record of every
+        dispatch (who asked, who approved, what happened)."""
+        return self._action_log().list(status=status, subject_id=subject_id, limit=limit)
+
+    def decide_action_request(
+        self, request_id: str, approve: bool, decided_by: str = "api", note: str | None = None
+    ) -> dict[str, Any]:
+        """Approve (and run) or reject a pending action request."""
+        log = self._action_log()
+        record = log.get(request_id)
+        if record is None:
+            raise FieldNotFound(f"no action request {request_id!r}")
+        if record.get("status") != "pending":
+            raise ActionParameterError(
+                f"action request {request_id!r} is {record.get('status')}, not pending"
+            )
+        decided = {**record, "decided_by": decided_by, "decided_at": action_log.now_iso(),
+                   "note": note}
+        if not approve:
+            return log.write({**decided, "status": "rejected",
+                              "updated_at": decided["decided_at"]})
+        decl = store.get_action(self._session.con, record["action"])
+        if decl is None:
+            raise FieldNotFound(f"{record['action']!r} is no longer a declared action")
+        try:
+            self._run_logged(decl, record.get("subject_type"), decided)
+        except Exception:
+            pass
+        return log.get(request_id) or decided
+
+    def _dispatch_action(
+        self,
+        decl: store.ActionRow,
+        subject_type: str | None,
+        subject_id: str | None,
+        params: dict[str, Any],
+    ) -> ActionResult:
+        action = decl.name
+        con = self._session.con
         if "component" in decl.data_source:
-            return self._perform_python_action(decl, subject_type, subject_id, params or {})
+            return self._perform_python_action(decl, subject_type, subject_id, params)
 
         connection_name = decl.data_source["connection"]
         info = store.get_connection(con, connection_name)
@@ -768,17 +1046,26 @@ class HenosisEngine:
             )
         self._resolve_attached_by_name(connection_name)
 
-        bindings = self._bind_action_literals(decl, subject_type, subject_id, params or {})
+        bindings = self._bind_action_literals(decl, subject_type, subject_id, params)
         statement = _substitute_action_placeholders(decl.data_source["execute"], bindings)
         exec_sql = connector.build_execute_sql(connection_name, statement)
-        cur = self._execute(exec_sql, [], connection_name)
+        writer = registry.open_writer(con, connection_name, self._project_dir)
+        try:
+            cur = writer.execute(exec_sql)
+            rows_affected = _changed_row_count(cur)
+        except duckdb.Error as e:
+            raise ConnectorError(
+                f"action {action!r} failed against {connection_name!r}: {e}"
+            ) from e
+        finally:
+            writer.close()
         return ActionResult(
             action=action,
             connection=connection_name,
             ok=True,
             subject_type=subject_type,
             subject_id=subject_id,
-            rows_affected=_changed_row_count(cur),
+            rows_affected=rows_affected,
         )
 
     def _resolve_action_subject(
@@ -994,11 +1281,13 @@ class HenosisEngine:
                 f"{property!r} has no data_source binding on {entity_type_name!r} — "
                 f"hand-authored-only observations aren't fetchable yet"
             )
-        if not any(k in prop.data_source for k in ("path_template", "table", "tag_template")):
+        if not any(
+            k in prop.data_source
+            for k in ("path_template", "table", "tag_template", "topic_template")
+        ):
             raise NotImplementedError(
-                f"observation {property!r} on {entity_type_name!r} uses an AF/topic "
-                f"binding — requires an AF/streaming connector, deferred "
-                f"(see CONNECTOR_INTERFACE.md)"
+                f"observation {property!r} on {entity_type_name!r} uses an AF "
+                f"binding — requires an AF connector, deferred (see CONNECTOR_INTERFACE.md)"
             )
         return prop
 
@@ -1049,6 +1338,12 @@ class HenosisEngine:
         """
         assert prop.data_source is not None
         ds = prop.data_source
+        if "topic_template" in ds:
+            hub, conn, topic = self._stream(entity_id, raw_id, prop)
+            now = datetime.now(UTC)
+            rows = hub.window(conn, topic, from_ or now - hub.retain(conn), to or now)
+            rows = _stream_rows(rows, ds.get("field"))
+            return self._register_stream_view(f"{topic}#{prop.name}", rows, prop.value_type)
         if "tag_template" in ds:
             if from_ is None or to is None:
                 raise ConnectorError(
@@ -1068,6 +1363,90 @@ class HenosisEngine:
             from_clause, where_sql, where_params, ds["timestamp_column"], ds["value_column"]
         )
 
+    def _stream(
+        self, entity_id: str, raw_id: str, prop: store.PropertyInfo
+    ) -> tuple[StreamHub, str, str]:
+        """The running hub, connection and expanded topic for a topic-bound observation."""
+        assert prop.data_source is not None
+        ds = prop.data_source
+        name = ds["connection"]
+        info = store.get_connection(self._session.con, name)
+        if info is None:
+            raise ConnectionNotFound(f"no connection named {name!r} is declared")
+        if info.connection_type not in STREAM_TYPES:
+            raise ConnectorError(
+                f"observation {prop.name!r} has a topic_template, but connection {name!r} is "
+                f"{info.connection_type!r}, not a stream ({', '.join(sorted(STREAM_TYPES))})"
+            )
+        hub = hub_for(self._project_dir)
+        settings = store.get_project_settings(self._session.con)
+        config = registry._resolve_or_raise(
+            info.config, get_backend_for_name(settings.secrets_backend), name
+        )
+        hub.ensure(
+            name, info.connection_type, config, self._project_dir, float(ds.get("retain_hours", 24))
+        )
+        return hub, name, expand_topic(ds["topic_template"], entity_id, raw_id, prop.name)
+
+    def _register_stream_view(
+        self, topic: str, rows: list[tuple[datetime, Any]], value_type: str
+    ) -> _ObsSource:
+        """Buffered readings as a session view the observation SQL builders read."""
+        import pyarrow as pa
+
+        numeric = value_type in ("float", "integer")
+        values = [_cast_stream(v, value_type) for _, v in rows]
+        table = pa.table(
+            {
+                "ts": pa.array([t.replace(tzinfo=None) for t, _ in rows], pa.timestamp("us")),
+                "value": pa.array(
+                    values,
+                    pa.float64()
+                    if numeric
+                    else pa.bool_()
+                    if value_type == "boolean"
+                    else pa.string(),
+                ),
+            }
+        )
+        view = "stream_" + uuid.uuid5(uuid.NAMESPACE_URL, topic).hex
+        self._session.con.register(view, table)
+        return _ObsSource(view, "", [], "ts", "value")
+
+    def stream_bindings(
+        self, type: str, properties: list[str] | None = None
+    ) -> list[StreamBinding]:
+        """A type's topic-bound observations (all, or those named), with their sources started.
+
+        The SSE endpoint matches hub messages against these to know which entity and
+        property each one is."""
+        con = self._session.con
+        binding = self._require_binding(type)
+        props = [p for p in store.list_properties(con, type) if p.section == "observations"]
+        if properties:
+            unknown = set(properties) - {p.name for p in props}
+            if unknown:
+                raise FieldNotFound(f"no observations {sorted(unknown)} on {type!r}")
+            props = [p for p in props if p.name in properties]
+        out: list[StreamBinding] = []
+        for p in props:
+            ds = p.data_source or {}
+            if "topic_template" not in ds:
+                continue
+            # Starts the source: a probe id expands the template; only the connection matters here.
+            hub, conn, _topic = self._stream(f"{binding.id_prefix}_", "_", p)
+            out.append(
+                StreamBinding(
+                    property=p.name,
+                    value_type=p.value_type,
+                    connection=conn,
+                    pattern=topic_pattern(ds["topic_template"], p.name),
+                    id_prefix=binding.id_prefix,
+                    field=ds.get("field"),
+                )
+            )
+        return out
+
     def get_observations(
         self,
         entity_id: str,
@@ -1080,6 +1459,8 @@ class HenosisEngine:
         _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
         assert prop.data_source is not None
         src = self._resolve_observation_source(entity_id, raw_id, prop, from_, to)
+        if "topic_template" in prop.data_source:  # the buffer's times are naive UTC
+            from_, to = _naive_utc(from_), _naive_utc(to)
         sql, params = planner.build_observations_query(
             src.from_clause,
             src.where_sql,
@@ -1105,6 +1486,12 @@ class HenosisEngine:
     def get_latest_observation(self, entity_id: str, property: str) -> Observation:
         _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
         assert prop.data_source is not None
+        if "topic_template" in prop.data_source:
+            hub, conn, topic = self._stream(entity_id, raw_id, prop)
+            reading = latest_stream_reading(hub, conn, topic, prop.data_source.get("field"))
+            if reading is None:
+                raise EntityNotFound(f"no observation data for {entity_id!r}.{property!r}")
+            return Observation(at=reading[0], value=_cast_stream(reading[1], prop.value_type))
         if "tag_template" in prop.data_source:
             _attached, connector = self._tag_connector(prop.data_source["connection"])
             tag = connector.resolve_tag(entity_id, prop.data_source["tag_template"])
@@ -1255,10 +1642,17 @@ class HenosisEngine:
                 return spec["default"]
         prop = self._resolve_observation_property(entity_type_name, spec["observation"])
         assert prop.data_source is not None
-        attached = self._resolve_attached_by_name(prop.data_source["connection"])
-        from_clause, extra_where_sql, extra_where_params = planner.resolve_observation_source(
-            prop.data_source, attached, entity_id, raw_id, spec["observation"]
-        )
+        if "topic_template" in prop.data_source:
+            now = datetime.now(UTC)
+            src = self._resolve_observation_source(
+                entity_id, raw_id, prop, now - planner._duration_to_timedelta(spec["window"]), now
+            )
+            from_clause, extra_where_sql, extra_where_params = src.from_clause, "", []
+        else:
+            attached = self._resolve_attached_by_name(prop.data_source["connection"])
+            from_clause, extra_where_sql, extra_where_params = planner.resolve_observation_source(
+                prop.data_source, attached, entity_id, raw_id, spec["observation"]
+            )
         sql, params = planner.build_derived_form_a_query(
             from_clause,
             extra_where_sql,
@@ -1299,15 +1693,45 @@ class HenosisEngine:
                 f"({inv.entity_type_name!r}.{inv.name!r}) requires the graph store — "
                 f"deferred to Phase 7 (see IMPLEMENTATION_PLAN.md)"
             )
-        occurred_at_mapping = other_binding.column_mapping.get("identity.occurred_at")
-        if occurred_at_mapping is None:
-            raise FieldNotSupported(
-                f"{inv.entity_type_name!r} has no sourced identity.occurred_at column — "
-                f"derived_from Form B's window filter needs it"
-            )
-        occurred_at_sql = planner.column_sql(occurred_at_mapping)
+        occurred_at_sql = None
+        if spec.get("window") is not None:
+            occurred_at_mapping = other_binding.column_mapping.get("identity.occurred_at")
+            if occurred_at_mapping is None:
+                raise FieldNotSupported(
+                    f"{inv.entity_type_name!r} has no sourced identity.occurred_at column — "
+                    f"derived_from Form B's window filter needs it"
+                )
+            occurred_at_sql = planner.column_sql(occurred_at_mapping)
+        value_sql = None
+        agg = spec.get("agg") or "count"
+        if agg != "count":
+            value_mapping = other_binding.column_mapping.get(spec.get("field") or "")
+            if value_mapping is None:
+                raise FieldNotSupported(
+                    f"derived_from Form B field {spec.get('field')!r} is not a sourced column "
+                    f"of {inv.entity_type_name!r}"
+                )
+            value_sql = planner.column_sql(value_mapping)
         filter_sql = planner.substitute_field_paths(spec["filter"], other_binding.column_mapping)
         attached = self._resolve_attached(other_binding)
+
+        # Without source-side pushdown each entity would rescan the table, so compute every
+        # entity's value in one grouped scan and keep it briefly for the rest of the page.
+        if type(attached).scan is AttachedConnection.scan:
+            key = (inv.entity_type_name, json.dumps(spec, sort_keys=True, default=str))
+            hit = self._form_b_cache.get(key)
+            if hit is None or time.monotonic() - hit[0] > _FORM_B_TTL_S:
+                sql, params = planner.build_derived_form_b_grouped_query(
+                    attached, other_binding.source_table, rel_binding["column"],
+                    occurred_at_sql, filter_sql, spec.get("window"), agg, value_sql,
+                )
+                rows = self._execute(sql, params, other_binding.connection_name).fetchall()
+                hit = (time.monotonic(), {str(fk): v for fk, v in rows})
+                self._form_b_cache[key] = hit
+            value = hit[1].get(raw_id)
+            if value is None:
+                return 0 if agg == "count" else spec["default"]
+            return value
 
         sql, params = planner.build_derived_form_b_query(
             attached,
@@ -1316,8 +1740,10 @@ class HenosisEngine:
             raw_id,
             occurred_at_sql,
             filter_sql,
-            spec["window"],
+            spec.get("window"),
             spec["default"],
+            agg,
+            value_sql,
         )
         row = self._execute(sql, params, other_binding.connection_name).fetchone()
         assert row is not None
@@ -1351,6 +1777,7 @@ class HenosisEngine:
                 "frame": spatial_row.frame,
                 "crs": spatial_row.crs,
                 "frame_of": spatial_row.frame_of,
+                "from_observation": spatial_row.from_observation,
             }
             if spatial_row is not None
             else None
@@ -1635,17 +2062,22 @@ class HenosisEngine:
             return [], None
 
         node_types = self._node_types(con, {r[0] for r in rows})
+        wanted = [
+            (from_id, rel_name, node_types[from_id])
+            for from_id, rel_name in rows
+            if from_id in node_types and (target_type is None or node_types[from_id] == target_type)
+        ]
+        by_type: dict[str, list[str]] = {}
+        for from_id, _rel, source_type in wanted:
+            by_type.setdefault(source_type, []).append(from_id)
+        found: dict[str, Entity] = {}
+        for source_type, ids in by_type.items():
+            found.update(self.get_entities(source_type, ids, fields=fields))
         items: list[RelatedEntity] = []
         involved: set[tuple[str, str]] = set()
-        for from_id, rel_name in rows:
-            source_type = node_types.get(from_id)
-            if source_type is None:
-                continue
-            if target_type is not None and source_type != target_type:
-                continue
-            try:
-                source_entity = self.get_entity(source_type, from_id, fields=fields)
-            except EntityNotFound:
+        for from_id, rel_name, source_type in wanted:
+            source_entity = found.get(from_id)
+            if source_entity is None:
                 continue
             if _entity_matches_filters(source_entity, filters):
                 items.append(RelatedEntity(relationship=rel_name, target=source_entity, pose=None))

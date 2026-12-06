@@ -1,0 +1,284 @@
+type: EntityType
+name: Aircraft
+extends: PhysicalAsset
+description: >
+  An aircraft in the fleet, made up of systems and their components. Its
+  location is the latest position reported by its transponder feed.
+identity:
+  registration: { type: string, required: true, unique: true }
+  serial_number: { type: string, unique: true, description: "Manufacturer serial number (MSN)." }
+  aircraft_type: { type: string }
+  seats: { type: integer }
+  entered_service: { type: date }
+  role:
+    type: enum
+    values: [line, spare]
+    description: "spare: kept off the schedule to cover for a grounded aircraft of its type."
+  planned_daily_hours:
+    type: float
+    unit: h
+    description: Flight hours a day the schedule plans for this aircraft.
+spatial: { geometry: point, from_observation: position }
+observations:
+  position:
+    value_type: geometry
+    description: Reported position (GeoJSON point), from the transponder feed.
+    data_source:
+      connection: adsb
+      topic_template: "adsb/{raw_id}"
+      field: position
+      retain_hours: 2
+  track:
+    value_type: float
+    unit: deg
+    description: Direction of travel over the ground, degrees true.
+    data_source:
+      connection: adsb
+      topic_template: "adsb/{raw_id}"
+      field: track
+      retain_hours: 2
+  ground_speed:
+    value_type: float
+    unit: kt
+    description: Speed over the ground; 0 on the ground.
+    data_source:
+      connection: adsb
+      topic_template: "adsb/{raw_id}"
+      field: ground_speed
+      retain_hours: 2
+  altitude:
+    value_type: float
+    unit: ft
+    description: Pressure altitude; 0 on the ground.
+    data_source:
+      connection: adsb
+      topic_template: "adsb/{raw_id}"
+      field: altitude
+      retain_hours: 2
+  flight_hours:
+    value_type: float
+    unit: h
+    description: Hours flown each day, from completed flights.
+    data_source:
+      connection: mro_db
+      table: daily_utilisation
+      entity_id_column: aircraft_id
+      timestamp_column: day
+      value_column: flight_hours
+  cycles:
+    value_type: integer
+    description: Take-off and landing cycles each day.
+    data_source:
+      connection: mro_db
+      table: daily_utilisation
+      entity_id_column: aircraft_id
+      timestamp_column: day
+      value_column: cycles
+  maintenance_cost:
+    value_type: float
+    unit: AUD
+    description: Cost of each completed work order, labour and parts, at completion.
+    data_source:
+      connection: work_order_store
+      table: work_orders.parquet
+      entity_id_column: aircraft_id
+      timestamp_column: completed_at
+      value_column: total_cost
+  assessed_availability:
+    value_type: string
+    description: available, restricted or grounded, as last assessed.
+    data_source:
+      connection: availability_store
+      table: availability.parquet
+      entity_id_column: entity_id
+      timestamp_column: assessed_at
+      value_column: status
+  assessed_cause:
+    value_type: string
+    description: Why the aircraft is not fully available, as last assessed.
+    data_source:
+      connection: availability_store
+      table: availability.parquet
+      entity_id_column: entity_id
+      timestamp_column: assessed_at
+      value_column: cause
+  assessed_reason:
+    value_type: string
+    description: The chain from aircraft to the failed item, as last assessed.
+    data_source:
+      connection: availability_store
+      table: availability.parquet
+      entity_id_column: entity_id
+      timestamp_column: assessed_at
+      value_column: reason
+state:
+  flight_status:
+    value_type: enum
+    values: [airborne, on_ground]
+  dispatch_reliability:
+    value_type: float
+    description: >
+      Share of departures in the last 90 days not delayed more than 15 minutes
+      by a technical cause (IATA delay codes 41 and 43).
+  availability:
+    value_type: enum
+    values: [available, restricted, grounded]
+    description: >
+      available: can fly any route. restricted: can fly with limits from a
+      deferred item (e.g. day only, no icing). grounded: cannot fly.
+    derived_from:
+      inputs:
+        status:
+          observation: assessed_availability
+          agg: latest
+          default: available
+      expr: status
+  grounding_cause:
+    value_type: enum
+    values: [none, scheduled_check, maintenance, awaiting_parts, deferral_expired, deferred_item]
+    description: >
+      Why the aircraft is restricted or grounded: in a planned check, under
+      repair, waiting on a part, past a deferral's limit, or flying with a
+      deferred item.
+    derived_from:
+      inputs:
+        cause:
+          observation: assessed_cause
+          agg: latest
+          default: none
+      expr: cause
+  availability_reason:
+    value_type: string
+    description: The system, component, defect and work order behind the availability.
+    derived_from:
+      inputs:
+        reason:
+          observation: assessed_reason
+          agg: latest
+          default: ""
+      expr: reason
+  cost_per_flight_hour:
+    value_type: float
+    description: Maintenance cost (AUD) over the last 90 days divided by hours flown in them.
+    derived_from:
+      inputs:
+        cost:
+          observation: maintenance_cost
+          window: 90d
+          agg: sum
+          default: 0
+        hours:
+          observation: flight_hours
+          window: 90d
+          agg: sum
+          default: 0
+      expr: "CASE WHEN hours > 0 THEN cost / hours ELSE NULL END"
+  flights_at_risk:
+    value_type: integer
+    description: Upcoming flights assigned to this aircraft that are at risk, for any reason.
+    derived_from:
+      inputs:
+        n:
+          from: flights
+          filter: "state.status = 'at_risk'"
+          agg: count
+          default: 0
+      expr: n
+  passengers_at_risk:
+    value_type: integer
+    description: Passengers booked on this aircraft's flights at risk.
+    derived_from:
+      inputs:
+        n:
+          from: flights
+          filter: "state.status = 'at_risk'"
+          agg: sum
+          field: identity.passengers
+          default: 0
+      expr: n
+  connections_at_risk:
+    value_type: integer
+    description: Passengers on flights at risk who are booked on to another flight.
+    derived_from:
+      inputs:
+        n:
+          from: flights
+          filter: "state.status = 'at_risk'"
+          agg: sum
+          field: identity.connecting_passengers
+          default: 0
+      expr: n
+  open_defects:
+    value_type: integer
+    description: Defects raised in the last year that are still open or deferred.
+    derived_from:
+      inputs:
+        n:
+          from: defects
+          filter: "state.status != 'closed'"
+          window: 365d
+          agg: count
+          default: 0
+      expr: n
+relationships:
+  home_base:
+    target: Base
+    cardinality: one
+    temporal: true
+    description: The base the aircraft is assigned to (changes when it is moved).
+  located_at:
+    target: Base
+    cardinality: one
+    temporal: false
+    description: The airport the aircraft is on the ground at; none while airborne.
+  current_flight:
+    target: Flight
+    cardinality: one
+    temporal: false
+    description: The flight in progress, while airborne.
+  parts:
+    target: AircraftSystem
+    cardinality: many
+    temporal: false
+    kind: network
+    inverse: aircraft
+    description: The aircraft's systems; each system's parts are its components.
+documents:
+  aircraft_model:
+    media_type: model/gltf-binary
+    cardinality: one
+    data_source:
+      connection: doc_store
+      path_template: "models/{entity_id}.glb"
+data_source:
+  connection: mro_db
+  table: aircraft_live
+  id_column: id
+  id_prefix: "aircraft:"
+  columns:
+    identity.registration: id
+    identity.serial_number: serial_number
+    identity.aircraft_type: aircraft_type
+    identity.seats: { expr: "CAST(seats AS INTEGER)" }
+    identity.entered_service: entered_service
+    identity.planned_daily_hours: { expr: "CAST(planned_daily_hours AS DOUBLE)" }
+    identity.role: role
+    state.flight_status: flight_status
+    state.dispatch_reliability: { expr: "CAST(dispatch_reliability AS DOUBLE)" }
+  relationships:
+    home_base:
+      column: home_base_id
+      id_prefix: "base:"
+      valid_from_column: home_base_from
+    located_at:
+      column: located_at_id
+      id_prefix: "base:"
+    current_flight:
+      column: current_flight_id
+      id_prefix: "flight:"
+    parts:
+      via_table: aircraft_systems
+      via_from_column: aircraft_id
+      via_to_column: id
+      via_from_prefix: "aircraft:"
+      via_to_prefix: "system:"

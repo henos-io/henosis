@@ -9,7 +9,7 @@ from pathlib import Path
 import typer
 import uvicorn
 
-from henosis.serving.api.app import create_app
+from henosis.serving.api.app import SHUTDOWN_GRACE_S, create_app
 
 
 def explorer_command(
@@ -20,4 +20,6 @@ def explorer_command(
     port: int = typer.Option(8000, "--port", help="Port to bind"),
 ) -> None:
     typer.echo(f"henosis explorer for {project} at http://{host}:{port}/explorer")
-    uvicorn.run(create_app(project), host=host, port=port)
+    uvicorn.run(
+        create_app(project), host=host, port=port, timeout_graceful_shutdown=SHUTDOWN_GRACE_S
+    )

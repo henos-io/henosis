@@ -946,6 +946,8 @@ def _populate() -> None:
             step.count(done, len(defects.items), "work orders")
             engine.perform_action("raise_work_order", defect.id, {"raised_at": raised_at})
 
+    # Seeding actions are setup, not activity: start the demo with an empty action log.
+    (HERE / ".henosis" / "action_log.jsonl").unlink(missing_ok=True)
     print(f"populated: {len(defects.items)} work order(s)", flush=True)
 
 

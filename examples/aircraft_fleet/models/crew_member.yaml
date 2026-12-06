@@ -1,0 +1,42 @@
+type: EntityType
+name: CrewMember
+extends: Actor
+description: A pilot or cabin crew member, based at an airport and rostered on flights.
+identity:
+  employee_no: { type: string, required: true, unique: true }
+  name: { type: string, required: true }
+  role:
+    type: enum
+    values: [captain, first_officer, cabin_crew]
+  type_rating:
+    type: string
+    description: The aircraft type the crew member is qualified on; they can only fly that type.
+  unavailable_from: { type: datetime }
+  unavailable_until: { type: datetime }
+state:
+  status:
+    value_type: enum
+    values: [available, standby, sick, leave]
+    description: "standby: not rostered, can be called in to cover a flight."
+relationships:
+  base:
+    target: Base
+    cardinality: one
+    temporal: false
+data_source:
+  connection: mro_db
+  table: crew_live
+  id_column: id
+  id_prefix: "crew:"
+  columns:
+    identity.employee_no: id
+    identity.name: name
+    identity.role: role
+    identity.type_rating: type_rating
+    identity.unavailable_from: unavailable_from
+    identity.unavailable_until: unavailable_until
+    state.status: status
+  relationships:
+    base:
+      column: base_id
+      id_prefix: "base:"

@@ -61,6 +61,7 @@ class ConnectionType(StrEnum):
     rest = "rest"
     pi_web_api = "pi_web_api"
     mqtt = "mqtt"
+    replay = "replay"
     arrow_flight = "arrow_flight"
     adbc = "adbc"
     file = "file"
@@ -226,6 +227,8 @@ class SpatialConfig(HenosisModel):
     frame: SpatialFrame = SpatialFrame.geographic
     crs: str | None = None
     frame_of: str | None = None
+    from_observation: str | None = None
+    """A geometry observation whose latest reading is the entity's location (a moving asset)."""
 
     @model_validator(mode="after")
     def _frame_consistency(self) -> SpatialConfig:
@@ -500,19 +503,31 @@ class DerivedInputFormC(HenosisModel):
 
 
 class DerivedInputFormB(HenosisModel):
+    """Form B: aggregate the related entities pointing at this one. `count`
+    counts them; sum/avg/min/max need `field` (the related type's
+    identity./state. path). Without `window`, every related row counts."""
+
     from_: str = Field(alias="from")
     filter: str
-    window: str
+    window: str | None = None
     agg: str
+    field: str | None = None
     default: float | int | bool | str
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     @field_validator("window")
     @classmethod
-    def _window_format(cls, v: str) -> str:
-        if not _DURATION_RE.fullmatch(v):
+    def _window_format(cls, v: str | None) -> str | None:
+        if v is not None and not _DURATION_RE.fullmatch(v):
             raise ValueError(f"window must match '<int>[smhdw]', e.g. '90d', got {v!r}")
+        return v
+
+    @field_validator("field")
+    @classmethod
+    def _field_path(cls, v: str | None) -> str | None:
+        if v is not None and not _ATTRIBUTE_PATH_RE.fullmatch(v):
+            raise ValueError(f"field must be 'identity.<field>' or 'state.<field>', got {v!r}")
         return v
 
 
@@ -598,6 +613,8 @@ class TopicObservationSource(HenosisModel):
     connection: str
     topic_template: str
     retain_hours: int = 24
+    field: str | None = None
+    """The key holding this observation when one message carries several (a JSON object)."""
 
 
 _OBS_SHAPE_REQUIRED: dict[str, frozenset[str]] = {
@@ -612,7 +629,7 @@ _OBS_SHAPE_OPTIONAL: dict[str, frozenset[str]] = {
     "table": frozenset(),
     "tag": frozenset(),
     "af": frozenset(),
-    "topic": frozenset({"retain_hours"}),
+    "topic": frozenset({"retain_hours", "field"}),
 }
 
 
@@ -797,6 +814,7 @@ class ActionDecl(HenosisModel):
     label: str | None = None
     description: str | None = None
     subject: SubjectSpec | None = None
+    approval: Literal["none", "required"] = "none"
     parameters: dict[str, ActionParameter] = Field(default_factory=dict)
     inputs: dict[str, ActionInputField] = Field(default_factory=dict)
     data_source: ActionSource
@@ -886,6 +904,24 @@ class EntityType(HenosisModel):
         _check_no_reserved_names(self.observations, context=f"EntityType[{label}].observations")
         _check_no_reserved_names(self.state, context=f"EntityType[{label}].state")
         _check_no_reserved_names(self.documents, context=f"EntityType[{label}].documents")
+        return self
+
+    @model_validator(mode="after")
+    def _spatial_from_observation_is_geometry(self) -> EntityType:
+        name = self.spatial.from_observation if self.spatial is not None else None
+        if name is None:
+            return self
+        obs = self.observations.get(name)
+        if obs is None or obs.value_type != "geometry":
+            raise ValueError(
+                f"EntityType[{self.name}].spatial.from_observation {name!r} must name a "
+                "declared observation with value_type: geometry"
+            )
+        if self.spatial is not None and self.spatial.frame is not SpatialFrame.geographic:
+            raise ValueError(
+                f"EntityType[{self.name}].spatial.from_observation is only valid in the "
+                "geographic frame"
+            )
         return self
 
     @model_validator(mode="after")

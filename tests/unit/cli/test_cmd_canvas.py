@@ -5,6 +5,7 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from henosis.cli.main import app
+from henosis.serving.api.app import SHUTDOWN_GRACE_S
 
 runner = CliRunner()
 
@@ -25,7 +26,7 @@ def test_canvas_serves_the_project_with_mcp(monkeypatch, tmp_path: Path) -> None
     )
     monkeypatch.setattr(
         "henosis.cli.cmd_canvas.uvicorn.run",
-        lambda app_, host, port: seen.update(app=app_, host=host, port=port),
+        lambda app_, host, port, **kw: seen.update(app=app_, host=host, port=port, **kw),
     )
     opened: list[str] = []
     monkeypatch.setattr(
@@ -42,6 +43,7 @@ def test_canvas_serves_the_project_with_mcp(monkeypatch, tmp_path: Path) -> None
         "app": "app",
         "host": "127.0.0.1",
         "port": 8123,
+        "timeout_graceful_shutdown": SHUTDOWN_GRACE_S,
     }
     assert opened == []
     assert "http://127.0.0.1:8123/" in result.output

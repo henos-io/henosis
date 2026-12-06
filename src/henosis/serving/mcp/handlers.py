@@ -540,6 +540,7 @@ def perform_action(
     action: str,
     subject_id: str | None = None,
     params: dict[str, Any] | None = None,
+    requested_by: str = "api",
 ) -> dict[str, Any]:
     if read_only():
         return {
@@ -549,12 +550,53 @@ def perform_action(
         }
 
     def _call() -> dict[str, Any]:
-        return _asdict(engine.perform_action(action, subject_id, params=params))
+        return _asdict(
+            engine.perform_action(action, subject_id, params=params, requested_by=requested_by)
+        )
 
     return _safe(
         _call,
         tool="perform_action",
         args={"action": action, "subject_id": subject_id, "params": params},
+    )
+
+
+def list_action_requests(
+    engine: HenosisEngine,
+    status: str | None = None,
+    subject_id: str | None = None,
+    limit: int = 100,
+) -> dict[str, Any]:
+    def _call() -> dict[str, Any]:
+        return {"requests": engine.list_action_requests(status, subject_id, limit)}
+
+    return _safe(
+        _call,
+        tool="list_action_requests",
+        args={"status": status, "subject_id": subject_id, "limit": limit},
+    )
+
+
+def decide_action_request(
+    engine: HenosisEngine,
+    request_id: str,
+    approve: bool,
+    decided_by: str = "api",
+    note: str | None = None,
+) -> dict[str, Any]:
+    if read_only():
+        return {
+            "error": "ReadOnly",
+            "message": "This henosis server is read-only, so no action request can be decided.",
+        }
+
+    def _call() -> dict[str, Any]:
+        return engine.decide_action_request(request_id, approve, decided_by, note)
+
+    return _safe(
+        _call,
+        tool="decide_action_request",
+        args={"request_id": request_id, "approve": approve},
     )
 
 

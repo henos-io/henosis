@@ -74,6 +74,9 @@ owl = [
 snowflake = [
     "snowflake-connector-python[pandas]>=3.0",
 ]
+streaming = [
+    "paho-mqtt>=2.0",
+]
 
 [project.scripts]
 henosis = "henosis.cli.main:main"
