@@ -80,6 +80,57 @@ state:
           agg: latest
           default: 230
       expr: "(253.0 - vmax_now) / 253.0"
+  peak_utilisation_7d:
+    value_type: float
+    description: Highest load current in the last 7 days as a fraction of thermal_rating_a.
+    derived_from:
+      inputs:
+        peak: { observation: load_current, window: 7d, agg: max, default: 0 }
+        rating: { attribute: identity.thermal_rating_a, default: 0 }
+      expr: "CASE WHEN rating > 0 THEN peak / rating ELSE NULL END"
+  peak_export_7d:
+    value_type: float
+    unit: kW
+    description: Highest reverse power flow from downstream PV in the last 7 days.
+    derived_from:
+      inputs:
+        v: { observation: export_flow, window: 7d, agg: max, default: 0 }
+      expr: v
+  open_defects:
+    value_type: integer
+    description: Defects on the feeder that are not yet resolved.
+    derived_from:
+      inputs:
+        n:
+          from: defects
+          filter: "state.status != 'resolved'"
+          agg: count
+          default: 0
+      expr: n
+  unplanned_outages:
+    value_type: integer
+    description: Unplanned outages on the feeder on record.
+    derived_from:
+      inputs:
+        n:
+          from: outages
+          filter: "identity.outage_type = 'unplanned'"
+          agg: count
+          default: 0
+      expr: n
+  customer_minutes_lost:
+    value_type: integer
+    unit: min
+    description: Customer minutes lost to unplanned outages on record.
+    derived_from:
+      inputs:
+        n:
+          from: outages
+          filter: "identity.outage_type = 'unplanned'"
+          agg: sum
+          field: identity.customer_minutes_lost
+          default: 0
+      expr: n
 relationships:
   source_substation:
     target: ZoneSubstation

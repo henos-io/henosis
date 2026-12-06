@@ -28,6 +28,7 @@ relationships:
     target: Feeder
     cardinality: one
     temporal: false
+    inverse: outages
 data_source:
   connection: assets_db
   table: outages

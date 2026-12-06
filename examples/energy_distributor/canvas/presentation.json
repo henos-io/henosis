@@ -17,12 +17,16 @@
       }
     },
     "DistributionTransformer": {
-      "symbol": "transformer"
+      "symbol": "transformer",
+      "figures": ["state.utilisation_ratio", "state.peak_load_7d", "state.open_defects"],
+      "formats": { "state.utilisation_ratio": "pct" }
     },
     "ConnectionPoint": {
       "symbol": "load"
     },
     "Feeder": {
+      "figures": ["state.utilisation_ratio", "state.peak_utilisation_7d", "state.voltage_headroom", "state.open_defects", "state.unplanned_outages", "state.customer_minutes_lost"],
+      "formats": { "state.utilisation_ratio": "pct", "state.peak_utilisation_7d": "pct", "state.voltage_headroom": "pct" },
       "trendEvents": ["Outage", "Defect"],
       "symbol": "line",
       "performance": {

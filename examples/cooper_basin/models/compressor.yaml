@@ -58,6 +58,22 @@ state:
     value_type: enum
     values: [running, standby, tripped, maintenance]
     description: Live running state of the station — running, on standby, tripped, or down for maintenance.
+  throughput_7d:
+    value_type: float
+    unit: m3/d
+    description: Average daily throughput over the last 7 days.
+    derived_from:
+      inputs:
+        v: { observation: throughput, window: 7d, agg: avg, default: 0 }
+      expr: v
+  discharge_pressure_now:
+    value_type: float
+    unit: kPa
+    description: Latest discharge pressure.
+    derived_from:
+      inputs:
+        v: { observation: discharge_pressure, agg: latest, default: 0 }
+      expr: v
 data_source:
   connection: entities_db
   table: compressors

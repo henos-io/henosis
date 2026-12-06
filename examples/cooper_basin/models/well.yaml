@@ -181,6 +181,42 @@ state:
         - LEAST(water_cut_avg_30d, 100) * 0.3
         - GREATEST(-pressure_trend_90d, 0) * 0.5
         - LEAST(fault_count_90d, 10) * 5
+  gas_rate_30d:
+    value_type: float
+    unit: m3/d
+    description: Average daily gas rate over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: gas_rate, window: 30d, agg: avg, default: 0 }
+      expr: v
+  deferred_gas_30d:
+    value_type: float
+    unit: m3/d
+    description: Average daily gas deferred by downstream constraints over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: deferred_gas, window: 30d, agg: avg, default: 0 }
+      expr: v
+  water_cut_30d:
+    value_type: float
+    unit: percent
+    description: Average water cut over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: water_cut, window: 30d, agg: avg, default: 0 }
+      expr: v
+  defects_12m:
+    value_type: integer
+    description: Integrity findings recorded against the well in the last year.
+    derived_from:
+      inputs:
+        n:
+          from: defects
+          filter: "1 = 1"
+          agg: count
+          window: 365d
+          default: 0
+      expr: n
 documents:
   completion_report:
     media_type: application/pdf

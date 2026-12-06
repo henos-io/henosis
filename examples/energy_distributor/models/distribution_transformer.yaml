@@ -41,6 +41,25 @@ state:
           attribute: identity.rating_kva
           default: 0
       expr: "CASE WHEN rating > 0 THEN load_now / rating ELSE NULL END"
+  peak_load_7d:
+    value_type: float
+    unit: kVA
+    description: Highest load in the last 7 days.
+    derived_from:
+      inputs:
+        v: { observation: load_kva, window: 7d, agg: max, default: 0 }
+      expr: v
+  open_defects:
+    value_type: integer
+    description: Defects on the transformer that are not yet resolved.
+    derived_from:
+      inputs:
+        n:
+          from: defects
+          filter: "state.status != 'resolved'"
+          agg: count
+          default: 0
+      expr: n
 relationships:
   feeder:
     target: Feeder
