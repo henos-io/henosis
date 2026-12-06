@@ -256,8 +256,18 @@ def _write_parquet(
 def build_network() -> dict[str, list[dict]]:
     rng = random.Random(7)
     operators = [
-        {"id": 1, "name": "SA Power Networks", "abn": "13 332 330 749", "operator_type": "dnsp"},
-        {"id": 2, "name": "ElectraNet", "abn": "41 094 482 416", "operator_type": "tnsp"},
+        {
+            "id": 1,
+            "name": "Southern Grid Distribution",
+            "abn": "00 000 000 001",
+            "operator_type": "dnsp",
+        },
+        {
+            "id": 2,
+            "name": "Southern Grid Transmission",
+            "abn": "00 000 000 002",
+            "operator_type": "tnsp",
+        },
     ]
 
     service_areas: list[dict] = []
@@ -629,7 +639,7 @@ def _build_defects(rng, transformers, feeders, dtx) -> list[dict]:
     return defects
 
 
-# Reliability calibrated to SA Power Networks' Annual Public Performance Report 2025/26:
+# Reliability calibrated to a typical Australian distributor's published 2025/26 performance:
 # normalised unplanned SAIDI/SAIFI by ESCOSA feeder category (Table 1) and minutes by cause
 # (weather incl. unknown 86, equipment failure 52, other 22 of ~160).
 _CATEGORY = {

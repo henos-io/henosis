@@ -85,8 +85,8 @@
 - **`unique` on property details** in `/v1/types`: the canvas uses it to pick each type's
   code (UWI, NMI, work-order number).
 - **Examples**: Cooper Basin gains Deferment records with a loss history and opens in US
-  oilfield units. The energy distributor's outages are calibrated to SA Power Networks'
-  2025/26 reliability figures, with feeder categories, customer counts and targets. Type
+  oilfield units. The energy distributor's outages are calibrated to typical Australian
+  distributor reliability figures, with feeder categories, customer counts and targets. Type
   and field descriptions rewritten as plain definitions.
 - **Fix**: derived values use their input defaults when an observation file is missing.
 
