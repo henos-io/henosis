@@ -94,43 +94,43 @@ state:
     description: Highest reverse power flow from downstream PV in the last 7 days.
     derived_from:
       inputs:
-        v: { observation: export_flow, window: 7d, agg: max, default: 0 }
-      expr: v
+        export_flow_max_7d: { observation: export_flow, window: 7d, agg: max, default: 0 }
+      expr: export_flow_max_7d
   open_defects:
     value_type: integer
     description: Defects on the feeder that are not yet resolved.
     derived_from:
       inputs:
-        n:
+        defects_count:
           from: defects
           filter: "state.status != 'resolved'"
           agg: count
           default: 0
-      expr: n
+      expr: defects_count
   unplanned_outages:
     value_type: integer
     description: Unplanned outages on the feeder on record.
     derived_from:
       inputs:
-        n:
+        outages_count:
           from: outages
           filter: "identity.outage_type = 'unplanned'"
           agg: count
           default: 0
-      expr: n
+      expr: outages_count
   customer_minutes_lost:
     value_type: integer
     unit: min
     description: Customer minutes lost to unplanned outages on record.
     derived_from:
       inputs:
-        n:
+        customer_minutes_lost_sum:
           from: outages
           filter: "identity.outage_type = 'unplanned'"
           agg: sum
           field: identity.customer_minutes_lost
           default: 0
-      expr: n
+      expr: customer_minutes_lost_sum
 relationships:
   source_substation:
     target: ZoneSubstation

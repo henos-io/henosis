@@ -89,27 +89,27 @@ state:
     description: Highest top-oil temperature in the last 7 days.
     derived_from:
       inputs:
-        v: { observation: oil_temperature, window: 7d, agg: max, default: 0 }
-      expr: v
+        oil_temperature_max_7d: { observation: oil_temperature, window: 7d, agg: max, default: 0 }
+      expr: oil_temperature_max_7d
   load_factor_7d:
     value_type: float
     unit: percent
     description: Average load factor over the last 7 days.
     derived_from:
       inputs:
-        v: { observation: load_factor, window: 7d, agg: avg, default: 0 }
-      expr: v
+        load_factor_avg_7d: { observation: load_factor, window: 7d, agg: avg, default: 0 }
+      expr: load_factor_avg_7d
   open_defects:
     value_type: integer
     description: Defects on the transformer that are not yet resolved.
     derived_from:
       inputs:
-        n:
+        defects_count:
           from: defects
           filter: "state.status != 'resolved'"
           agg: count
           default: 0
-      expr: n
+      expr: defects_count
 lifecycle:
   tracked: true
   states: [ordered, installed, commissioned, in_service, decommissioned]

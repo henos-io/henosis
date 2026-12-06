@@ -47,19 +47,19 @@ state:
     description: Highest load in the last 7 days.
     derived_from:
       inputs:
-        v: { observation: load_kva, window: 7d, agg: max, default: 0 }
-      expr: v
+        load_kva_max_7d: { observation: load_kva, window: 7d, agg: max, default: 0 }
+      expr: load_kva_max_7d
   open_defects:
     value_type: integer
     description: Defects on the transformer that are not yet resolved.
     derived_from:
       inputs:
-        n:
+        defects_count:
           from: defects
           filter: "state.status != 'resolved'"
           agg: count
           default: 0
-      expr: n
+      expr: defects_count
 relationships:
   feeder:
     target: Feeder

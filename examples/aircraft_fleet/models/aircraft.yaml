@@ -178,48 +178,48 @@ state:
     description: Upcoming flights assigned to this aircraft that are at risk, for any reason.
     derived_from:
       inputs:
-        n:
+        flights_at_risk_count:
           from: flights
           filter: "state.status = 'at_risk'"
           agg: count
           default: 0
-      expr: n
+      expr: flights_at_risk_count
   passengers_at_risk:
     value_type: integer
     description: Passengers booked on this aircraft's flights at risk.
     derived_from:
       inputs:
-        n:
+        passengers_sum:
           from: flights
           filter: "state.status = 'at_risk'"
           agg: sum
           field: identity.passengers
           default: 0
-      expr: n
+      expr: passengers_sum
   connections_at_risk:
     value_type: integer
     description: Passengers on flights at risk who are booked on to another flight.
     derived_from:
       inputs:
-        n:
+        connecting_passengers_sum:
           from: flights
           filter: "state.status = 'at_risk'"
           agg: sum
           field: identity.connecting_passengers
           default: 0
-      expr: n
+      expr: connecting_passengers_sum
   open_defects:
     value_type: integer
     description: Defects raised in the last year that are still open or deferred.
     derived_from:
       inputs:
-        n:
+        open_defect_count:
           from: defects
           filter: "state.status != 'closed'"
           window: 365d
           agg: count
           default: 0
-      expr: n
+      expr: open_defect_count
 relationships:
   home_base:
     target: Base
