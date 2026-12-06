@@ -1,6 +1,6 @@
 {
   "units": {
-    "acronyms": ["NMI", "DTx", "HV", "PV", "SAIDI", "SAIFI"]
+    "acronyms": ["SCADA", "CMMS", "GIS", "NMI", "DTx", "HV", "PV", "SAIDI", "SAIFI"]
   },
   "nav": ["ZoneSubstation", "Transformer", "Feeder", "DistributionTransformer", "ConnectionPoint", "Defect", "WorkOrder", "Outage"],
   "types": {
@@ -17,12 +17,22 @@
       }
     },
     "DistributionTransformer": {
-      "symbol": "transformer"
+      "symbol": "transformer",
+      "figures": ["state.utilisation_ratio", "state.peak_load_7d", "state.open_defects"],
+      "formats": { "state.utilisation_ratio": "pct" }
     },
     "ConnectionPoint": {
       "symbol": "load"
     },
     "Feeder": {
+      "attention": [
+        { "field": "state.utilisation_ratio", "op": ">=", "value": 1, "tone": "crit", "say": "Over its thermal rating", "short": "Overloaded" },
+        { "field": "state.utilisation_ratio", "op": ">=", "value": 0.9, "tone": "warn", "say": "Close to its thermal rating", "short": "Near limit" },
+        { "field": "state.voltage_headroom", "op": "<", "value": 0, "tone": "warn", "say": "Voltage above 253 V from PV export", "short": "High voltage" }
+      ],
+      "impact": ["identity.customers"],
+      "figures": ["state.utilisation_ratio", "state.peak_utilisation_7d", "state.voltage_headroom", "state.open_defects", "state.unplanned_outages", "state.customer_minutes_lost"],
+      "formats": { "state.utilisation_ratio": "pct", "state.peak_utilisation_7d": "pct", "state.voltage_headroom": "pct" },
       "trendEvents": ["Outage", "Defect"],
       "symbol": "line",
       "performance": {
@@ -33,6 +43,7 @@
       }
     },
     "Outage": {
+      "open": ["planned", "active"],
       "losses": {
         "value": "identity.customer_minutes_lost",
         "cause": "identity.cause",

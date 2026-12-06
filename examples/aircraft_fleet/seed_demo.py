@@ -28,6 +28,7 @@ import argparse
 import json
 import math
 import random
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -1664,6 +1665,48 @@ LEFT JOIN dr ON dr.aircraft_id = a.id;
 """
 
 
+FLIGHTS_KEPT_DAYS = 14
+
+
+def _trim_flights() -> int:
+    """Keep two weeks of past flights. Older days stay as daily utilisation and a stored 90-day
+    dispatch rate, so trends and reliability read the same with far fewer flights to list."""
+    con = sqlite3.connect(DATA_DIR / "mro.db")
+    try:
+        (day,) = con.execute(f"SELECT date(now, '-{FLIGHTS_KEPT_DAYS} days') FROM clock").fetchone()
+        # Typed columns: a table made AS SELECT from a view is untyped, read as blobs.
+        con.executescript("""
+CREATE TABLE utilisation_history (aircraft_id TEXT, day TEXT, flight_hours REAL, cycles INTEGER);
+CREATE TABLE dispatch_90d (aircraft_id TEXT PRIMARY KEY, dispatch_reliability REAL);
+INSERT INTO dispatch_90d SELECT id, dispatch_reliability FROM aircraft_live;""")
+        con.execute(
+            "INSERT INTO utilisation_history SELECT * FROM daily_utilisation WHERE day < ?", (day,)
+        )
+        con.execute("DELETE FROM flights WHERE substr(departure, 1, 10) < ?", (day,))
+        con.execute("DELETE FROM flight_crew WHERE flight_id NOT IN (SELECT id FROM flights)")
+        util, live = (
+            con.execute("SELECT sql FROM sqlite_master WHERE name = ?", (n,)).fetchone()[0]
+            for n in ("daily_utilisation", "aircraft_live")
+        )
+        dr = re.compile(r"dr AS \(SELECT f\.aircraft_id,.*?GROUP BY f\.aircraft_id\)", re.S)
+        assert dr.search(live), "aircraft_live no longer has the dispatch CTE this trims"
+        con.executescript(
+            "DROP VIEW daily_utilisation;\n"
+            + util.replace(
+                "AS\nSELECT", "AS\nSELECT * FROM utilisation_history UNION ALL\nSELECT", 1
+            )
+            + ";\n"
+            + "DROP VIEW aircraft_live;\n"
+            + dr.sub("dr AS (SELECT aircraft_id, dispatch_reliability FROM dispatch_90d)", live)
+            + ";\n"
+        )
+        con.commit()
+        con.execute("VACUUM")
+        return con.execute("SELECT count(*) FROM flights").fetchone()[0]
+    finally:
+        con.close()
+
+
 def set_clock_offset(hours: float) -> None:
     """Shift the clock the live views read (positions, flight and downtime status)."""
     con = sqlite3.connect(DATA_DIR / "mro.db")
@@ -1946,6 +1989,10 @@ def main() -> None:
     with phase("maintenance system (SQLite)", indent="    "):
         _write_sqlite(tables)
         set_clock_offset(args.clock_offset_hours)
+        print(
+            f"kept {_trim_flights()} flights ({FLIGHTS_KEPT_DAYS} days back, {AHEAD_DAYS} ahead)",
+            flush=True,
+        )
     with phase("work-order history (Parquet)", indent="    "):
         _write_stores(tables["_work_orders"])
     with phase("transponder feed (Parquet replay)", indent="    "):

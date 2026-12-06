@@ -15,7 +15,7 @@ identity:
     type: integer
     description: Concurrent activities this crew can run — its resource capacity.
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: crews
   id_column: id
   id_prefix: "crew:"

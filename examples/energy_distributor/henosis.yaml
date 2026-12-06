@@ -9,16 +9,16 @@ description: >
   evening peak and on PV voltage rise at midday.
 
 connections:
-  assets_db:
+  network_gis:
     type: sqlite
     path: data/assets.db
-  scada:
+  scada_historian:
     type: parquet_directory
     path: data/observations/
-  doc_store:
+  document_library:
     type: file
     path: data/documents/
-  work_order_store:
+  cmms:
     type: parquet_directory
     path: components/
 

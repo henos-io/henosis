@@ -41,7 +41,7 @@ observations:
       Engine inter-turbine temperature above the engine's new baseline, in a
       daily cruise snapshot corrected to standard day. Engines only.
     data_source: &trend
-      connection: mro_db
+      connection: mro_system
       table: engine_trend
       entity_id_column: component_id
       timestamp_column: t
@@ -74,7 +74,7 @@ relationships:
     cardinality: many
     temporal: false
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: components
   id_column: id
   id_prefix: "component:"

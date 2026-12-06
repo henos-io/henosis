@@ -2,7 +2,7 @@
 the REST API and the MCP transport from one process over a single shared
 engine. This is the combined target design (ARCHITECTURE.md § Local
 explorer); the two used to be separate processes, which raced on the same
-ontology.duckdb (the `entities_db already exists` ATTACH collision).
+ontology.duckdb (the `asset_register already exists` ATTACH collision).
 """
 
 from __future__ import annotations

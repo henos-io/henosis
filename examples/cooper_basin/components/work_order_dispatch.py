@@ -13,7 +13,7 @@ polymorphic (Well | Pipeline | Compressor | Defect):
     a `compressor:` subject needs no special-casing.
 
 Either way it writes a work order to a store it OWNS (`work_orders.parquet`),
-which the `work_order_store` connection federates back in as the WorkOrder
+which the `cmms` connection federates back in as the WorkOrder
 EntityType.
 
 henosis stores nothing itself (Principle I): the component is the prototype's

@@ -64,7 +64,7 @@ observations:
     unit: m3/d
     description: Daily gas production rate at standard conditions.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -73,7 +73,7 @@ observations:
     unit: m3/d
     description: Daily oil/condensate production rate.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -82,7 +82,7 @@ observations:
     unit: m3/d
     description: Daily water production rate.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -91,7 +91,7 @@ observations:
     unit: kPa
     description: Pressure measured at the tubing head.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -101,7 +101,7 @@ observations:
     range: [0, 100]
     description: Water as a percentage of total produced liquid (0-100); rising water cut signals reservoir watering-out.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -110,7 +110,7 @@ observations:
     unit: m3/m3
     description: Producing gas-oil ratio.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -119,7 +119,7 @@ observations:
     unit: m3/d
     description: Daily gas volume allocated to this well by production allocation.
     data_source:
-      connection: entities_db
+      connection: asset_register
       table: allocated_production
       entity_id_column: well_id
       timestamp_column: production_date
@@ -129,7 +129,7 @@ observations:
     unit: m3/d
     description: Last-recorded well-test deliverability (unconstrained potential).
     data_source:
-      connection: entities_db
+      connection: asset_register
       table: well_tests
       entity_id_column: well_id
       timestamp_column: test_date
@@ -141,7 +141,7 @@ observations:
       Gas this well is deferring because a downstream segment is constrained
       (potential minus actual). Zero/absent when the well is unconstrained.
     data_source:
-      connection: deferment_store
+      connection: deferment_model
       table: deferment.parquet
       entity_id_column: well_id
       timestamp_column: production_date
@@ -181,6 +181,42 @@ state:
         - LEAST(water_cut_avg_30d, 100) * 0.3
         - GREATEST(-pressure_trend_90d, 0) * 0.5
         - LEAST(fault_count_90d, 10) * 5
+  gas_rate_30d:
+    value_type: float
+    unit: m3/d
+    description: Average daily gas rate over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: gas_rate, window: 30d, agg: avg, default: 0 }
+      expr: v
+  deferred_gas_30d:
+    value_type: float
+    unit: m3/d
+    description: Average daily gas deferred by downstream constraints over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: deferred_gas, window: 30d, agg: avg, default: 0 }
+      expr: v
+  water_cut_30d:
+    value_type: float
+    unit: percent
+    description: Average water cut over the last 30 days.
+    derived_from:
+      inputs:
+        v: { observation: water_cut, window: 30d, agg: avg, default: 0 }
+      expr: v
+  defects_12m:
+    value_type: integer
+    description: Integrity findings recorded against the well in the last year.
+    derived_from:
+      inputs:
+        n:
+          from: defects
+          filter: "1 = 1"
+          agg: count
+          window: 365d
+          default: 0
+      expr: n
 documents:
   completion_report:
     media_type: application/pdf
@@ -192,13 +228,13 @@ documents:
     media_type: model/gltf-binary
     cardinality: one
     data_source:
-      connection: doc_store
+      connection: document_library
       path_template: "models/wellhead.glb"
 lifecycle:
   tracked: true
   states: [proposed, drilling, completed, producing, suspended, plugged_abandoned]
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: wells
   id_column: id
   id_prefix: "well:"

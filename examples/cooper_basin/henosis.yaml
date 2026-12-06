@@ -6,28 +6,28 @@ description: >
   on real licence areas; operational data generated for demonstration.
 
 connections:
-  entities_db:
+  asset_register:
     type: sqlite
     path: data/entities.db
-  scada:
+  scada_historian:
     type: parquet_directory
     path: data/observations/
-  deferment_store:
+  deferment_model:
     type: parquet_directory
     path: components/
-  work_order_store:
+  cmms:
     type: parquet_directory
     path: components/
-  schedule_store:
+  maintenance_planner:
     type: parquet_directory
     path: components/
-  recommendation_store:
+  recommendation_log:
     type: parquet_directory
     path: components/
-  recommendation_docs:
+  recommendation_reports:
     type: file
     path: components/
-  doc_store:
+  document_library:
     type: file
     path: data/documents/
 
@@ -37,7 +37,7 @@ components:
   work_order_dispatch: components.work_order_dispatch:WorkOrderDispatch
   maintenance_schedule: components.maintenance_schedule:MaintenanceSchedule
   schedule_dispatch: components.schedule_dispatch:ScheduleDispatch
-  recommendation_store: components.recommendation_store:RecommendationStore
+  recommendation_log: components.recommendation_store:RecommendationStore
 
 ontology:
   model_files: ["models/*.yaml"]

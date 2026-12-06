@@ -35,10 +35,10 @@ documents:
     media_type: image/jpeg
     cardinality: one
     data_source:
-      connection: doc_store
+      connection: document_library
       path_template: "photos/{entity_id}.jpg"
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: defects
   id_column: id
   id_prefix: "defect:"

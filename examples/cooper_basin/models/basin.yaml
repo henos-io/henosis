@@ -44,7 +44,7 @@ actions:
       component: schedule_dispatch
       output: schedule
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: basins
   id_column: id
   id_prefix: "basin:"

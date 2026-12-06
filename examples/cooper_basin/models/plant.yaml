@@ -41,7 +41,7 @@ relationships:
     temporal: false
     description: The field this plant is associated with.
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: plants
   id_column: id
   id_prefix: "plant:"

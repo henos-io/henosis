@@ -1714,6 +1714,11 @@ class HenosisEngine:
             value_sql = planner.column_sql(value_mapping)
         filter_sql = planner.substitute_field_paths(spec["filter"], other_binding.column_mapping)
         attached = self._resolve_attached(other_binding)
+        # The FK column holds this entity's full id minus the relationship's own id_prefix.
+        own = store.resolve_entity_type(con, entity_type_name)
+        full_id = (own.id_prefix if own else "") + raw_id
+        rel_prefix = rel_binding.get("id_prefix", "")
+        fk_value = full_id[len(rel_prefix):] if full_id.startswith(rel_prefix) else full_id
 
         # Without source-side pushdown each entity would rescan the table, so compute every
         # entity's value in one grouped scan and keep it briefly for the rest of the page.
@@ -1728,7 +1733,7 @@ class HenosisEngine:
                 rows = self._execute(sql, params, other_binding.connection_name).fetchall()
                 hit = (time.monotonic(), {str(fk): v for fk, v in rows})
                 self._form_b_cache[key] = hit
-            value = hit[1].get(raw_id)
+            value = hit[1].get(fk_value)
             if value is None:
                 return 0 if agg == "count" else spec["default"]
             return value
@@ -1737,7 +1742,7 @@ class HenosisEngine:
             attached,
             other_binding.source_table,
             rel_binding["column"],
-            raw_id,
+            fk_value,
             occurred_at_sql,
             filter_sql,
             spec.get("window"),

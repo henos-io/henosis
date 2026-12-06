@@ -22,6 +22,20 @@
   hint shows a likely fix in its own card under the reason, from a field or from the
   latest record of a plan type that links to the entity, with links to what it names and
   its action pre-filled. An `open` hint says which statuses count as open work.
+- **State units**: a `state` property can declare `unit:`, so a derived figure such as a
+  30-day average gas rate shows and converts like the observation it comes from.
+- **Fix**: a `derived_from` input over related entities counted nothing when the related
+  type's link column holds the full id (no `id_prefix` on the binding).
+- **Key figures**: wells, pipelines, compressors, feeders and transformers in the examples
+  gain derived figures (30-day production and deferral, 7-day peaks, open defects, outages
+  and customer minutes lost). A `figures` hint orders them on the entity page.
+- **Canvas Overview**: leads with the flagged assets and what they put at risk (impact
+  hints summed), then each asset type as a bar split by status and records by what is still
+  open; an `overview.next` hint leads instead with the next hours of a scheduled type's
+  flagged lanes (the fleet's flights). Problems draw their `cause` hint, a path of linked
+  record types (system, part, defect, work order), as linked steps with their status.
+- **Canvas Timeline**: chosen entities on one time axis, their readings and linked records
+  as lanes, opened from any entity page; click a record to see what it links to.
 - **Entity pickers in action forms**: a `pick` hint on an action parameter fills it by
   choosing an entity (filtered by an expression) instead of typing an id.
 - **Streaming observations**: an observation bound with `topic_template` reads from a live
@@ -71,8 +85,8 @@
 - **`unique` on property details** in `/v1/types`: the canvas uses it to pick each type's
   code (UWI, NMI, work-order number).
 - **Examples**: Cooper Basin gains Deferment records with a loss history and opens in US
-  oilfield units. The energy distributor's outages are calibrated to SA Power Networks'
-  2025/26 reliability figures, with feeder categories, customer counts and targets. Type
+  oilfield units. The energy distributor's outages are calibrated to typical Australian
+  distributor reliability figures, with feeder categories, customer counts and targets. Type
   and field descriptions rewritten as plain definitions.
 - **Fix**: derived values use their input defaults when an observation file is missing.
 

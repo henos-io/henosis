@@ -24,7 +24,7 @@ observations:
     value_type: geometry
     description: Reported position (GeoJSON point), from the transponder feed.
     data_source:
-      connection: adsb
+      connection: adsb_feed
       topic_template: "adsb/{raw_id}"
       field: position
       retain_hours: 2
@@ -33,7 +33,7 @@ observations:
     unit: deg
     description: Direction of travel over the ground, degrees true.
     data_source:
-      connection: adsb
+      connection: adsb_feed
       topic_template: "adsb/{raw_id}"
       field: track
       retain_hours: 2
@@ -42,7 +42,7 @@ observations:
     unit: kt
     description: Speed over the ground; 0 on the ground.
     data_source:
-      connection: adsb
+      connection: adsb_feed
       topic_template: "adsb/{raw_id}"
       field: ground_speed
       retain_hours: 2
@@ -51,7 +51,7 @@ observations:
     unit: ft
     description: Pressure altitude; 0 on the ground.
     data_source:
-      connection: adsb
+      connection: adsb_feed
       topic_template: "adsb/{raw_id}"
       field: altitude
       retain_hours: 2
@@ -60,7 +60,7 @@ observations:
     unit: h
     description: Hours flown each day, from completed flights.
     data_source:
-      connection: mro_db
+      connection: mro_system
       table: daily_utilisation
       entity_id_column: aircraft_id
       timestamp_column: day
@@ -69,7 +69,7 @@ observations:
     value_type: integer
     description: Take-off and landing cycles each day.
     data_source:
-      connection: mro_db
+      connection: mro_system
       table: daily_utilisation
       entity_id_column: aircraft_id
       timestamp_column: day
@@ -79,7 +79,7 @@ observations:
     unit: AUD
     description: Cost of each completed work order, labour and parts, at completion.
     data_source:
-      connection: work_order_store
+      connection: cmms
       table: work_orders.parquet
       entity_id_column: aircraft_id
       timestamp_column: completed_at
@@ -88,7 +88,7 @@ observations:
     value_type: string
     description: available, restricted or grounded, as last assessed.
     data_source:
-      connection: availability_store
+      connection: availability_model
       table: availability.parquet
       entity_id_column: entity_id
       timestamp_column: assessed_at
@@ -97,7 +97,7 @@ observations:
     value_type: string
     description: Why the aircraft is not fully available, as last assessed.
     data_source:
-      connection: availability_store
+      connection: availability_model
       table: availability.parquet
       entity_id_column: entity_id
       timestamp_column: assessed_at
@@ -106,7 +106,7 @@ observations:
     value_type: string
     description: The chain from aircraft to the failed item, as last assessed.
     data_source:
-      connection: availability_store
+      connection: availability_model
       table: availability.parquet
       entity_id_column: entity_id
       timestamp_column: assessed_at
@@ -248,10 +248,10 @@ documents:
     media_type: model/gltf-binary
     cardinality: one
     data_source:
-      connection: doc_store
+      connection: technical_library
       path_template: "models/{entity_id}.glb"
 data_source:
-  connection: mro_db
+  connection: mro_system
   table: aircraft_live
   id_column: id
   id_prefix: "aircraft:"

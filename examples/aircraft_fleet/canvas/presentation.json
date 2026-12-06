@@ -1,6 +1,9 @@
 {
   "units": {
     "acronyms": [
+      "CMMS",
+      "MRO",
+      "ADSB",
       "ATA",
       "MEL",
       "APU",
@@ -13,6 +16,8 @@
       "IATA"
     ]
   },
+  "overview": { "next": "Flight", "hours": 48 },
+  "map": { "basemap": "street" },
   "nav": [
     "Aircraft",
     "Flight",
@@ -53,6 +58,7 @@
   },
   "types": {
     "Aircraft": {
+      "cause": ["AircraftSystem", "Component", "Defect", "WorkOrder"],
       "symbol": "plane",
       "status": "state.availability",
       "headline": [
@@ -116,6 +122,7 @@
         "speedUnit": "kt"
       },
       "map": {
+        "zoom": 10,
         "icon": "plane",
         "tooltip": [
           "identity.serial_number",
@@ -142,7 +149,38 @@
         "target": 0.85,
         "label": "available"
       },
-      "reason": "state.availability_reason"
+      "reason": "state.availability_reason",
+      "impact": [
+        "state.flights_at_risk",
+        "state.passengers_at_risk",
+        "state.connections_at_risk"
+      ],
+      "identity": [
+        {
+          "label": "Airframe",
+          "fields": [
+            "identity.registration",
+            "identity.serial_number",
+            "identity.aircraft_type",
+            "identity.seats",
+            "identity.entered_service"
+          ]
+        },
+        {
+          "label": "Assignment",
+          "fields": [
+            "identity.role",
+            "home_base",
+            "located_at",
+            "current_flight",
+            "identity.planned_daily_hours",
+            "state.grounding_cause"
+          ]
+        }
+      ],
+      "tabs": {
+        "network": "Systems"
+      }
     },
     "AircraftSystem": {
       "symbol": "module",
@@ -254,9 +292,7 @@
         "state.risk",
         "identity.aircraft_back_at",
         "identity.passengers",
-        "identity.connecting_passengers",
-        "identity.delay_minutes",
-        "identity.delay_cause"
+        "identity.connecting_passengers"
       ],
       "schedule": {
         "start": "identity.departure",
@@ -281,6 +317,9 @@
         "hidden": true
       },
       "name": "identity.flight_no",
+      "attention": [
+        { "field": "state.status", "op": "==", "value": "at_risk", "tone": "crit", "say": "At risk", "short": "At risk" }
+      ],
       "reason": "state.risk_reason",
       "suggestion": {
         "type": "RecoveryAction",
@@ -303,6 +342,36 @@
       },
       "open": [
         "at_risk"
+      ],
+      "impact": [
+        "identity.passengers",
+        "identity.connecting_passengers"
+      ],
+      "identity": [
+        {
+          "label": "Schedule",
+          "fields": [
+            "identity.flight_no",
+            "origin",
+            "destination",
+            "identity.scheduled_departure",
+            "identity.departure",
+            "identity.arrival",
+            "identity.block_hours"
+          ]
+        },
+        {
+          "label": "Operation",
+          "fields": [
+            "aircraft",
+            "aircraft_at",
+            "state.risk",
+            "identity.aircraft_back_at",
+            "identity.delay_minutes",
+            "identity.delay_code",
+            "identity.delay_cause"
+          ]
+        }
       ]
     },
     "MaintenanceCheck": {

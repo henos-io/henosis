@@ -28,7 +28,7 @@ relationships:
     cardinality: one
     temporal: false
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: connection_points
   id_column: id
   id_prefix: "connection_point:"

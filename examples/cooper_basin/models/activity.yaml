@@ -52,7 +52,7 @@ relationships:
     temporal: false
     description: The driving predecessor activity this one must follow (finish-to-start); empty if none.
 data_source:
-  connection: schedule_store
+  connection: maintenance_planner
   table: schedule.parquet
   id_column: id
   id_prefix: "act:"

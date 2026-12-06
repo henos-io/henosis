@@ -172,6 +172,24 @@ def test_cooper_basin_health_index_computes_from_real_data(cooper_basin_dir: Pat
     assert value == value  # not NaN
 
 
+def test_cooper_basin_form_b_matches_full_id_foreign_keys(cooper_basin_dir: Path) -> None:
+    """defects.asset_id holds the full well id (no id_prefix on the binding), so the
+    Form B count must match it rather than the prefix-stripped id."""
+    import sqlite3
+    from datetime import datetime, timedelta
+
+    _compile(cooper_basin_dir)
+    since = (datetime.now() - timedelta(days=365)).isoformat()
+    with sqlite3.connect(cooper_basin_dir / "data" / "entities.db") as con:
+        (expected,) = con.execute(
+            "SELECT count(*) FROM defects WHERE asset_id = ? AND occurred_at >= ?",
+            [ANCHOR_WELL, since],
+        ).fetchone()
+    with HenosisEngine(cooper_basin_dir) as engine:
+        entity = engine.get_entity("Well", ANCHOR_WELL, fields=["state.defects_12m"])
+    assert entity.state["defects_12m"] == expected
+
+
 # --- Location search: near / within / distance_km in select ------------------
 
 

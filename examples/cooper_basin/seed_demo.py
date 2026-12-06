@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Generates data/entities.db (SQLite) and data/observations/*.parquet from
 legacy_fixtures.yaml — the Cooper Basin demo's stand-in "existing systems"
-(an asset registry and a SCADA historian) that henosis.yaml's `entities_db`
-and `scada` connections point at.
+(an asset registry and a SCADA historian) that henosis.yaml's `asset_register`
+and `scada_historian` connections point at.
 
 Re-run freely: `data/` is rebuilt from scratch every time (gitignored,
 never durable — regenerate locally with `python seed_demo.py`).
@@ -393,7 +393,7 @@ def _build_deferments(fixtures: dict) -> list[dict]:
 def _write_empty_deferment_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/deferment.parquet with the schema the
     deferment_attribution component writes (DEMO_SPEC.md §5.1). This lets
-    Well.deferred_gas's `deferment_store` binding resolve at compile time,
+    Well.deferred_gas's `deferment_model` binding resolve at compile time,
     before the component has ever run; the first run overwrites this file
     atomically with real rows."""
     path = HERE / "components" / "deferment.parquet"
@@ -413,7 +413,7 @@ def _write_empty_deferment_store(duck: duckdb.DuckDBPyConnection) -> None:
 def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/work_orders.parquet with the schema the
     work_order_dispatch component writes (DEMO_SPEC.md §5.5). Lets the
-    WorkOrder EntityType's `work_order_store` binding resolve at compile time
+    WorkOrder EntityType's `cmms` binding resolve at compile time
     before any work order has been raised; the first Defect.raise_work_order
     accumulates real rows into it atomically."""
     path = HERE / "components" / "work_orders.parquet"
@@ -438,7 +438,7 @@ def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
 
 def _write_empty_recommendation_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/recommendations.parquet with the schema the
-    recommendation_store component writes, so the Recommendation type resolves
+    recommendation_log component writes, so the Recommendation type resolves
     before any recommendation has been saved."""
     path = HERE / "components" / "recommendations.parquet"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -466,7 +466,7 @@ def _write_empty_recommendation_store(duck: duckdb.DuckDBPyConnection) -> None:
 def _write_empty_schedule_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/schedule.parquet with the schema the
     maintenance_schedule component writes (SCHEDULING_DEMO_SPEC.md). Lets the
-    Activity EntityType's `schedule_store` binding resolve at compile time before
+    Activity EntityType's `maintenance_planner` binding resolve at compile time before
     any schedule has been built; the first Basin.schedule_maintenance run
     overwrites this file atomically with the planned activities."""
     path = HERE / "components" / "schedule.parquet"

@@ -35,7 +35,7 @@ relationships:
     temporal: false
     description: The entity the order was raised on — a Defect, or the asset itself (equals `asset` in that case).
 data_source:
-  connection: work_order_store
+  connection: cmms
   table: work_orders.parquet
   id_column: id
   id_prefix: "wo:"
