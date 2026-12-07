@@ -839,6 +839,25 @@ def test_get_entity_derived_form_a_missing_file_uses_default(engine: HenosisEngi
     assert e.state["health_index"] == pytest.approx(1.0)
 
 
+def test_get_entities_evaluates_derived_state_in_one_batch(engine: HenosisEngine) -> None:
+    got = engine.get_entities("Well", ["well:1", "well:2"], fields=["state.health_index"])
+    assert got["well:1"].state["health_index"] == pytest.approx(22.0)
+    assert got["well:2"].state["health_index"] == pytest.approx(1.0)
+
+
+def test_select_ranks_by_derived_state(engine: HenosisEngine) -> None:
+    rows = engine.select(
+        "entity.type == 'Well'",
+        project={"h": "derived(entity, 'health_index')"},
+        order_by="h",
+        descending=True,
+    )
+    by_id = {e.id: e.computed["h"] for e in rows.items}
+    assert by_id["well:1"] == pytest.approx(22.0)
+    assert by_id["well:2"] == pytest.approx(1.0)
+    assert [e.id for e in rows.items][:2] == ["well:1", "well:2"]
+
+
 def test_get_entity_derived_from_via_table_not_implemented(engine: HenosisEngine) -> None:
     with pytest.raises(NotImplementedError):
         engine.get_entity("Well", "well:1", fields=["state.inspection_count"])

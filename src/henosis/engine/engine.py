@@ -389,6 +389,9 @@ def _entity_matches_filters(entity: Entity, filters: EntityFilters | None) -> bo
 _FORM_B_TTL_S = 2.0
 
 
+_FAILED = object()  # a derived input that raised for one entity: its value is None
+
+
 class HenosisEngine:
     def __init__(self, project_dir: Path, *, read_only: bool = True) -> None:
         self._project_dir = Path(project_dir)
@@ -521,21 +524,17 @@ class HenosisEngine:
         self, type: str, ids: Sequence[str], fields: list[str] | None = None
     ) -> dict[str, Entity]:
         """Many entities of one type by id, keyed by id; missing ids are left out. One read per
-        500 ids for sourced fields; derived fields fall back to `get_entity` per id."""
+        500 ids for sourced fields, and one batched evaluation per derived field."""
         con = self._session.con
         binding = self._require_binding(type)
         located_fields, located_by = self._split_location(type, fields)
-        projection = planner.resolve_projection(con, binding, located_fields)
-        if any(p not in binding.column_mapping for p in projection):
-            out: dict[str, Entity] = {}
-            for eid in ids:
-                try:
-                    out[eid] = self.get_entity(type, eid, fields=fields)
-                except EntityNotFound:
-                    pass
-            return out
+        projection = planner.resolve_projection(
+            con, binding, located_fields, include_derived_state=True
+        )
+        derived_names = [p.split(".", 1)[1] for p in projection if p not in binding.column_mapping]
+        projection = [p for p in projection if p in binding.column_mapping]
         attached = self._resolve_attached(binding)
-        out = {}
+        out: dict[str, Entity] = {}
         unique = list(dict.fromkeys(ids))
         for start in range(0, len(unique), 500):
             chunk = unique[start : start + 500]
@@ -547,6 +546,9 @@ class HenosisEngine:
             columns = [d[0] for d in cur.description]
             entities = mapper.rows_to_entities(binding, columns, cur.fetchall())
             out.update((e.id, e) for e in self._with_location(entities, located_by))
+        for name in derived_names:
+            for eid, value in self._evaluate_derived_states(binding, list(out), name).items():
+                out[eid].state[name] = value
         return out
 
     def _observed_location(self, type: str) -> str | None:
@@ -1599,26 +1601,145 @@ class HenosisEngine:
         derived = prop.derived_from
         raw_id = planner.strip_id_prefix(binding, entity_id)
 
-        input_values: dict[str, Any] = {}
-        for input_name, spec in derived["inputs"].items():
-            if "observation" in spec:
-                input_values[input_name] = self._evaluate_derived_form_a(
-                    binding.entity_type_name, entity_id, raw_id, spec
-                )
-            elif "attribute" in spec:
-                input_values[input_name] = self._evaluate_derived_attribute(
-                    binding, entity_id, spec
-                )
-            else:
-                input_values[input_name] = self._evaluate_derived_form_b(
-                    binding.entity_type_name, raw_id, spec
-                )
+        input_values = {
+            input_name: self._evaluate_derived_input(binding, entity_id, raw_id, spec)
+            for input_name, spec in derived["inputs"].items()
+        }
+        return self._combine_derived(binding, input_values, derived["expr"])
 
-        sql, params = planner.build_derived_combine_query(input_values, derived["expr"])
+    def _evaluate_derived_input(
+        self, binding: PrimaryBinding, entity_id: str, raw_id: str, spec: dict[str, Any]
+    ) -> Any:
+        if "observation" in spec:
+            return self._evaluate_derived_form_a(binding.entity_type_name, entity_id, raw_id, spec)
+        if "attribute" in spec:
+            return self._evaluate_derived_attribute(binding, entity_id, spec)
+        return self._evaluate_derived_form_b(binding.entity_type_name, raw_id, spec)
+
+    def _combine_derived(
+        self, binding: PrimaryBinding, input_values: dict[str, Any], expr: str
+    ) -> Any:
+        sql, params = planner.build_derived_combine_query(input_values, expr)
         row = self._execute(sql, params, binding.connection_name).fetchone()
         assert row is not None
         # All-literal inputs make DuckDB return DECIMAL, which JSON-serialises as a string.
         return float(row[0]) if isinstance(row[0], Decimal) else row[0]
+
+    def _evaluate_derived_states(
+        self, binding: PrimaryBinding, entity_ids: list[str], name: str
+    ) -> dict[str, Any]:
+        """`_evaluate_derived_state` for many entities of one type: one read per input where the
+        source allows it (per entity otherwise), then one combine query per 500 entities."""
+        prop = store.get_property(self._session.con, binding.entity_type_name, "state", name)
+        assert prop is not None and prop.derived_from is not None
+        derived = prop.derived_from
+        inputs: dict[str, dict[str, Any]] = {}
+        for input_name, spec in derived["inputs"].items():
+            values = self._derived_input_batch(binding, entity_ids, spec) or {}
+            for eid in entity_ids:
+                if eid not in values:
+                    try:
+                        values[eid] = self._evaluate_derived_input(
+                            binding, eid, planner.strip_id_prefix(binding, eid), spec
+                        )
+                    except HenosisError:
+                        values[eid] = _FAILED
+            inputs[input_name] = values
+        names = list(inputs)
+        out: dict[str, Any] = {}
+        failed = {eid for v in inputs.values() for eid, x in v.items() if x is _FAILED}
+        out.update(dict.fromkeys(failed))
+        todo = [eid for eid in entity_ids if eid not in failed]
+        for start in range(0, len(todo), 500):
+            chunk = todo[start : start + 500]
+            rows = [[eid, *(inputs[n][eid] for n in names)] for eid in chunk]
+            sql, params = planner.build_derived_combine_batch_query(names, rows, derived["expr"])
+            try:
+                result = self._execute(sql, params, binding.connection_name).fetchall()
+            except (duckdb.Error, HenosisError):  # e.g. inputs of mixed types across rows
+                for eid in chunk:
+                    values = {n: inputs[n][eid] for n in names}
+                    out[eid] = self._combine_derived(binding, values, derived["expr"])
+                continue
+            for eid, value in result:
+                out[eid] = float(value) if isinstance(value, Decimal) else value
+        return out
+
+    def _derived_input_batch(
+        self, binding: PrimaryBinding, entity_ids: list[str], spec: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        """One derived input for many entities in one read, or None to go per entity; ids left
+        out go per entity."""
+        type_name = binding.entity_type_name
+        default = spec.get("default")
+        if "attribute" in spec:
+            section, _, field = spec["attribute"].partition(".")
+            found = self.get_entities(type_name, entity_ids, fields=[spec["attribute"]])
+            out = {}
+            for eid in entity_ids:
+                value = getattr(found[eid], section, {}).get(field) if eid in found else None
+                out[eid] = default if value is None else value
+            return out
+        if "observation" not in spec:
+            plan = self._form_b_plan(type_name, spec)
+            fks = {
+                self._form_b_fk(plan, planner.strip_id_prefix(binding, eid)): eid
+                for eid in entity_ids
+            }
+            sql, params = planner.build_derived_form_b_grouped_query(
+                plan["attached"], plan["other"].source_table, plan["fk_column"],
+                plan["occurred_at_sql"], plan["filter_sql"], spec.get("window"), plan["agg"],
+                plan["value_sql"], fk_values=list(fks),
+            )
+            rows = self._execute(sql, params, plan["other"].connection_name).fetchall()
+            empty = 0 if plan["agg"] == "count" else default
+            out = dict.fromkeys(entity_ids, empty)
+            out.update((fks[str(fk)], v) for fk, v in rows if v is not None and str(fk) in fks)
+            return out
+        if spec.get("agg") == "latest":
+            latest = self.get_latest_observations(entity_ids, spec["observation"])
+            return {eid: obs.value for eid, obs in latest.items()}
+        prop = self._resolve_observation_property(type_name, spec["observation"])
+        ds = prop.data_source or {}
+        attached = self._resolve_attached_by_name(ds["connection"])
+        if "path_template" in ds:
+            if not (
+                isinstance(attached, FileGlobAttachedConnection)
+                and attached.reader_fn == "read_parquet"
+            ):
+                return None
+            files: dict[str, str] = {}
+            for eid in entity_ids:
+                path = Path(planner.resolve_observation_path(ds["path_template"], eid, prop.name))
+                path = path if path.is_absolute() else attached.base_path / path
+                if path.is_file():
+                    files[str(path)] = eid
+            out = dict.fromkeys(entity_ids, default)
+            if not files:
+                return out
+            sql, params = planner.build_derived_form_a_per_file_query(
+                ds["timestamp_column"], ds["value_column"], spec["window"], spec["agg"],
+                list(files),
+            )
+            try:
+                rows = self._session.con.execute(sql, params).fetchall()
+            except duckdb.Error:
+                return None
+            out.update((files[f], v) for f, v in rows if v is not None)
+            return out
+        if "table" in ds and "entity_id_column" in ds:
+            raw = {planner.strip_id_prefix(binding, eid): eid for eid in entity_ids}
+            try:
+                sql, params = planner.build_derived_form_a_table_batch_query(
+                    ds, attached, list(raw), spec["window"], spec["agg"]
+                )
+                rows = self._session.con.execute(sql, params).fetchall()
+            except (duckdb.Error, HenosisError):
+                return None
+            out = dict.fromkeys(entity_ids, default)
+            out.update((raw[str(r)], v) for r, v in rows if v is not None and str(r) in raw)
+            return out
+        return None
 
     def _evaluate_derived_attribute(
         self, binding: PrimaryBinding, entity_id: str, spec: dict[str, Any]
@@ -1670,9 +1791,8 @@ class HenosisEngine:
         assert row is not None
         return row[0]
 
-    def _evaluate_derived_form_b(
-        self, entity_type_name: str, raw_id: str, spec: dict[str, Any]
-    ) -> Any:
+    def _form_b_plan(self, entity_type_name: str, spec: dict[str, Any]) -> dict[str, Any]:
+        """What a Form B input reads: the other type's binding, FK column, and resolved SQL."""
         con = self._session.con
         inv = store.resolve_inverse_relationship(con, entity_type_name, spec["from"])
         if inv is None:
@@ -1713,24 +1833,45 @@ class HenosisEngine:
                 )
             value_sql = planner.column_sql(value_mapping)
         filter_sql = planner.substitute_field_paths(spec["filter"], other_binding.column_mapping)
-        attached = self._resolve_attached(other_binding)
-        # The FK column holds this entity's full id minus the relationship's own id_prefix.
         own = store.resolve_entity_type(con, entity_type_name)
-        full_id = (own.id_prefix if own else "") + raw_id
-        rel_prefix = rel_binding.get("id_prefix", "")
-        fk_value = full_id[len(rel_prefix):] if full_id.startswith(rel_prefix) else full_id
+        return {
+            "inv": inv,
+            "other": other_binding,
+            "attached": self._resolve_attached(other_binding),
+            "fk_column": rel_binding["column"],
+            "own_prefix": own.id_prefix if own else "",
+            "rel_prefix": rel_binding.get("id_prefix", ""),
+            "occurred_at_sql": occurred_at_sql,
+            "filter_sql": filter_sql,
+            "agg": agg,
+            "value_sql": value_sql,
+        }
+
+    @staticmethod
+    def _form_b_fk(plan: dict[str, Any], raw_id: str) -> str:
+        """The FK column holds this entity's full id minus the relationship's own id_prefix."""
+        full_id = plan["own_prefix"] + raw_id
+        rel_prefix = plan["rel_prefix"]
+        return full_id[len(rel_prefix) :] if full_id.startswith(rel_prefix) else full_id
+
+    def _evaluate_derived_form_b(
+        self, entity_type_name: str, raw_id: str, spec: dict[str, Any]
+    ) -> Any:
+        plan = self._form_b_plan(entity_type_name, spec)
+        other, attached, agg = plan["other"], plan["attached"], plan["agg"]
+        fk_value = self._form_b_fk(plan, raw_id)
 
         # Without source-side pushdown each entity would rescan the table, so compute every
         # entity's value in one grouped scan and keep it briefly for the rest of the page.
         if type(attached).scan is AttachedConnection.scan:
-            key = (inv.entity_type_name, json.dumps(spec, sort_keys=True, default=str))
+            key = (plan["inv"].entity_type_name, json.dumps(spec, sort_keys=True, default=str))
             hit = self._form_b_cache.get(key)
             if hit is None or time.monotonic() - hit[0] > _FORM_B_TTL_S:
                 sql, params = planner.build_derived_form_b_grouped_query(
-                    attached, other_binding.source_table, rel_binding["column"],
-                    occurred_at_sql, filter_sql, spec.get("window"), agg, value_sql,
+                    attached, other.source_table, plan["fk_column"], plan["occurred_at_sql"],
+                    plan["filter_sql"], spec.get("window"), agg, plan["value_sql"],
                 )
-                rows = self._execute(sql, params, other_binding.connection_name).fetchall()
+                rows = self._execute(sql, params, other.connection_name).fetchall()
                 hit = (time.monotonic(), {str(fk): v for fk, v in rows})
                 self._form_b_cache[key] = hit
             value = hit[1].get(fk_value)
@@ -1740,20 +1881,19 @@ class HenosisEngine:
 
         sql, params = planner.build_derived_form_b_query(
             attached,
-            other_binding.source_table,
-            rel_binding["column"],
+            other.source_table,
+            plan["fk_column"],
             fk_value,
-            occurred_at_sql,
-            filter_sql,
+            plan["occurred_at_sql"],
+            plan["filter_sql"],
             spec.get("window"),
             spec["default"],
             agg,
-            value_sql,
+            plan["value_sql"],
         )
-        row = self._execute(sql, params, other_binding.connection_name).fetchone()
+        row = self._execute(sql, params, other.connection_name).fetchone()
         assert row is not None
         return row[0]
-
 
     def list_types(self) -> list[EntityTypeSummary]:
         con = self._session.con
