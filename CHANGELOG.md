@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Stacked entity layout**: a `layout: stacked` hint on a type shows its trends and its
+  network one under the other in the main column, opens the location and puts the 3D model
+  under it, with any other tabs below. Wells in the Cooper Basin example use it.
+
 ## 0.4.0
 
 - **Faster first loads**: a list that shows derived figures (deferred gas, loading against
