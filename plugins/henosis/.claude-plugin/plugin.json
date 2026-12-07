@@ -1,7 +1,7 @@
 {
   "name": "henosis",
   "displayName": "henosis",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Query and author a henosis asset ontology from Claude Code. Runs the henosis-engine MCP server through uvx, so no Python install step is needed.",
   "author": {
     "name": "Chris Bouras",

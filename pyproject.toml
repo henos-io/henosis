@@ -1,6 +1,6 @@
 [project]
 name = "henosis-engine"
-version = "0.3.0"
+version = "0.4.0"
 dynamic = ["readme"]
 description = "An open-source context engine for physical assets."
 license = "Apache-2.0"
