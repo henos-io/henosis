@@ -1,5 +1,78 @@
 # Changelog
 
+## Unreleased
+
+- **Action approval**: an action declared `approval: required` isn't run when asked for; it
+  waits as a pending request until a person approves or rejects it
+  (`POST /v1/action-requests/{id}/approve|reject`). Requests made over MCP are marked as
+  from an agent, and MCP has no way to approve. The Canvas shows waiting requests on an
+  Approvals page (with a count in the top bar) and on the subject's own page.
+- **Action log**: every action request and its outcome (who asked, who decided, rows
+  changed, any failure) is appended to `.henosis/action_log.jsonl`, readable at
+  `GET /v1/action-requests` and with the MCP tool `list_action_requests`.
+- **Fix**: SQL `execute` actions failed under `henosis serve`, which opens sources
+  read-only. They now run on their own read-write connection to the target source.
+- **Derived roll-ups beyond counts**: a `derived_from` input over related entities (`from:`)
+  takes `agg: sum|avg|min|max` with `field:` (e.g. passengers on an aircraft's flights at
+  risk), and `window` is optional (every related row counts). Sources without pushdown
+  compute every entity's value in one grouped read, so a list doesn't rescan per row.
+- **Canvas**: a `reason` hint shows why a record's status is abnormal under its header; a
+  schedule `window` reads only items around now and opens at hour zoom for short items, with
+  bars coloured by status, and goes full screen; datetimes show their time. A `suggestion`
+  hint shows a likely fix in its own card under the reason, from a field or from the
+  latest record of a plan type that links to the entity, with links to what it names and
+  its action pre-filled. An `open` hint says which statuses count as open work.
+- **State units**: a `state` property can declare `unit:`, so a derived figure such as a
+  30-day average gas rate shows and converts like the observation it comes from.
+- **Fix**: a `derived_from` input over related entities counted nothing when the related
+  type's link column holds the full id (no `id_prefix` on the binding).
+- **Key figures**: wells, pipelines, compressors, feeders and transformers in the examples
+  gain derived figures (30-day production and deferral, 7-day peaks, open defects, outages
+  and customer minutes lost). A `figures` hint orders them on the entity page.
+- **Canvas Overview**: leads with the flagged assets and what they put at risk (impact
+  hints summed), then each asset type as a bar split by status and records by what is still
+  open; an `overview.next` hint leads instead with the next hours of a scheduled type's
+  flagged lanes (the fleet's flights). Problems draw their `cause` hint, a path of linked
+  record types (system, part, defect, work order), as linked steps with their status.
+- **Canvas Timeline**: chosen entities on one time axis, their readings and linked records
+  as lanes, opened from any entity page; click a record to see what it links to.
+- **Entity pickers in action forms**: a `pick` hint on an action parameter fills it by
+  choosing an entity (filtered by an expression) instead of typing an id.
+- **Streaming observations**: an observation bound with `topic_template` reads from a live
+  source, `mqtt` (needs the `streaming` extra) or `replay` (a recorded Parquet feed played in
+  real time). Readings are kept in memory for `retain_hours` and lost on restart; latest
+  values, windows and derived inputs read from that buffer. One message can carry several
+  observations: a JSON object whose keys each binding picks with `field`. Property details
+  in `/v1/types` mark streamed observations (`streamed`).
+- **`GET /v1/stream`**: server-sent events for a type's streamed observations, the latest
+  reading of each first, then each new one. `snapshot=true` sends the latest and closes.
+- **Location from an observation**: `spatial.from_observation` names a geometry
+  observation whose latest reading is the entity's location, so moving assets work with
+  maps, `within()`, `near()` and `distance_km()`.
+- **Fix**: `serve`, `canvas` and `explorer` stop within a few seconds on Ctrl+C or a stop
+  signal, closing open event streams, instead of waiting for every browser tab to disconnect.
+- **Faster inbound relationships**: referring entities are read in batches (one read per type
+  per 500 ids), not one by one; an aircraft with ~580 referrers went from ~2 s to ~0.16 s.
+- **Examples**: `aircraft-fleet`, a regional turboprop fleet: aircraft built from systems
+  and components, an availability-assessment logic component that explains why an aircraft
+  can't fly, cost per flight hour, and a replayed transponder feed for live positions.
+  Flights carry IATA-coded delays and each aircraft its dispatch reliability; engines carry
+  trend monitoring (ITT, fuel flow, vibration); defects read like service difficulty reports
+  with ATA chapter and MEL item. The schedule is planned independently of breakdowns, so a
+  grounded aircraft's flights show as at risk with their passengers and connections; one
+  aircraft is kept as an operational spare, and `reassign_flights` (approval required)
+  swaps the flying onto another aircraft in the operations database.
+  Every upcoming flight is checked for its aircraft (in service, and at the departure
+  airport), its rostered crew, and station equipment a deferred item needs, with the reason
+  in words; crew members, a standby crew and `replace_crew` (approval required) cover the
+  crew side. A `disruption_recovery` logic component plans a fix for every at-risk flight
+  (a free aircraft with any ferry it needs, or a standby crew member), allocating spares
+  across the whole operation; its proposals come back as RecoveryAction records, which the
+  per-flight `reassign_flight` and `assign_crew` actions apply.
+  The fleet is now mixed: six 737-800 jets fly Adelaide to Melbourne, Sydney, Brisbane and
+  Perth beside the turboprops, with their own systems, generated 3D model, spare and
+  type-rated crew; swaps and suggestions stay within a type.
+
 ## 0.3.0
 
 - **Performance page leads with losses**: what was lost, why and where, from a `losses`
@@ -12,8 +85,8 @@
 - **`unique` on property details** in `/v1/types`: the canvas uses it to pick each type's
   code (UWI, NMI, work-order number).
 - **Examples**: Cooper Basin gains Deferment records with a loss history and opens in US
-  oilfield units. The energy distributor's outages are calibrated to SA Power Networks'
-  2025/26 reliability figures, with feeder categories, customer counts and targets. Type
+  oilfield units. The energy distributor's outages are calibrated to typical Australian
+  distributor reliability figures, with feeder categories, customer counts and targets. Type
   and field descriptions rewritten as plain definitions.
 - **Fix**: derived values use their input defaults when an observation file is missing.
 

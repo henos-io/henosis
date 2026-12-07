@@ -81,7 +81,26 @@ ENERGY_DISTRIBUTOR = Example(
     docs=("README.md",),
 )
 
-EXAMPLES: tuple[Example, ...] = (COOPER_BASIN, ENERGY_DISTRIBUTOR)
+AIRCRAFT_FLEET = Example(
+    slug="aircraft-fleet",
+    directory="aircraft_fleet",
+    title="Aircraft fleet — regional turboprop availability",
+    summary="11 entity types · aircraft, flights, crew · availability + disruption recovery demo",
+    include=(
+        "README.md",
+        "henosis.yaml",
+        "canvas/*.json",
+        "models/*.yaml",
+        "components/*.py",
+        "seed_demo.py",
+        "glb_gen.py",
+        "glb_jet.py",
+    ),
+    seed_script="seed_demo.py",
+    docs=("README.md",),
+)
+
+EXAMPLES: tuple[Example, ...] = (COOPER_BASIN, ENERGY_DISTRIBUTOR, AIRCRAFT_FLEET)
 
 
 def by_slug(slug: str) -> Example | None:

@@ -343,6 +343,27 @@ def build_get_entity_query(
     return sql, params
 
 
+def build_get_entities_query(
+    binding: PrimaryBinding,
+    attached: AttachedConnection,
+    projection: list[str],
+    entity_ids: list[str],
+) -> tuple[str, list[Any]]:
+    """Current rows of many entities of one type by id, in one read."""
+    raw_ids = [strip_id_prefix(binding, eid) for eid in entity_ids]
+    select_list = build_select_list(binding, projection)
+    id_col = _quote_ident(binding.id_column)
+    native = f"{id_col} IN ({', '.join(_native_literal(r) for r in raw_ids)})"
+    pushdown = ScanPushdown(where=_and_native([native, _native_temporal(binding, None)]))
+    from_clause = attached.scan(binding.source_table, pushdown)
+    temporal_sql, temporal_params = build_temporal_clause(binding, None)
+    marks = ", ".join("?" for _ in raw_ids)
+    where_clause, params = _combine_where(
+        f"{id_col} IN ({marks})", temporal_sql, raw_ids, temporal_params
+    )
+    return f"SELECT {select_list} FROM {from_clause}{where_clause}", params
+
+
 def build_list_entities_query(
     binding: PrimaryBinding,
     attached: AttachedConnection,
@@ -784,15 +805,8 @@ def build_derived_form_a_query(
     value comes from compiled YAML, not runtime input.
     """
     ts = f"CAST({_quote_ident(timestamp_col)} AS TIMESTAMP)"
-    val = _quote_ident(value_col)
     window_start = datetime.now() - _duration_to_timedelta(window)
-
-    params: list[Any] = []
-    if agg == "regr_slope":
-        agg_expr = f"regr_slope({val}, (epoch({ts}) - epoch(?)) / 86400.0)"
-        params.append(window_start)
-    else:
-        agg_expr = f"{agg}({val})"
+    agg_expr, params = _form_a_aggregate(ts, _quote_ident(value_col), agg, window_start)
     params.append(default)
 
     where_parts = [p for p in (extra_where_sql, f"{ts} >= ?") if p]
@@ -804,22 +818,67 @@ def build_derived_form_a_query(
     return sql, params
 
 
+def _form_a_aggregate(ts: str, val: str, agg: str, window_start: datetime) -> tuple[str, list[Any]]:
+    """The Form A aggregate SQL and its params; regr_slope is per day since the window start."""
+    if agg == "regr_slope":
+        return f"regr_slope({val}, (epoch({ts}) - epoch(?)) / 86400.0)", [window_start]
+    return f"{agg}({val})", []
+
+
+def build_derived_form_a_per_file_query(
+    timestamp_col: str, value_col: str, window: str, agg: str, files: list[str]
+) -> tuple[str, list[Any]]:
+    """The Form A aggregate for each Parquet file in `files`, as (filename, value) rows; a file
+    with no rows in the window has no row (callers use the default)."""
+    ts = f"CAST({_quote_ident(timestamp_col)} AS TIMESTAMP)"
+    window_start = datetime.now() - _duration_to_timedelta(window)
+    agg_expr, params = _form_a_aggregate(ts, _quote_ident(value_col), agg, window_start)
+    sql = (
+        f"SELECT filename, {agg_expr} AS value "
+        f"FROM read_parquet(?, filename = true, union_by_name = true) "
+        f"WHERE {ts} >= ? GROUP BY filename"
+    )
+    return sql, [*params, files, window_start]
+
+
+def build_derived_form_a_table_batch_query(
+    data_source: dict[str, Any], attached: AttachedConnection, raw_ids: list[str], window: str,
+    agg: str,
+) -> tuple[str, list[Any]]:
+    """The Form A aggregate per entity of a table-shaped observation binding, as (raw id, value)
+    rows, filtered to `raw_ids` in the source and again in DuckDB."""
+    col = _quote_ident(data_source["entity_id_column"])
+    pushed = ", ".join(_native_literal(r) for r in raw_ids)
+    from_clause = attached.scan(data_source["table"], ScanPushdown(where=f"{col} IN ({pushed})"))
+    ts = f"CAST({_quote_ident(data_source['timestamp_column'])} AS TIMESTAMP)"
+    window_start = datetime.now() - _duration_to_timedelta(window)
+    agg_expr, params = _form_a_aggregate(
+        ts, _quote_ident(data_source["value_column"]), agg, window_start
+    )
+    marks = ", ".join("?" for _ in raw_ids)
+    sql = (
+        f"SELECT {col}, {agg_expr} AS value FROM {from_clause} "
+        f"WHERE {col} IN ({marks}) AND {ts} >= ? GROUP BY {col}"
+    )
+    return sql, [*params, *raw_ids, window_start]
+
+
 def build_derived_form_b_query(
     attached: AttachedConnection,
     other_source_table: str,
     fk_column: str,
     raw_fk_value: str,
-    occurred_at_sql: str,
+    occurred_at_sql: str | None,
     filter_sql: str,
-    window: str,
+    window: str | None,
     default: Any,
+    agg: str = "count",
+    value_sql: str | None = None,
 ) -> tuple[str, list[Any]]:
-    """COUNT(*) of the other EntityType's own rows matching the FK filter,
-    window, and substituted `filter` predicate — the mirror image of
-    build_fk_lookup_query's outbound direction: "this column holds the
-    FK, filter by this entity's id," just counting instead of resolving
-    target ids. `occurred_at_sql`/`filter_sql` are already-resolved SQL
-    (via column_sql/substitute_field_paths), not bare field paths.
+    """Aggregate of the other EntityType's rows whose FK points at this entity,
+    within `window` (if any) and matching `filter_sql`: COUNT(*), or
+    SUM/AVG/MIN/MAX of `value_sql`. `occurred_at_sql`/`filter_sql`/`value_sql`
+    are already-resolved column SQL.
 
     The FK predicate is pushed into the source (only this entity's related rows
     transfer); the outer WHERE re-applies it, so non-pushdown connections are
@@ -829,15 +888,53 @@ def build_derived_form_b_query(
     other_from_clause = attached.scan(
         other_source_table, ScanPushdown(where=f"{fk} = {_native_literal(raw_fk_value)}")
     )
-    window_start = datetime.now() - _duration_to_timedelta(window)
-    where_parts = [f"{fk} = ?", f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?"]
+    where_parts = [f"{fk} = ?"]
+    params: list[Any] = [default, raw_fk_value]
+    if window is not None:
+        where_parts.append(f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?")
+        params.append(datetime.now() - _duration_to_timedelta(window))
     if filter_sql:
         where_parts.append(f"({filter_sql})")
+    measure = "COUNT(*)" if agg == "count" else f"{agg.upper()}({value_sql})"
     sql = (
-        f"SELECT COALESCE(COUNT(*), ?) AS value FROM {other_from_clause} "
+        f"SELECT COALESCE({measure}, ?) AS value FROM {other_from_clause} "
         f"WHERE {' AND '.join(where_parts)}"
     )
-    params: list[Any] = [default, raw_fk_value, window_start]
+    return sql, params
+
+
+def build_derived_form_b_grouped_query(
+    attached: AttachedConnection,
+    other_source_table: str,
+    fk_column: str,
+    occurred_at_sql: str | None,
+    filter_sql: str,
+    window: str | None,
+    agg: str = "count",
+    value_sql: str | None = None,
+    fk_values: list[str] | None = None,
+) -> tuple[str, list[Any]]:
+    """The Form B aggregate for every FK value at once (one scan), as (fk, value) rows;
+    `fk_values` limits it to those, pushed into the source."""
+    fk = _quote_ident(fk_column)
+    where_parts = [f"{fk} IS NOT NULL"]
+    params: list[Any] = []
+    pushdown = None
+    if fk_values is not None:
+        pushed = ", ".join(_native_literal(v) for v in fk_values) or "NULL"
+        pushdown = ScanPushdown(where=f"{fk} IN ({pushed})")
+        where_parts.append(f"CAST({fk} AS VARCHAR) IN ({pushed})")
+    if window is not None:
+        where_parts.append(f"CAST({occurred_at_sql} AS TIMESTAMP) >= ?")
+        params.append(datetime.now() - _duration_to_timedelta(window))
+    if filter_sql:
+        where_parts.append(f"({filter_sql})")
+    measure = "COUNT(*)" if agg == "count" else f"{agg.upper()}({value_sql})"
+    sql = (
+        f"SELECT CAST({fk} AS VARCHAR) AS fk, {measure} AS value "
+        f"FROM {attached.scan(other_source_table, pushdown)} "
+        f"WHERE {' AND '.join(where_parts)} GROUP BY {fk}"
+    )
     return sql, params
 
 
@@ -863,6 +960,17 @@ def build_derived_combine_query(input_values: dict[str, Any], expr: str) -> tupl
     cols = ", ".join(f"? AS {_quote_ident(name)}" for name in input_values)
     sql = f"WITH inputs AS (SELECT {cols}) SELECT ({expr}) AS value FROM inputs"
     return sql, list(input_values.values())
+
+
+def build_derived_combine_batch_query(
+    names: list[str], rows: list[list[Any]], expr: str
+) -> tuple[str, list[Any]]:
+    """build_derived_combine_query for many entities: each row is [key, *input values in
+    `names` order]; returns (key, value) rows."""
+    cols = ", ".join(_quote_ident(n) for n in ["__key", *names])
+    marks = ", ".join("(" + ", ".join("?" for _ in row) + ")" for row in rows)
+    sql = f"WITH inputs({cols}) AS (VALUES {marks}) SELECT __key, ({expr}) AS value FROM inputs"
+    return sql, [v for row in rows for v in row]
 
 
 def build_entity_history_query(

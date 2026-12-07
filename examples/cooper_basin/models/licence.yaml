@@ -26,7 +26,7 @@ relationships:
     temporal: false
     description: The sedimentary basin the licence area covers.
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: licences
   id_column: id
   id_prefix: "licence:"

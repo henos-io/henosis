@@ -19,7 +19,7 @@ observations:
     unit: kVA
     description: Apparent power through the transformer.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -41,6 +41,25 @@ state:
           attribute: identity.rating_kva
           default: 0
       expr: "CASE WHEN rating > 0 THEN load_now / rating ELSE NULL END"
+  peak_load_7d:
+    value_type: float
+    unit: kVA
+    description: Highest load in the last 7 days.
+    derived_from:
+      inputs:
+        load_kva_max_7d: { observation: load_kva, window: 7d, agg: max, default: 0 }
+      expr: load_kva_max_7d
+  open_defects:
+    value_type: integer
+    description: Defects on the transformer that are not yet resolved.
+    derived_from:
+      inputs:
+        defects_count:
+          from: defects
+          filter: "state.status != 'resolved'"
+          agg: count
+          default: 0
+      expr: defects_count
 relationships:
   feeder:
     target: Feeder
@@ -57,7 +76,7 @@ relationships:
     cardinality: many
     temporal: false
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: distribution_transformers
   id_column: id
   id_prefix: "distribution_transformer:"

@@ -1,0 +1,78 @@
+type: EntityType
+name: Defect
+extends: Event
+description: >
+  A fault or damage found on an aircraft, positioned on it, and the component
+  it affects if any. A deferred defect is carried under the minimum equipment
+  list until its deferral expires.
+identity:
+  name: { type: string, required: true }
+  defect_no: { type: string, required: true, unique: true }
+  defect_type:
+    type: enum
+    values: [inoperative, leak, dent, crack, corrosion, wear, delamination, chafing]
+  zone:
+    type: enum
+    values: [nose, fuselage, tail, left_wing, right_wing, left_engine, right_engine, landing_gear]
+  found_by:
+    type: enum
+    values: [pilot_report, daily_check, scheduled_inspection, trend_monitoring, bird_strike]
+  occurred_at: { type: datetime, required: true }
+  description: { type: string, description: "What was found, and against which limit." }
+  action_taken: { type: string, description: "The rectification carried out; none while open." }
+  ata_chapter: { type: integer, description: "ATA chapter of the affected system." }
+  mel_item: { type: string, description: "Minimum equipment list item the defect is deferred under." }
+  deferral_category:
+    type: enum
+    values: [B, C, D]
+    description: Minimum equipment list repair interval category (B 3 days, C 10 days, D 120 days).
+  deferred_until: { type: datetime, description: "When a deferred defect must be fixed by." }
+state:
+  severity:
+    value_type: enum
+    values: [info, warning, critical]
+  status:
+    value_type: enum
+    values: [open, deferred, closed]
+spatial:
+  geometry: point
+  frame: local
+  frame_of: aircraft
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+    inverse: defects
+  component:
+    target: Component
+    cardinality: one
+    temporal: false
+data_source:
+  connection: mro_system
+  table: defects
+  id_column: id
+  id_prefix: "defect:"
+  columns:
+    identity.name: name
+    identity.defect_no: defect_no
+    identity.defect_type: defect_type
+    identity.zone: zone
+    identity.found_by: found_by
+    identity.occurred_at: occurred_at
+    identity.description: description
+    identity.action_taken: action_taken
+    identity.ata_chapter: ata_chapter
+    identity.mel_item: mel_item
+    identity.deferral_category: deferral_category
+    identity.deferred_until: deferred_until
+    state.severity: severity
+    state.status: status
+    spatial.geometry: geometry_json
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    component:
+      column: component_id
+      id_prefix: "component:"

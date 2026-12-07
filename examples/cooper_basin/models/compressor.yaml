@@ -40,7 +40,7 @@ observations:
     unit: kPa
     description: Gas pressure at the compressor discharge, in kPa.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -49,7 +49,7 @@ observations:
     unit: m3/d
     description: Gas throughput handled by the station, m³/day at standard conditions.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -58,8 +58,24 @@ state:
     value_type: enum
     values: [running, standby, tripped, maintenance]
     description: Live running state of the station — running, on standby, tripped, or down for maintenance.
+  throughput_7d:
+    value_type: float
+    unit: m3/d
+    description: Average daily throughput over the last 7 days.
+    derived_from:
+      inputs:
+        throughput_avg_7d: { observation: throughput, window: 7d, agg: avg, default: 0 }
+      expr: throughput_avg_7d
+  discharge_pressure_now:
+    value_type: float
+    unit: kPa
+    description: Latest discharge pressure.
+    derived_from:
+      inputs:
+        discharge_pressure_now: { observation: discharge_pressure, agg: latest, default: 0 }
+      expr: discharge_pressure_now
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: compressors
   id_column: id
   id_prefix: "compressor:"

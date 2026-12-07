@@ -16,7 +16,7 @@ identity:
   is_reservoir: { type: boolean, description: "True if the formation can hold and yield hydrocarbons (a reservoir rock)." }
   is_source: { type: boolean, description: "True if the formation generates hydrocarbons (a source rock)." }
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: formations
   id_column: id
   id_prefix: "formation:"

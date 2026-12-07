@@ -68,6 +68,52 @@ def perform_action(
     return unwrap(handlers.perform_action(engine, action, subject, params))
 
 
+@router.get("/action-requests")
+def list_action_requests(
+    status: str | None = None,
+    subject: str | None = None,
+    limit: int = 100,
+    engine: HenosisEngine = Depends(get_engine),
+) -> dict[str, Any]:
+    """Action requests newest first: pending approvals and the audit record of
+    every dispatch."""
+    return unwrap(handlers.list_action_requests(engine, status, subject, limit))
+
+
+class DecisionBody(BaseModel):
+    decided_by: str | None = None
+    note: str | None = None
+
+
+@router.post("/action-requests/{request_id}/approve")
+def approve_action_request(
+    request_id: str,
+    body: DecisionBody | None = None,
+    engine: HenosisEngine = Depends(get_engine),
+) -> dict[str, Any]:
+    """Approve a pending request; the action runs and the outcome is recorded."""
+    body = body or DecisionBody()
+    return unwrap(
+        handlers.decide_action_request(
+            engine, request_id, True, body.decided_by or "canvas", body.note
+        )
+    )
+
+
+@router.post("/action-requests/{request_id}/reject")
+def reject_action_request(
+    request_id: str,
+    body: DecisionBody | None = None,
+    engine: HenosisEngine = Depends(get_engine),
+) -> dict[str, Any]:
+    body = body or DecisionBody()
+    return unwrap(
+        handlers.decide_action_request(
+            engine, request_id, False, body.decided_by or "canvas", body.note
+        )
+    )
+
+
 @router.post("/entities/{type}/{id}/actions/{action}")
 def perform_action_on_entity(
     type: str,

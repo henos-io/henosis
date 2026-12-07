@@ -15,7 +15,7 @@ import uvicorn
 
 from henosis.canvas import router as canvas
 from henosis.cli.project_source import resolve_project
-from henosis.serving.api.app import create_app
+from henosis.serving.api.app import SHUTDOWN_GRACE_S, create_app
 
 
 def _open_when_ready(url: str, timeout: float = 60.0) -> None:
@@ -61,4 +61,9 @@ def canvas_command(
     typer.echo(f"henosis Canvas for {project} at {url}  (REST /v1, MCP /mcp)")
     if not no_open:
         threading.Thread(target=_open_when_ready, args=(url,), daemon=True).start()
-    uvicorn.run(create_app(project, with_mcp=True), host=host, port=port)
+    uvicorn.run(
+        create_app(project, with_mcp=True),
+        host=host,
+        port=port,
+        timeout_graceful_shutdown=SHUTDOWN_GRACE_S,
+    )

@@ -1,0 +1,37 @@
+type: Project
+name: aircraft_fleet_demo
+version: 0.1.0
+description: >
+  Synthetic airline flying twin turboprops from an Adelaide maintenance base to
+  towns across South Australia and western Victoria, and 737-800 jets from
+  Adelaide to Melbourne, Sydney, Brisbane and Perth.
+  Aircraft are built from systems and serialised components; availability is
+  rolled up from their condition, open defects and deferrals.
+
+connections:
+  mro_system:
+    type: sqlite
+    path: data/mro.db
+  adsb_feed:
+    type: replay
+    path: data/adsb_feed.parquet
+  technical_library:
+    type: file
+    path: data/documents/
+  cmms:
+    type: parquet_directory
+    path: components/
+  availability_model:
+    type: parquet_directory
+    path: components/
+  ops_control:
+    type: parquet_directory
+    path: components/
+
+components:
+  availability_assessment: components.availability_assessment:AvailabilityAssessment
+  work_order_dispatch: components.work_order_dispatch:WorkOrderDispatch
+  disruption_recovery: components.disruption_recovery:DisruptionRecovery
+
+ontology:
+  model_files: ["models/*.yaml"]

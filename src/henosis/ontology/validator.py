@@ -378,18 +378,13 @@ def _check_derived_from_form_c_refs(
     return issues
 
 
-_FORM_B_IMPLEMENTED_AGGS = frozenset({"count"})
+_FORM_B_FIELD_AGGS = frozenset({"sum", "avg", "min", "max"})
 
 
 def _check_derived_from_form_b_agg(
     entity_types: dict[str, EntityType], doc_by_name: dict[str, ParsedDocument]
 ) -> list[ValidationIssue]:
-    """Form B allows agg: count|avg|min|max|sum, but there is no `field:` key
-    saying what avg/min/max/sum would aggregate over — only `count` (COUNT(*)
-    of matching related rows) has a well-defined meaning today. Restricting to
-    `count` here keeps the engine from having to guess; the `field:` extension
-    is a future gap, not implemented.
-    """
+    """Form B `count` takes no `field`; sum/avg/min/max need one."""
     issues = []
     for name, et in entity_types.items():
         for prop_name, sp in et.state.items():
@@ -398,18 +393,21 @@ def _check_derived_from_form_b_agg(
             for input_name, inp in sp.derived_from.inputs.items():
                 if not isinstance(inp, DerivedInputFormB):
                     continue
-                if inp.agg not in _FORM_B_IMPLEMENTED_AGGS:
-                    issues.append(
-                        ValidationIssue(
-                            path=f"{doc_by_name[name].source_path}#/EntityType[{name}]/state/"
-                            f"{prop_name}/derived_from/inputs/{input_name}/agg",
-                            message=f"Form B agg {inp.agg!r} is not implemented — only "
-                            f"{sorted(_FORM_B_IMPLEMENTED_AGGS)} are supported, since Form B "
-                            f"has no `field:` key saying what avg/min/max/sum would aggregate",
-                            expected=f"one of {sorted(_FORM_B_IMPLEMENTED_AGGS)}",
-                            spec_ref="henosis_spec.md § Derived state, Form B",
-                        )
+                if inp.agg == "count" or (inp.agg in _FORM_B_FIELD_AGGS and inp.field):
+                    continue
+                if inp.agg in _FORM_B_FIELD_AGGS:
+                    message = f"Form B agg {inp.agg!r} needs `field:` (what to aggregate)"
+                else:
+                    message = f"Form B agg {inp.agg!r} is not implemented"
+                issues.append(
+                    ValidationIssue(
+                        path=f"{doc_by_name[name].source_path}#/EntityType[{name}]/state/"
+                        f"{prop_name}/derived_from/inputs/{input_name}/agg",
+                        message=message,
+                        expected=f"count, or one of {sorted(_FORM_B_FIELD_AGGS)} with field",
+                        spec_ref="henosis_spec.md § Derived state, Form B",
                     )
+                )
     return issues
 
 

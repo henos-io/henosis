@@ -35,11 +35,12 @@
     "labels": {
       "Sm3": "Sm³"
     },
-    "acronyms": ["UWI", "MAWP"]
+    "acronyms": ["SCADA", "CMMS", "UWI", "MAWP"]
   },
   "nav": ["Well", "Pipeline", "Compressor", "Plant", "Field", "Defect", "WorkOrder", "Activity"],
   "types": {
     "Pipeline": {
+      "figures": ["state.constraint_ratio", "state.flow_rate_30d", "state.inlet_pressure_now", "state.defects_12m"],
       "status": "state.operational_status",
       "headline": ["state.constraint_ratio", "identity.mawp_kpa", "identity.diameter_mm", "identity.installed_year"],
       "primary": "inlet_pressure",
@@ -70,6 +71,8 @@
       "symbol": "line"
     },
     "Well": {
+      "impact": ["state.deferred_gas_30d"],
+      "figures": ["state.health_index", "state.gas_rate_30d", "state.deferred_gas_30d", "state.water_cut_30d", "state.defects_12m"],
       "trendEvents": ["Deferment", "WellEvent", "CompletedIntervention", "Defect"],
       "status": "state.operational_status",
       "headline": ["state.health_index", "identity.total_depth_m", "identity.spud_date"],
@@ -115,6 +118,7 @@
       "headline": ["state.priority", "identity.work_order", "identity.raised_at"]
     },
     "Compressor": {
+      "figures": ["state.throughput_7d", "state.discharge_pressure_now"],
       "symbol": "compressor"
     },
     "Plant": {

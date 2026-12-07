@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import pickle
+import threading
+import time
+
 import pytest
 
 from henosis.serving import result_cache
@@ -76,22 +80,46 @@ def test_evicts_least_recent_by_bytes() -> None:
     for i in range(40):
         cache.put(f"k{i}".encode(), "x" * 300)
     assert cache.size_bytes <= 8_000
-    assert cache.get(b"k0") == (False, None)
-    assert cache.get(b"k39")[0] is True
+    assert cache.get(b"k0") == (result_cache.MISS, False)
+    assert cache.get(b"k39") == ("x" * 300, False)
 
 
 def test_skips_one_oversized_result() -> None:
     cache = ResultCache(max_bytes=8_000, ttl_s=60)
     cache.put(b"big", "x" * 5_000)
-    assert cache.get(b"big") == (False, None)
+    assert cache.get(b"big") == (result_cache.MISS, False)
 
 
-def test_entries_expire(monkeypatch) -> None:
+def test_entries_go_stale_but_stay(monkeypatch) -> None:
     cache = ResultCache(max_bytes=1_000_000, ttl_s=10)
     now = [100.0]
     monkeypatch.setattr(result_cache.time, "monotonic", lambda: now[0])
     cache.put(b"k", 1)
-    assert cache.get(b"k") == (True, 1)
+    assert cache.get(b"k") == (1, False)
     now[0] = 111.0
-    assert cache.get(b"k") == (False, None)
-    assert cache.size_bytes == 0
+    assert cache.get(b"k") == (1, True)
+
+
+def test_stale_result_is_served_then_refreshed(monkeypatch) -> None:
+    monkeypatch.setenv("HENOSIS_READ_ONLY", "1")
+    monkeypatch.setenv("HENOSIS_RESULT_CACHE_TTL", "0")
+    done = threading.Event()
+    values = iter([1, 2])
+
+    def compute():
+        return next(values)
+
+    def refresh():
+        value = compute()
+        done.set()
+        return value
+
+    engine = object()
+    assert result_cache.cached_call(engine, "select", (), {}, compute, refresh) == 1
+    assert result_cache.cached_call(engine, "select", (), {}, compute, refresh) == 1
+    assert done.wait(5)
+    for _ in range(50):  # the worker puts just after refresh returns
+        if result_cache.active_cache().get(pickle.dumps((id(engine), "select", (), [])))[0] == 2:
+            break
+        time.sleep(0.01)
+    assert result_cache.cached_call(engine, "select", (), {}, compute, refresh) == 2

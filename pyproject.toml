@@ -74,6 +74,9 @@ owl = [
 snowflake = [
     "snowflake-connector-python[pandas]>=3.0",
 ]
+streaming = [
+    "paho-mqtt>=2.0",
+]
 
 [project.scripts]
 henosis = "henosis.cli.main:main"
@@ -128,6 +131,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["hatchling.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["paho.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

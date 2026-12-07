@@ -31,7 +31,7 @@ relationships:
     cardinality: one
     temporal: false
 data_source:
-  connection: work_order_store
+  connection: cmms
   table: work_orders.parquet
   id_column: id
   id_prefix: "wo:"

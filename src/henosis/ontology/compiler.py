@@ -185,6 +185,7 @@ def _compile_state_properties(con, et: EntityType) -> int:
                 section="state",
                 name=prop_name,
                 value_type=prop.value_type.value,
+                unit=prop.unit,
                 enum_values=prop.values,
                 derived_from=derived_from,
                 description=prop.description,
@@ -231,6 +232,7 @@ def _compile_spatial(con, et: EntityType) -> None:
                 frame=et.spatial.frame.value,
                 crs=et.spatial.crs,
                 frame_of=et.spatial.frame_of,
+                from_observation=et.spatial.from_observation,
             ),
         )
 
@@ -289,6 +291,7 @@ def _action_row(
             for i_name, spec in action.inputs.items()
         },
         data_source=action.data_source.model_dump(mode="json", exclude_none=True),
+        approval=action.approval,
     )
 
 

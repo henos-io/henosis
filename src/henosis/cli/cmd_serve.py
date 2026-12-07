@@ -19,7 +19,7 @@ import typer
 import uvicorn
 
 from henosis.cli.project_source import resolve_project
-from henosis.serving.api.app import create_app
+from henosis.serving.api.app import SHUTDOWN_GRACE_S, create_app
 from henosis.serving.mcp.server import run_server
 
 
@@ -56,4 +56,9 @@ def serve_command(
 
     surfaces = "Canvas / + REST /v1 + explorer" + (" + MCP /mcp" if mcp else "")
     typer.echo(f"henosis serve for {project} at http://{host}:{port}  ({surfaces})")
-    uvicorn.run(create_app(project, with_mcp=mcp), host=host, port=port)
+    uvicorn.run(
+        create_app(project, with_mcp=mcp),
+        host=host,
+        port=port,
+        timeout_graceful_shutdown=SHUTDOWN_GRACE_S,
+    )

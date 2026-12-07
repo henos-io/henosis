@@ -1,0 +1,503 @@
+{
+  "units": {
+    "acronyms": [
+      "CMMS",
+      "MRO",
+      "ADSB",
+      "ATA",
+      "MEL",
+      "APU",
+      "VHF",
+      "GPS",
+      "MSN",
+      "ICAO",
+      "AUD",
+      "ITT",
+      "IATA"
+    ]
+  },
+  "overview": { "next": "Flight", "hours": 48 },
+  "map": { "basemap": "street" },
+  "nav": [
+    "Aircraft",
+    "Flight",
+    "RecoveryAction",
+    "CrewMember",
+    "Defect",
+    "WorkOrder",
+    "MaintenanceCheck",
+    "Downtime",
+    "Component",
+    "Base"
+  ],
+  "tones": {
+    "available": "ok",
+    "restricted": "warn",
+    "grounded": "crit",
+    "operational": "ok",
+    "degraded": "warn",
+    "failed": "crit",
+    "serviceable": "ok",
+    "unserviceable": "crit",
+    "airborne": "ok",
+    "on_ground": "neutral",
+    "landed": "neutral",
+    "scheduled": "neutral",
+    "awaiting_parts": "warn",
+    "in_progress": "warn",
+    "deferred": "warn",
+    "planned": "neutral",
+    "ended": "off",
+    "at_risk": "crit",
+    "cancelled": "off",
+    "spare": "neutral",
+    "sick": "warn",
+    "leave": "neutral",
+    "standby": "neutral",
+    "none": "warn"
+  },
+  "types": {
+    "Aircraft": {
+      "cause": ["AircraftSystem", "Component", "Defect", "WorkOrder"],
+      "symbol": "plane",
+      "status": "state.availability",
+      "headline": [
+        "identity.serial_number",
+        "identity.aircraft_type",
+        "identity.role",
+        "state.grounding_cause",
+        "state.flights_at_risk",
+        "state.passengers_at_risk",
+        "state.dispatch_reliability",
+        "state.cost_per_flight_hour",
+        "state.open_defects"
+      ],
+      "name": "identity.registration",
+      "code": "identity.serial_number",
+      "primary": "flight_hours",
+      "formats": {
+        "state.cost_per_flight_hour": "number",
+        "state.dispatch_reliability": "pct"
+      },
+      "attention": [
+        {
+          "field": "state.availability",
+          "op": "==",
+          "value": "grounded",
+          "tone": "crit",
+          "say": "Grounded: cannot fly",
+          "short": "Grounded"
+        },
+        {
+          "field": "state.availability",
+          "op": "==",
+          "value": "restricted",
+          "tone": "warn",
+          "say": "Restricted: flying with a deferred item",
+          "short": "Restricted"
+        },
+        {
+          "field": "state.dispatch_reliability",
+          "op": "<",
+          "value": 0.985,
+          "tone": "warn",
+          "say": "Dispatch reliability below 98.5%",
+          "short": "Low reliability"
+        }
+      ],
+      "trendEvents": [
+        "Downtime",
+        "Defect",
+        "MaintenanceCheck"
+      ],
+      "performance": {
+        "actual": "flight_hours",
+        "capacity": "identity.planned_daily_hours",
+        "by": "home_base",
+        "goal": "max"
+      },
+      "motion": {
+        "heading": "track",
+        "speed": "ground_speed",
+        "speedUnit": "kt"
+      },
+      "map": {
+        "zoom": 10,
+        "icon": "plane",
+        "tooltip": [
+          "identity.serial_number",
+          "state.availability",
+          "altitude",
+          "ground_speed"
+        ]
+      },
+      "network": "entity",
+      "readiness": {
+        "field": "state.availability",
+        "ready": [
+          "available"
+        ],
+        "partial": [
+          "restricted"
+        ],
+        "down": [
+          "grounded"
+        ],
+        "cause": "state.grounding_cause",
+        "reason": "state.availability_reason",
+        "downtime": "Downtime",
+        "target": 0.85,
+        "label": "available"
+      },
+      "reason": "state.availability_reason",
+      "impact": [
+        "state.flights_at_risk",
+        "state.passengers_at_risk",
+        "state.connections_at_risk"
+      ],
+      "identity": [
+        {
+          "label": "Airframe",
+          "fields": [
+            "identity.registration",
+            "identity.serial_number",
+            "identity.aircraft_type",
+            "identity.seats",
+            "identity.entered_service"
+          ]
+        },
+        {
+          "label": "Assignment",
+          "fields": [
+            "identity.role",
+            "home_base",
+            "located_at",
+            "current_flight",
+            "identity.planned_daily_hours",
+            "state.grounding_cause"
+          ]
+        }
+      ],
+      "tabs": {
+        "network": "Systems"
+      }
+    },
+    "AircraftSystem": {
+      "symbol": "module",
+      "status": "state.status",
+      "headline": [
+        "identity.ata_chapter",
+        "identity.required_serviceable",
+        "identity.dispatch_rule"
+      ],
+      "attention": [
+        {
+          "field": "state.status",
+          "op": "==",
+          "value": "failed",
+          "tone": "crit",
+          "say": "Failed: too few components serviceable",
+          "short": "Failed"
+        },
+        {
+          "field": "state.status",
+          "op": "==",
+          "value": "degraded",
+          "tone": "warn",
+          "say": "Degraded: a component is out but enough remain",
+          "short": "Degraded"
+        }
+      ],
+      "network": "entity"
+    },
+    "Component": {
+      "short": "identity.abbreviation",
+      "symbol": "part",
+      "status": "state.condition",
+      "headline": [
+        "state.life_used",
+        "identity.hours_since_overhaul",
+        "identity.serial_no",
+        "identity.installed_at"
+      ],
+      "formats": {
+        "state.life_used": "pct"
+      },
+      "attention": [
+        {
+          "field": "state.condition",
+          "op": "==",
+          "value": "unserviceable",
+          "tone": "crit",
+          "say": "Unserviceable",
+          "short": "U/S"
+        },
+        {
+          "field": "state.life_used",
+          "op": ">=",
+          "value": 0.95,
+          "tone": "warn",
+          "say": "Due for overhaul",
+          "short": "Overhaul due"
+        }
+      ],
+      "network": "entity",
+      "limits": {
+        "itt_deviation": 25,
+        "fuel_flow_deviation": 4,
+        "vibration": 1.0
+      },
+      "primary": "itt_deviation"
+    },
+    "Defect": {
+      "status": "state.severity",
+      "headline": [
+        "state.status",
+        "identity.ata_chapter",
+        "identity.mel_item",
+        "identity.deferred_until",
+        "identity.occurred_at"
+      ],
+      "attention": [
+        {
+          "field": "state.severity",
+          "op": "==",
+          "value": "critical",
+          "tone": "crit",
+          "say": "Critical defect, still open",
+          "short": "Critical",
+          "also": [
+            {
+              "field": "state.status",
+              "op": "!=",
+              "value": "closed"
+            }
+          ]
+        }
+      ]
+    },
+    "WorkOrder": {
+      "status": "state.status",
+      "headline": [
+        "state.priority",
+        "identity.total_cost",
+        "identity.part_eta",
+        "identity.raised_at"
+      ]
+    },
+    "Flight": {
+      "status": "state.status",
+      "headline": [
+        "identity.departure",
+        "identity.arrival",
+        "state.risk",
+        "identity.aircraft_back_at",
+        "identity.passengers",
+        "identity.connecting_passengers"
+      ],
+      "schedule": {
+        "start": "identity.departure",
+        "end": "identity.arrival",
+        "lanes": [
+          "aircraft"
+        ],
+        "window": {
+          "before": 2,
+          "after": 5
+        }
+      },
+      "symbol": "line",
+      "map": {
+        "only": {
+          "field": "state.status",
+          "values": [
+            "airborne"
+          ]
+        },
+        "line": "dashed",
+        "hidden": true
+      },
+      "name": "identity.flight_no",
+      "attention": [
+        { "field": "state.status", "op": "==", "value": "at_risk", "tone": "crit", "say": "At risk", "short": "At risk" }
+      ],
+      "reason": "state.risk_reason",
+      "suggestion": {
+        "type": "RecoveryAction",
+        "via": "flight",
+        "text": "identity.summary",
+        "actions": [
+          {
+            "link": "replacement_aircraft",
+            "action": "reassign_flight",
+            "param": "to_aircraft",
+            "value": "identity.registration"
+          },
+          {
+            "link": "replacement_crew",
+            "action": "assign_crew",
+            "param": "with_crew",
+            "value": "identity.employee_no"
+          }
+        ]
+      },
+      "open": [
+        "at_risk"
+      ],
+      "impact": [
+        "identity.passengers",
+        "identity.connecting_passengers"
+      ],
+      "identity": [
+        {
+          "label": "Schedule",
+          "fields": [
+            "identity.flight_no",
+            "origin",
+            "destination",
+            "identity.scheduled_departure",
+            "identity.departure",
+            "identity.arrival",
+            "identity.block_hours"
+          ]
+        },
+        {
+          "label": "Operation",
+          "fields": [
+            "aircraft",
+            "aircraft_at",
+            "state.risk",
+            "identity.aircraft_back_at",
+            "identity.delay_minutes",
+            "identity.delay_code",
+            "identity.delay_cause"
+          ]
+        }
+      ]
+    },
+    "MaintenanceCheck": {
+      "status": "state.status",
+      "schedule": {
+        "lanes": [
+          "aircraft",
+          "base"
+        ]
+      }
+    },
+    "Downtime": {
+      "status": "state.status",
+      "headline": [
+        "identity.cause",
+        "identity.hours_lost",
+        "identity.started_at"
+      ],
+      "losses": {
+        "value": "identity.hours_lost",
+        "cause": "identity.cause",
+        "at": "identity.started_at",
+        "where": "aircraft",
+        "by": "home_base"
+      },
+      "open": [
+        "active"
+      ]
+    },
+    "Base": {
+      "symbol": "plant",
+      "map": {
+        "icon": "airport",
+        "tooltip": [
+          "identity.icao",
+          "identity.role"
+        ]
+      }
+    },
+    "CrewMember": {
+      "name": "identity.name",
+      "code": "identity.employee_no",
+      "status": "state.status",
+      "headline": [
+        "identity.employee_no",
+        "identity.role",
+        "identity.type_rating",
+        "identity.unavailable_from",
+        "identity.unavailable_until"
+      ],
+      "symbol": "box"
+    },
+    "RecoveryAction": {
+      "name": "identity.summary",
+      "status": "identity.kind",
+      "headline": [
+        "identity.kind",
+        "identity.planned_at"
+      ],
+      "symbol": "box"
+    }
+  },
+  "actions": {
+    "reassign_flights": {
+      "params": {
+        "to_aircraft": {
+          "was": "identity.registration",
+          "pick": {
+            "type": "Aircraft",
+            "value": "identity.registration",
+            "where": "derived(entity,'availability') != 'grounded' && derived(entity,'flights_at_risk') == 0",
+            "show": [
+              "identity.role",
+              "derived(entity,'availability')"
+            ]
+          }
+        }
+      }
+    },
+    "replace_crew": {
+      "params": {
+        "with_crew": {
+          "was": "identity.employee_no",
+          "pick": {
+            "type": "CrewMember",
+            "value": "identity.employee_no",
+            "where": "entity.state.status == 'standby'",
+            "show": [
+              "identity.role"
+            ]
+          }
+        }
+      }
+    },
+    "reassign_flight": {
+      "params": {
+        "to_aircraft": {
+          "was": "aircraft.identity.registration",
+          "pick": {
+            "type": "Aircraft",
+            "value": "identity.registration",
+            "where": "derived(entity,'availability') != 'grounded' && derived(entity,'flights_at_risk') == 0",
+            "show": [
+              "identity.role",
+              "derived(entity,'availability')"
+            ]
+          }
+        }
+      }
+    },
+    "assign_crew": {
+      "params": {
+        "with_crew": {
+          "was": "crew.identity.employee_no",
+          "pick": {
+            "type": "CrewMember",
+            "value": "identity.employee_no",
+            "where": "entity.state.status == 'standby' || entity.state.status == 'available'",
+            "show": [
+              "identity.role",
+              "state.status"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

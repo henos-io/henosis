@@ -130,6 +130,14 @@ def _latest_props(*exprs: str | None) -> set[str]:
     return {m for e in exprs if e for m in _LATEST_REF_RE.findall(e)}
 
 
+_DERIVED_REF_RE = re.compile(r"\bderived\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*\)")
+
+
+def _derived_props(*exprs: str | None) -> set[str]:
+    """Derived state properties read by `derived` in these CEL expressions."""
+    return {m for e in exprs if e for m in _DERIVED_REF_RE.findall(e)}
+
+
 _RELATED_REF_RE = re.compile(
     r"\brelated\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*(?:,\s*['\"]outbound['\"]\s*)?\)"
 )
@@ -171,7 +179,7 @@ def _batches(items: Iterator[Entity], size: int) -> Iterator[list[Entity]]:
 
 def _build_functions(
     engine: HenosisEngine,
-) -> tuple[dict[str, Any], Callable[[list[Entity], set[str], set[str]], None]]:
+) -> tuple[dict[str, Any], Callable[[list[Entity], set[str], set[str], set[str]], None]]:
     """henosis's domain CEL functions. Observation aggregates reuse the engine's
     own observation path. `has_obs` guards no-data entities: a no-data aggregate
     can't return a comparable value (CEL raises on NaN/null comparison), so the
@@ -210,7 +218,23 @@ def _build_functions(
         _latest_cache[key] = result
         return result
 
-    def prefetch(entities: list[Entity], props: set[str], rels: set[str]) -> None:
+    def prefetch(
+        entities: list[Entity], props: set[str], rels: set[str], derived_props: set[str]
+    ) -> None:
+        by_type: dict[str, list[str]] = {}
+        for e in entities:
+            by_type.setdefault(e.type, []).append(e.id)
+        for prop in derived_props:
+            for type_name, type_ids in by_type.items():
+                todo = [i for i in type_ids if (type_name, i, prop) not in _derived_cache]
+                if not todo:
+                    continue
+                try:
+                    ents = engine.get_entities(type_name, todo, fields=[f"state.{prop}"])
+                except HenosisError:
+                    continue
+                for eid, ent in ents.items():
+                    _derived_cache[(type_name, eid, prop)] = ent.state.get(prop)
         for rel in rels:
             todo = [e.id for e in entities if (e.id, rel, "outbound") not in _related_cache]
             if not todo:
@@ -541,6 +565,7 @@ def select_entities(
     functions, prefetch = _build_functions(engine)
     props = _latest_props(expression, order_by, *(project or {}).values())
     rels = _related_names(expression, order_by, *(project or {}).values())
+    derived_props = _derived_props(expression, order_by, *(project or {}).values())
     fields = _scan_fields(expression, order_by, *(project or {}).values())
     _check_geo_refs(engine, expression, order_by, *(project or {}).values())
 
@@ -569,8 +594,8 @@ def select_entities(
     first_error: tuple[str, str] | None = None
     for type_name in types:
         for batch in _batches(_scan(engine, type_name, pushdown, page, fields), page):
-            if props or rels:
-                prefetch(batch, props, rels)
+            if props or rels or derived_props:
+                prefetch(batch, props, rels, derived_props)
             for entity in batch:
                 ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
                 try:
@@ -691,6 +716,7 @@ def aggregate_entities(
     functions, prefetch = _build_functions(engine)
     props = _latest_props(expression, group_by, metric)
     rels = _related_names(expression, group_by, metric)
+    derived_props = _derived_props(expression, group_by, metric)
     fields = _scan_fields(expression, group_by, metric)
     _check_geo_refs(engine, expression, group_by, metric)
     counts: dict[Any, int] = {}
@@ -703,8 +729,8 @@ def aggregate_entities(
             ).items
         except HenosisError:
             continue
-        if props or rels:
-            prefetch(items, props, rels)
+        if props or rels or derived_props:
+            prefetch(items, props, rels, derived_props)
         for entity in items:
             ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
             try:

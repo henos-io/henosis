@@ -6,7 +6,7 @@ identity:
   name: { type: string, required: true, unique: true, description: "The operating organisation's name." }
   abn: { type: string, description: "Australian Business Number of the organisation." }
 data_source:
-  connection: entities_db
+  connection: asset_register
   table: operators
   id_column: id
   id_prefix: "operator:"

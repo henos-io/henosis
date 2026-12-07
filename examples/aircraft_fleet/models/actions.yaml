@@ -1,0 +1,145 @@
+---
+type: Action
+name: assess_availability
+label: Assess availability
+description: >
+  Work out whether an aircraft can fly: roll its components' condition up
+  through its systems, apply each system's dispatch rule and any deferral,
+  and record the status, cause and the chain behind it.
+subject:
+  target: [Aircraft]
+  required: true
+parameters:
+  assessed_at: { type: string, required: false }
+data_source:
+  component: availability_assessment
+  output: availability
+---
+type: Action
+name: raise_work_order
+label: Raise work order
+description: >
+  Raise a maintenance work order on an aircraft, a component, or a defect (the
+  order then targets the defect's aircraft). Priority follows the defect's
+  severity unless set.
+subject:
+  target: [Aircraft, Component, Defect]
+  required: true
+parameters:
+  priority: { type: string, required: false }
+  raised_at: { type: string, required: false }
+data_source:
+  component: work_order_dispatch
+  output: work_orders
+---
+type: Action
+name: reassign_flights
+label: Reassign flights
+description: >
+  Move an out-of-service aircraft's upcoming flights to another aircraft
+  (a tail swap), in the operations system. Only flights that don't overlap
+  the other aircraft's own flying move. Needs approval.
+subject:
+  target: [Aircraft]
+  required: true
+approval: required
+parameters:
+  to_aircraft:
+    type: string
+    required: true
+    description: Registration of the aircraft taking the flights, e.g. VH-FVO.
+data_source:
+  connection: mro_system
+  execute: >
+    UPDATE mro_db.flights SET aircraft_id = {to_aircraft}
+    WHERE aircraft_id = {subject_raw_id}
+      AND id IN (SELECT id FROM mro_db.flights_live
+                 WHERE risk = 'aircraft_out_of_service' AND aircraft_id = {subject_raw_id})
+      AND NOT EXISTS (SELECT 1 FROM mro_db.flights_live o
+                      WHERE o.aircraft_id = {to_aircraft} AND o.status != 'cancelled'
+                        AND o.departure < flights.arrival AND o.arrival > flights.departure)
+---
+type: Action
+name: replace_crew
+label: Replace crew member
+description: >
+  Roster another crew member, usually from standby, onto the upcoming flights an
+  unavailable crew member is rostered on while they are away, in the rostering
+  system. Needs approval.
+subject:
+  target: [CrewMember]
+  required: true
+approval: required
+parameters:
+  with_crew:
+    type: string
+    required: true
+    description: Employee number of the crew member taking the flights, e.g. C1043.
+data_source:
+  connection: mro_system
+  execute: >
+    UPDATE mro_db.flight_crew SET crew_id = {with_crew}
+    WHERE crew_id = {subject_raw_id}
+      AND flight_id IN (SELECT f.id FROM mro_db.flights f, mro_db.crew_members m, mro_db.clock c
+                        WHERE m.id = {subject_raw_id} AND f.departure > c.now
+                          AND f.departure >= m.unavailable_from
+                          AND f.departure < m.unavailable_until)
+---
+type: Action
+name: reassign_flight
+label: Swap aircraft
+description: >
+  Put one flight on another aircraft, in the operations database. Needs approval.
+subject:
+  target: [Flight]
+  required: true
+approval: required
+parameters:
+  to_aircraft:
+    type: string
+    required: true
+    description: Registration of the aircraft taking the flight, e.g. VH-FVO.
+data_source:
+  connection: mro_system
+  execute: >
+    UPDATE mro_db.flights SET aircraft_id = {to_aircraft} WHERE id = {subject_raw_id}
+---
+type: Action
+name: assign_crew
+label: Swap crew member
+description: >
+  Roster a crew member onto one flight in place of the unavailable crew member in the
+  same role, in the rostering system. Needs approval.
+subject:
+  target: [Flight]
+  required: true
+approval: required
+parameters:
+  with_crew:
+    type: string
+    required: true
+    description: Employee number of the crew member taking the seat, e.g. C1087.
+data_source:
+  connection: mro_system
+  execute: >
+    UPDATE mro_db.flight_crew SET crew_id = {with_crew}
+    WHERE flight_id = {subject_raw_id}
+      AND role = (SELECT role FROM mro_db.crew_members WHERE id = {with_crew})
+      AND crew_id IN (SELECT m.id FROM mro_db.crew_members m, mro_db.flights f
+                      WHERE f.id = {subject_raw_id} AND m.unavailable_from <= f.departure
+                        AND f.departure < m.unavailable_until)
+---
+type: Action
+name: plan_recovery
+label: Plan recovery
+description: >
+  Work out a recovery plan for every upcoming at-risk flight: a replacement aircraft (and any
+  ferry flight it needs) or crew member, allocated across the whole operation so nothing is
+  offered twice. Replaces the previous plan; changes nothing in the source systems.
+  Offered on flights; the plan always covers every at-risk flight.
+subject:
+  target: [Flight]
+  required: false
+data_source:
+  component: disruption_recovery
+  output: recovery

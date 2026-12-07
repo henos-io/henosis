@@ -25,6 +25,7 @@ from henosis.engine.types import ConnectionNotFound, ConnectionTestResult, Conne
 from henosis.ontology import store
 from henosis.security.backends.base import CredentialError
 from henosis.security.credentials import get_backend_for_name, resolve_connection_config
+from henosis.streaming.hub import STREAM_TYPES, hub_for
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,8 @@ def attach_all_connections(
 
     attached: dict[str, AttachedConnection] = {}
     for info in store.list_connections(con):
-        if info.connection_type in documents.READER_TYPES:
+        # Document stores are read per request; streams are started by the stream hub on demand.
+        if info.connection_type in documents.READER_TYPES or info.connection_type in STREAM_TYPES:
             continue
         connector = duckdb_ext.get_connector(info.connection_type)
         if connector is None:
@@ -96,12 +98,51 @@ def attach_all_connections(
     return attached
 
 
+def open_writer(
+    store_con: duckdb.DuckDBPyConnection, name: str, project_dir: Path
+) -> duckdb.DuckDBPyConnection:
+    """A fresh in-memory DuckDB with only connection `name` attached, read-write,
+    for an action's write; the engine's own session may be read-only."""
+    settings = store.get_project_settings(store_con)
+    backend = get_backend_for_name(settings.secrets_backend)
+    info = store.get_connection(store_con, name)
+    if info is None:
+        raise ConnectorError(f"unknown connection {name!r}")
+    connector = duckdb_ext.get_connector(info.connection_type)
+    if connector is None:
+        raise ConnectorError(f"connection {name!r} ({info.connection_type}) cannot take writes")
+    writer = duckdb.connect()
+    try:
+        connector.attach(writer, name, _resolve_or_raise(info.config, backend, name), project_dir)
+    except (duckdb.Error, OSError) as e:
+        writer.close()
+        raise ConnectorError(f"failed to open connection {name!r} for writing") from e
+    return writer
+
+
 def test_connection(
     con: duckdb.DuckDBPyConnection, project_dir: Path, name: str
 ) -> ConnectionTestResult:
     info = store.get_connection(con, name)
     if info is None:
         raise ConnectionNotFound(f"no connection named {name!r} is declared")
+
+    if info.connection_type in STREAM_TYPES:
+        start = time.monotonic()
+        try:
+            hub_for(project_dir).ensure(
+                info.name, info.connection_type, info.config, project_dir, 24
+            )
+            ok, detail = True, "stream started"
+        except ConnectorError as e:
+            ok, detail = False, str(e)
+        return ConnectionTestResult(
+            name=name,
+            connection_type=info.connection_type,
+            ok=ok,
+            message=detail,
+            latency_ms=round((time.monotonic() - start) * 1000, 1),
+        )
 
     if info.connection_type in documents.READER_TYPES:
         start = time.monotonic()

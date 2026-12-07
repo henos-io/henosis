@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Generates data/assets.db (SQLite) and data/observations/*.parquet for the
 energy_distributor demo — the stand-in "existing systems" (an asset register
-and a SCADA/AMI historian) that henosis.yaml's `assets_db` and `scada`
+and a SCADA/AMI historian) that henosis.yaml's `network_gis` and `scada_historian`
 connections point at.
 
 The network is built programmatically from a deterministic RNG as a connected
@@ -256,8 +256,18 @@ def _write_parquet(
 def build_network() -> dict[str, list[dict]]:
     rng = random.Random(7)
     operators = [
-        {"id": 1, "name": "SA Power Networks", "abn": "13 332 330 749", "operator_type": "dnsp"},
-        {"id": 2, "name": "ElectraNet", "abn": "41 094 482 416", "operator_type": "tnsp"},
+        {
+            "id": 1,
+            "name": "Southern Grid Distribution",
+            "abn": "00 000 000 001",
+            "operator_type": "dnsp",
+        },
+        {
+            "id": 2,
+            "name": "Southern Grid Transmission",
+            "abn": "00 000 000 002",
+            "operator_type": "tnsp",
+        },
     ]
 
     service_areas: list[dict] = []
@@ -629,7 +639,7 @@ def _build_defects(rng, transformers, feeders, dtx) -> list[dict]:
     return defects
 
 
-# Reliability calibrated to SA Power Networks' Annual Public Performance Report 2025/26:
+# Reliability calibrated to a typical Australian distributor's published 2025/26 performance:
 # normalised unplanned SAIDI/SAIFI by ESCOSA feeder category (Table 1) and minutes by cause
 # (weather incl. unknown 86, equipment failure 52, other 22 of ~160).
 _CATEGORY = {
@@ -880,7 +890,7 @@ def _strip_private(rows: list[dict]) -> list[dict]:
 def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/work_orders.parquet with the schema the
     work_order_dispatch component writes. Lets the WorkOrder EntityType's
-    `work_order_store` binding resolve at compile time before any work order
+    `cmms` binding resolve at compile time before any work order
     has been raised; the first raise_work_order accumulates real rows into it
     atomically."""
     path = HERE / "components" / "work_orders.parquet"
@@ -946,6 +956,8 @@ def _populate() -> None:
             step.count(done, len(defects.items), "work orders")
             engine.perform_action("raise_work_order", defect.id, {"raised_at": raised_at})
 
+    # Seeding actions are setup, not activity: start the demo with an empty action log.
+    (HERE / ".henosis" / "action_log.jsonl").unlink(missing_ok=True)
     print(f"populated: {len(defects.items)} work order(s)", flush=True)
 
 

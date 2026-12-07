@@ -19,7 +19,7 @@ observations:
     unit: degC
     description: Top-oil temperature.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -28,7 +28,7 @@ observations:
     unit: degC
     description: Hot-spot winding temperature (calculated).
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -38,7 +38,7 @@ observations:
     range: [0, 130]
     description: Loading as a percentage of nameplate rating.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -47,7 +47,7 @@ observations:
     unit: MVA
     description: Apparent power through the transformer.
     data_source:
-      connection: scada
+      connection: scada_historian
       path_template: "{entity_id}/{property}.parquet"
       timestamp_column: t
       value_column: v
@@ -83,6 +83,33 @@ state:
   operational_status:
     value_type: enum
     values: [in_service, standby, maintenance, faulted, decommissioned]
+  oil_temp_peak_7d:
+    value_type: float
+    unit: degC
+    description: Highest top-oil temperature in the last 7 days.
+    derived_from:
+      inputs:
+        oil_temperature_max_7d: { observation: oil_temperature, window: 7d, agg: max, default: 0 }
+      expr: oil_temperature_max_7d
+  load_factor_7d:
+    value_type: float
+    unit: percent
+    description: Average load factor over the last 7 days.
+    derived_from:
+      inputs:
+        load_factor_avg_7d: { observation: load_factor, window: 7d, agg: avg, default: 0 }
+      expr: load_factor_avg_7d
+  open_defects:
+    value_type: integer
+    description: Defects on the transformer that are not yet resolved.
+    derived_from:
+      inputs:
+        defects_count:
+          from: defects
+          filter: "state.status != 'resolved'"
+          agg: count
+          default: 0
+      expr: defects_count
 lifecycle:
   tracked: true
   states: [ordered, installed, commissioned, in_service, decommissioned]
@@ -100,10 +127,10 @@ documents:
     media_type: model/gltf-binary
     cardinality: one
     data_source:
-      connection: doc_store
+      connection: document_library
       path_template: "models/transformer.glb"
 data_source:
-  connection: assets_db
+  connection: network_gis
   table: transformers
   id_column: id
   id_prefix: "transformer:"

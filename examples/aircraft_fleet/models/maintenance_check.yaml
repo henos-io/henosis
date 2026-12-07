@@ -1,0 +1,42 @@
+type: EntityType
+name: MaintenanceCheck
+extends: Event
+description: A planned maintenance check that takes an aircraft out of service.
+identity:
+  check_no: { type: string, required: true, unique: true }
+  check_type:
+    type: enum
+    values: [a_check, c_check, engine_change, landing_gear_overhaul]
+  planned_start: { type: datetime, required: true }
+  planned_finish: { type: datetime, required: true }
+state:
+  status:
+    value_type: enum
+    values: [planned, in_progress, completed]
+relationships:
+  aircraft:
+    target: Aircraft
+    cardinality: one
+    temporal: false
+  base:
+    target: Base
+    cardinality: one
+    temporal: false
+data_source:
+  connection: mro_system
+  table: checks_live
+  id_column: id
+  id_prefix: "check:"
+  columns:
+    identity.check_no: check_no
+    identity.check_type: check_type
+    identity.planned_start: planned_start
+    identity.planned_finish: planned_finish
+    state.status: status
+  relationships:
+    aircraft:
+      column: aircraft_id
+      id_prefix: "aircraft:"
+    base:
+      column: base_id
+      id_prefix: "base:"
