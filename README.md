@@ -34,6 +34,7 @@ Read-only, no install:
 
 - **[Oil and gas](https://oil-gas.try.henos.io)**: a synthetic Cooper Basin gas operation
 - **[Electricity distribution](https://electricity.try.henos.io)**: feeders, substations and transformers
+- **[Airline fleet](https://aviation.try.henos.io)**: aircraft, flights and crew, with disruption recovery and approvals
 
 Each serves the canvas at `/`, REST at `/v1` and MCP at `/mcp`.
 
@@ -103,7 +104,8 @@ and the canvas is built on them. For example:
 
 **4. Act, not just read.** When you find a problem, raise the work order from the same
 place. Actions are declared in the model and written back to the source system, so the
-next question sees the new state.
+next question sees the new state. An action can require a person's approval first, and
+every request and its outcome is logged.
 
 > In the Cooper Basin demo, an agent finds the Gidgealpa trunkline running at 110% of its
 > rated pressure, traces the compressor and three wells behind it, and raises a work order
@@ -118,6 +120,7 @@ next question sees the new state.
 | Files and lakes | Parquet · CSV |
 | Geospatial | ArcGIS · WFS |
 | Services | REST / HTTP APIs |
+| Streams | MQTT · replayed feeds |
 | Documents | Local files |
 
 Add your own connector without forking the engine. Snowflake needs the optional

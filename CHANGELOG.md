@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
+
+- **Faster first loads**: a list that shows derived figures (deferred gas, loading against
+  rating) works them out for every entity in one grouped read per source instead of one
+  entity at a time, and `select` prefetches derived values it ranks or projects by. The
+  read-only result cache now serves a stale result straight away and refreshes it in the
+  background, so a page is only slow the first time it is ever asked for.
 
 - **Action approval**: an action declared `approval: required` isn't run when asked for; it
   waits as a pending request until a person approves or rejects it
