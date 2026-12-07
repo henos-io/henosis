@@ -14,7 +14,7 @@ electrical SUPPLY CHAIN, so one story runs end to end:
                                             ConnectionPoint (NMI + rooftop PV)
 
 `feeds` is a single kind:network relationship reused at every tier (exactly
-like cooper_basin's well→pipeline→plant chain), so ONE traverse of `feeds`
+like halcyon_basin's well→pipeline→plant chain), so ONE traverse of `feeds`
 from a Feeder returns every DistributionTransformer and ConnectionPoint it
 serves — "what's behind the bottleneck." The Feeder is the hero type: its two
 derived ratios (thermal utilisation and PV voltage headroom) are the SA twist,

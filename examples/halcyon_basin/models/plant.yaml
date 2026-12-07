@@ -6,7 +6,7 @@ description: >
   pipelines carry processed gas out.
 identity:
   code: { type: string, required: true, unique: true, description: "Short unique plant code." }
-  name: { type: string, required: true, description: "Full plant name (e.g. Moomba Gas Plant)." }
+  name: { type: string, required: true, description: "Full plant name (e.g. Arlen Gas Plant)." }
   facility_type:
     type: enum
     values: [gas_processing, compression, liquids_stabilisation]

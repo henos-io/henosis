@@ -3,7 +3,7 @@ the REST-layer equivalent of test_mcp_server.py's milestone check ("what wells
 are in a field and what's their status"), reachable from a browser.
 
 Runs against the dedicated self-contained `demo` fixture (fixed sqlite data),
-not the mutable cooper_basin example. See tests/integration/_demo_project.py.
+not the mutable halcyon_basin example. See tests/integration/_demo_project.py.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _demo_project import MOOMBA_WELL_NAMES, TYPE_NAMES
+from _demo_project import ARLEN_WELL_NAMES, TYPE_NAMES
 from fastapi.testclient import TestClient
 
 from henosis.serving.api.app import create_app
@@ -29,11 +29,11 @@ def test_list_types_matches_fixture(demo_client) -> None:
     assert {t["name"] for t in resp.json()["types"]} == TYPE_NAMES
 
 
-def test_what_wells_are_in_moomba_field_workflow(demo_client) -> None:
+def test_what_wells_are_in_arlen_field_workflow(demo_client) -> None:
     assert demo_client.get("/v1/types/Field").status_code == 200
 
     fields_resp = demo_client.get("/v1/entities/Field").json()
-    moomba = next(f for f in fields_resp["items"] if f["identity"]["name"] == "Moomba Field")
+    arlen = next(f for f in fields_resp["items"] if f["identity"]["name"] == "Arlen Field")
 
     wells_resp = demo_client.get("/v1/entities/Well", params={"limit": 100}).json()
     matches = []
@@ -41,10 +41,10 @@ def test_what_wells_are_in_moomba_field_workflow(demo_client) -> None:
         rels = demo_client.get(
             f"/v1/entities/Well/{well['id']}/relationships", params={"relationship": "field"}
         ).json()
-        if any(item["target"]["id"] == moomba["id"] for item in rels["items"]):
+        if any(item["target"]["id"] == arlen["id"] for item in rels["items"]):
             matches.append(well)
 
-    assert {w["identity"]["name"] for w in matches} == MOOMBA_WELL_NAMES
+    assert {w["identity"]["name"] for w in matches} == ARLEN_WELL_NAMES
     assert all("current_status" in w["identity"] for w in matches)
 
 

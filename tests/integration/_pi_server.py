@@ -28,8 +28,8 @@ class _Config:
         # Known PI points: tag name -> WebId. A nameFilter miss returns no
         # Items (→ ConnectorError "PI point not found" in the connector).
         self.points: dict[str, str] = {
-            "MOOMBA.WELL_1.GAS_RATE": "WID_GAS_1",
-            "MOOMBA.WELL_1.THP": "WID_THP_1",
+            "ARLEN.WELL_1.GAS_RATE": "WID_GAS_1",
+            "ARLEN.WELL_1.THP": "WID_THP_1",
         }
         self.days: int = 5           # recorded points returned per tag
         self.base_value: float = 400_000.0

@@ -180,7 +180,7 @@ def project_dir(tmp_path: Path) -> Path:
     db_path = tmp_path / "cmms.db"
     con = sqlite3.connect(str(db_path))
     con.execute("CREATE TABLE wells (id TEXT, name TEXT, pipeline_id TEXT)")
-    con.execute("INSERT INTO wells VALUES ('moomba-12', 'Moomba 12', 'gl-1')")
+    con.execute("INSERT INTO wells VALUES ('arlen-12', 'Arlen 12', 'gl-1')")
     con.execute(
         "CREATE TABLE work_orders (well_id TEXT, priority TEXT, note TEXT)"
     )
@@ -189,7 +189,7 @@ def project_dir(tmp_path: Path) -> Path:
     con.execute("CREATE TABLE well_readings (well_id TEXT, t TIMESTAMP, v DOUBLE)")
     now_minus_hour = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     con.execute(
-        "INSERT INTO well_readings VALUES (?, ?, ?)", ("moomba-12", now_minus_hour, 428000.0)
+        "INSERT INTO well_readings VALUES (?, ?, ?)", ("arlen-12", now_minus_hour, 428000.0)
     )
     con.execute("CREATE TABLE gas_snapshots (well_id TEXT, gas_rate REAL)")
     # Downstream pipeline + its flow reading, backing the traverse input.
@@ -220,13 +220,13 @@ def test_action_writes_to_source(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         result = engine.perform_action(
             "raise_work_order",
-            "well:moomba-12",
+            "well:arlen-12",
             {"priority": "high", "note": "vibration on pump"},
         )
         assert result.ok
         assert result.connection == "db"
         assert result.action == "raise_work_order"
-        assert _work_orders(engine) == [("well:moomba-12", "high", "vibration on pump")]
+        assert _work_orders(engine) == [("well:arlen-12", "high", "vibration on pump")]
 
 
 def test_unsupplied_optional_placeholder_raises(project_dir: Path) -> None:
@@ -235,27 +235,27 @@ def test_unsupplied_optional_placeholder_raises(project_dir: Path) -> None:
     # errors rather than substituting NULL — a real productionization gap.
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(ActionParameterError, match="note"):
-            engine.perform_action("raise_work_order", "well:moomba-12", {"priority": "low"})
+            engine.perform_action("raise_work_order", "well:arlen-12", {"priority": "low"})
 
 
 def test_missing_required_param_raises(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(ActionParameterError, match="priority"):
-            engine.perform_action("raise_work_order", "well:moomba-12", {})
+            engine.perform_action("raise_work_order", "well:arlen-12", {})
 
 
 def test_unknown_param_raises(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(ActionParameterError, match="unknown"):
             engine.perform_action(
-                "raise_work_order", "well:moomba-12", {"priority": "high", "bogus": 1}
+                "raise_work_order", "well:arlen-12", {"priority": "high", "bogus": 1}
             )
 
 
 def test_unknown_action_raises(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(FieldNotFound):
-            engine.perform_action("no_such_action", "well:moomba-12", {})
+            engine.perform_action("no_such_action", "well:arlen-12", {})
 
 
 def test_subject_type_not_in_target_raises(project_dir: Path) -> None:
@@ -269,17 +269,17 @@ def test_subject_type_not_in_target_raises(project_dir: Path) -> None:
 def test_non_catalog_connection_rejected(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(ActionNotSupported):
-            engine.perform_action("bad_action", "well:moomba-12", {})
+            engine.perform_action("bad_action", "well:arlen-12", {})
 
 
 def test_string_literal_escaping_is_injection_safe(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         engine.perform_action(
             "raise_work_order",
-            "well:moomba-12",
+            "well:arlen-12",
             {"priority": "urgent", "note": "O'Brien's rig"},
         )
-        assert _work_orders(engine) == [("well:moomba-12", "urgent", "O'Brien's rig")]
+        assert _work_orders(engine) == [("well:arlen-12", "urgent", "O'Brien's rig")]
 
 
 # --- list_actions / describe_action (declared-action discovery) --------------
@@ -340,25 +340,25 @@ def test_describe_unknown_action_raises(project_dir: Path) -> None:
 
 def test_action_input_resolves_from_observation(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
-        result = engine.perform_action("snapshot_gas", "well:moomba-12")
+        result = engine.perform_action("snapshot_gas", "well:arlen-12")
         assert result.ok
         assert result.rows_affected == 1
         row = engine._session.con.execute(
             "SELECT well_id, gas_rate FROM db.gas_snapshots"
         ).fetchone()
         # The action wrote the value read live from Well.gas_rate — never passed in.
-        assert row == ("moomba-12", 428000.0)
+        assert row == ("arlen-12", 428000.0)
 
 
 def test_traverse_input_pulls_related_entity_observation(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
-        result = engine.perform_action("snapshot_downstream", "well:moomba-12")
+        result = engine.perform_action("snapshot_downstream", "well:arlen-12")
         assert result.ok
         row = engine._session.con.execute(
             "SELECT well_id, flow FROM db.downstream_flow"
         ).fetchone()
         # Value hopped Well.feeds -> Pipeline.flow_rate, resolved by the engine.
-        assert row == ("moomba-12", 305000.0)
+        assert row == ("arlen-12", 305000.0)
 
 
 # --- top-level Action with a polymorphic subject (Well | Pipeline) -----------
@@ -413,7 +413,7 @@ def poly_project_dir(tmp_path: Path) -> Path:
     db_path = tmp_path / "cmms.db"
     con = sqlite3.connect(str(db_path))
     con.execute("CREATE TABLE wells (id TEXT, name TEXT)")
-    con.execute("INSERT INTO wells VALUES ('moomba-12', 'Moomba 12')")
+    con.execute("INSERT INTO wells VALUES ('arlen-12', 'Arlen 12')")
     con.execute("CREATE TABLE pipelines (id TEXT, name TEXT)")
     con.execute("INSERT INTO pipelines VALUES ('gl-1', 'Gathering Line 1')")
     con.execute("CREATE TABLE asset_orders (asset_id TEXT, priority TEXT)")
@@ -432,14 +432,14 @@ def poly_project_dir(tmp_path: Path) -> Path:
 def test_polymorphic_action_dispatches_against_either_subject_type(poly_project_dir: Path) -> None:
     with HenosisEngine(poly_project_dir, read_only=False) as engine:
         # The SAME action, once against a Well subject, once against a Pipeline.
-        r1 = engine.perform_action("raise_order", "well:moomba-12", {"priority": "high"})
+        r1 = engine.perform_action("raise_order", "well:arlen-12", {"priority": "high"})
         r2 = engine.perform_action("raise_order", "pipeline:gl-1", {"priority": "routine"})
         assert r1.ok and r1.subject_type == "Well"
         assert r2.ok and r2.subject_type == "Pipeline"
         rows = engine._session.con.execute(
             "SELECT asset_id, priority FROM db.asset_orders ORDER BY asset_id"
         ).fetchall()
-        assert rows == [("pipeline:gl-1", "routine"), ("well:moomba-12", "high")]
+        assert rows == [("pipeline:gl-1", "routine"), ("well:arlen-12", "high")]
 
 
 def test_input_name_cannot_be_reserved() -> None:
@@ -511,7 +511,7 @@ def test_parquet_connector_has_no_execute() -> None:
 def test_approval_required_queues_until_approved(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         result = engine.perform_action(
-            "shut_in", "well:moomba-12", {"priority": "high"}, requested_by="agent"
+            "shut_in", "well:arlen-12", {"priority": "high"}, requested_by="agent"
         )
         assert result.status == "pending_approval"
         assert result.request_id
@@ -523,14 +523,14 @@ def test_approval_required_queues_until_approved(project_dir: Path) -> None:
         done = engine.decide_action_request(result.request_id, True, decided_by="chris")
         assert done["status"] == "done"
         assert done["decided_by"] == "chris"
-        assert _work_orders(engine) == [("well:moomba-12", "high", "shut in")]
+        assert _work_orders(engine) == [("well:arlen-12", "high", "shut in")]
         with pytest.raises(ActionParameterError, match="not pending"):
             engine.decide_action_request(result.request_id, True)
 
 
 def test_rejected_request_never_runs(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
-        result = engine.perform_action("shut_in", "well:moomba-12", {"priority": "low"})
+        result = engine.perform_action("shut_in", "well:arlen-12", {"priority": "low"})
         rejected = engine.decide_action_request(result.request_id, False, note="not now")
         assert rejected["status"] == "rejected"
         assert _work_orders(engine) == []
@@ -539,16 +539,16 @@ def test_rejected_request_never_runs(project_dir: Path) -> None:
 def test_queued_request_validates_params_up_front(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         with pytest.raises(ActionParameterError, match="priority"):
-            engine.perform_action("shut_in", "well:moomba-12", {})
+            engine.perform_action("shut_in", "well:arlen-12", {})
         assert engine.list_action_requests() == []
 
 
 def test_direct_actions_are_logged(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as engine:
         result = engine.perform_action(
-            "raise_work_order", "well:moomba-12", {"priority": "high", "note": "x"}
+            "raise_work_order", "well:arlen-12", {"priority": "high", "note": "x"}
         )
-        [record] = engine.list_action_requests(subject_id="well:moomba-12")
+        [record] = engine.list_action_requests(subject_id="well:arlen-12")
         assert record["id"] == result.request_id
         assert record["status"] == "done"
         assert record["rows_affected"] == 1
@@ -565,11 +565,11 @@ def test_action_writes_through_a_read_only_engine(project_dir: Path) -> None:
     # `henosis serve` opens the engine read-only; a write action still reaches the source.
     with HenosisEngine(project_dir) as engine:
         result = engine.perform_action(
-            "raise_work_order", "well:moomba-12", {"priority": "high", "note": "x"}
+            "raise_work_order", "well:arlen-12", {"priority": "high", "note": "x"}
         )
         assert result.ok and result.rows_affected == 1
     con = sqlite3.connect(str(project_dir / "cmms.db"))
     assert con.execute("SELECT well_id, priority FROM work_orders").fetchall() == [
-        ("well:moomba-12", "high")
+        ("well:arlen-12", "high")
     ]
     con.close()

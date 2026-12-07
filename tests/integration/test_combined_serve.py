@@ -35,19 +35,19 @@ _INITIALIZE = {
 
 
 @pytest.fixture
-def combined_client(cooper_basin_dir: Path):
-    docs = load_all_documents(cooper_basin_dir)
-    result = validate_documents(docs, project_dir=cooper_basin_dir)
+def combined_client(halcyon_basin_dir: Path):
+    docs = load_all_documents(halcyon_basin_dir)
+    result = validate_documents(docs, project_dir=halcyon_basin_dir)
     assert result.ok, [f"{i.path}: {i.message}" for i in result.errors]
     project, entity_types = extract_project_and_entity_types(docs)
     assert project is not None
-    compile_project(project, entity_types, store.default_ontology_path(cooper_basin_dir))
+    compile_project(project, entity_types, store.default_ontology_path(halcyon_basin_dir))
     # MCPServer auto-enables DNS-rebinding protection for localhost binds
     # (allowed_hosts = 127.0.0.1:* / localhost:* / [::1]:*), so the MCP route
     # rejects TestClient's default `testserver` Host with 421. Present an
     # allowed Host — the same shape a real mcp-remote client sends.
     with TestClient(
-        create_app(cooper_basin_dir, with_mcp=True), base_url="http://localhost:8000"
+        create_app(halcyon_basin_dir, with_mcp=True), base_url="http://localhost:8000"
     ) as c:
         yield c
 
@@ -78,18 +78,18 @@ def _compiled(project_dir: Path) -> None:
     compile_project(project, entity_types, store.default_ontology_path(project_dir))
 
 
-def test_public_host_rejected_by_default(cooper_basin_dir: Path, monkeypatch) -> None:
+def test_public_host_rejected_by_default(halcyon_basin_dir: Path, monkeypatch) -> None:
     monkeypatch.delenv("HENOSIS_PUBLIC_HOSTS", raising=False)
-    _compiled(cooper_basin_dir)
-    app = create_app(cooper_basin_dir, with_mcp=True)
+    _compiled(halcyon_basin_dir)
+    app = create_app(halcyon_basin_dir, with_mcp=True)
     with TestClient(app, base_url=f"https://{_PUBLIC}") as c:
         assert c.post("/mcp", json=_INITIALIZE, headers=_MCP_HEADERS).status_code == 421
 
 
-def test_public_hosts_allowed_behind_a_proxy(cooper_basin_dir: Path, monkeypatch) -> None:
+def test_public_hosts_allowed_behind_a_proxy(halcyon_basin_dir: Path, monkeypatch) -> None:
     monkeypatch.setenv("HENOSIS_PUBLIC_HOSTS", _PUBLIC)
-    _compiled(cooper_basin_dir)
-    app = create_app(cooper_basin_dir, with_mcp=True)
+    _compiled(halcyon_basin_dir)
+    app = create_app(halcyon_basin_dir, with_mcp=True)
     with TestClient(app, base_url=f"https://{_PUBLIC}") as c:
         headers = {**_MCP_HEADERS, "Origin": f"https://{_PUBLIC}"}
         assert c.post("/mcp", json=_INITIALIZE, headers=headers).status_code == 200

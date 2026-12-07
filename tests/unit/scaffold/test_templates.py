@@ -8,15 +8,15 @@ import pytest
 
 from henosis.scaffold import by_slug, scaffold, template_files
 
-COOPER_BASIN = by_slug("cooper-basin")
-assert COOPER_BASIN is not None
+HALCYON_BASIN = by_slug("halcyon-basin")
+assert HALCYON_BASIN is not None
 
 
 def test_scaffold_writes_every_template_file(tmp_path: Path) -> None:
     project = tmp_path / "demo"
-    result = scaffold(COOPER_BASIN, project)
+    result = scaffold(HALCYON_BASIN, project)
 
-    expected = template_files(COOPER_BASIN)
+    expected = template_files(HALCYON_BASIN)
     for relative in expected:
         assert (project / relative).is_file()
     assert set(result.files) == set(expected) | {Path(".gitignore")}
@@ -25,7 +25,7 @@ def test_scaffold_writes_every_template_file(tmp_path: Path) -> None:
 
 def test_scaffold_writes_a_gitignore_for_the_generated_artifacts(tmp_path: Path) -> None:
     project = tmp_path / "demo"
-    scaffold(COOPER_BASIN, project)
+    scaffold(HALCYON_BASIN, project)
 
     ignored = (project / ".gitignore").read_text(encoding="utf-8")
     assert "data/" in ignored
@@ -39,7 +39,7 @@ def test_scaffold_refuses_a_non_empty_directory(tmp_path: Path) -> None:
     (project / "my_work.yaml").write_text("keep me", encoding="utf-8")
 
     with pytest.raises(FileExistsError):
-        scaffold(COOPER_BASIN, project)
+        scaffold(HALCYON_BASIN, project)
     assert (project / "my_work.yaml").read_text(encoding="utf-8") == "keep me"
 
 
@@ -48,7 +48,7 @@ def test_force_scaffolds_into_a_non_empty_directory(tmp_path: Path) -> None:
     project.mkdir()
     (project / "my_work.yaml").write_text("keep me", encoding="utf-8")
 
-    scaffold(COOPER_BASIN, project, force=True)
+    scaffold(HALCYON_BASIN, project, force=True)
     assert (project / "henosis.yaml").is_file()
     assert (project / "my_work.yaml").is_file(), "force overwrites nothing it didn't write"
 
@@ -58,4 +58,4 @@ def test_scaffold_rejects_a_path_that_is_a_file(tmp_path: Path) -> None:
     target.write_text("", encoding="utf-8")
 
     with pytest.raises(NotADirectoryError):
-        scaffold(COOPER_BASIN, target)
+        scaffold(HALCYON_BASIN, target)

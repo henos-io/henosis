@@ -17,7 +17,7 @@ Useful things to include, as far as you have them:
 - the version or commit you tested, and how henosis was configured (which
   connectors, HTTP or `--stdio`, exposed beyond localhost or not);
 - steps to reproduce, ideally against a scaffolded example project
-  (`henosis init cooper-basin`) rather than your own deployment.
+  (`henosis init halcyon-basin`) rather than your own deployment.
 
 henosis is maintained by one person. Expect an acknowledgement within a few
 days rather than a few hours. If you haven't heard back within a week, send a

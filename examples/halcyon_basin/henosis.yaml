@@ -1,9 +1,12 @@
 type: Project
-name: cooper_basin_demo
-version: 0.3.0
+name: halcyon_basin_demo
+version: 0.4.0
 description: >
-  Synthetic upstream gas operation in the Cooper Basin. Geography modelled
-  on real licence areas; operational data generated for demonstration.
+  Fictional upstream gas operation in the Halcyon Basin, run by the fictional
+  Example Gas Co. All names, readings, defects and work orders are synthetic
+  and do not describe, and are not affiliated with, any real operator or
+  asset. Map geometry is derived from public datasets (Geoscience Australia,
+  CC BY 4.0; SA PEPS well register).
 
 connections:
   asset_register:

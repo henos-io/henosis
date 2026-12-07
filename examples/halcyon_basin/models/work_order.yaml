@@ -6,7 +6,7 @@ description: >
   defect.
 identity:
   work_order: { type: string, required: true, unique: true, description: "Unique work-order number." }
-  name: { type: string, description: "Short human title (e.g. 'Remediate corrosion — Moomba 012')." }
+  name: { type: string, description: "Short human title (e.g. 'Remediate corrosion — Arlen 012')." }
   raised_at: { type: datetime, required: true, description: "When the work order was raised (the Event timestamp)." }
   description: { type: string, description: "Full detail of the work to be done." }
 state:

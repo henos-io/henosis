@@ -42,7 +42,7 @@ def canvas_command(
     example: str | None = typer.Option(
         None,
         "--example",
-        help="Serve a bundled example instead, built on first use (e.g. cooper-basin)",
+        help="Serve a bundled example instead, built on first use (e.g. halcyon-basin)",
     ),
 ) -> None:
     """Open the Canvas workspace. The same server also answers REST at /v1 and MCP at /mcp."""

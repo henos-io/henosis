@@ -107,7 +107,7 @@ class DefermentAttribution:
                     {
                         "production_date": production_date,
                         # Raw id as TEXT — well ids are identifiers, not ints
-                        # (well:moomba-12), and the deferment_model federation
+                        # (well:arlen-12), and the deferment_model federation
                         # joins Well.deferred_gas on this raw `well_id` column
                         # (well.yaml). A numeric cast makes the column mixed-type.
                         "well_id": raw_id,

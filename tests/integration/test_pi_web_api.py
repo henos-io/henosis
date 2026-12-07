@@ -56,8 +56,8 @@ def test_health_check_false_when_unreachable() -> None:
 def test_resolve_web_id_and_fetch_series() -> None:
     with pi_server(days=7) as (base, _cfg):
         c = _connect(base)
-        assert c.resolve_web_id("MOOMBA.WELL_1.GAS_RATE") == "WID_GAS_1"
-        batch = c.fetch_series("MOOMBA.WELL_1.GAS_RATE", _FROM, _TO)
+        assert c.resolve_web_id("ARLEN.WELL_1.GAS_RATE") == "WID_GAS_1"
+        batch = c.fetch_series("ARLEN.WELL_1.GAS_RATE", _FROM, _TO)
         assert batch.num_rows == 7
         assert batch.column_names == ["ts", "value"]
         values = batch.column("value").to_pylist()
@@ -77,7 +77,7 @@ def test_unknown_tag_raises() -> None:
 def test_fetch_latest_and_bad_quality_is_null() -> None:
     with pi_server(latest_good=False) as (base, _cfg):
         c = _connect(base)
-        result = c.fetch_latest("MOOMBA.WELL_1.GAS_RATE")
+        result = c.fetch_latest("ARLEN.WELL_1.GAS_RATE")
         assert result is not None
         _ts, value = result
         assert value is None  # Good:false -> NULL, not a bogus number
@@ -86,9 +86,9 @@ def test_fetch_latest_and_bad_quality_is_null() -> None:
 def test_web_id_is_cached() -> None:
     with pi_server() as (base, cfg):
         c = _connect(base)
-        c.resolve_web_id("MOOMBA.WELL_1.GAS_RATE")
+        c.resolve_web_id("ARLEN.WELL_1.GAS_RATE")
         first = cfg.request_count
-        c.resolve_web_id("MOOMBA.WELL_1.GAS_RATE")  # served from cache — no new request
+        c.resolve_web_id("ARLEN.WELL_1.GAS_RATE")  # served from cache — no new request
         assert cfg.request_count == first
 
 

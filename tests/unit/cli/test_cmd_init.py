@@ -27,12 +27,12 @@ def test_unknown_example_exits_nonzero_and_names_the_known_ones() -> None:
     result = runner.invoke(app, ["init", "no-such-example"])
     assert result.exit_code == 1
     assert "unknown example" in result.output
-    assert "cooper-basin" in result.output
+    assert "halcyon-basin" in result.output
 
 
 def test_scaffolds_without_seeding(tmp_path: Path) -> None:
     project = tmp_path / "demo"
-    result = runner.invoke(app, ["init", "cooper-basin", str(project), "--no-seed"])
+    result = runner.invoke(app, ["init", "halcyon-basin", str(project), "--no-seed"])
 
     assert result.exit_code == 0, result.output
     assert (project / "henosis.yaml").is_file()
@@ -49,7 +49,7 @@ def test_refuses_a_non_empty_destination_without_force(tmp_path: Path) -> None:
     project.mkdir()
     (project / "existing.txt").write_text("mine", encoding="utf-8")
 
-    result = runner.invoke(app, ["init", "cooper-basin", str(project), "--no-seed"])
+    result = runner.invoke(app, ["init", "halcyon-basin", str(project), "--no-seed"])
     assert result.exit_code == 1
     assert "--force" in result.output
     assert not (project / "henosis.yaml").exists()

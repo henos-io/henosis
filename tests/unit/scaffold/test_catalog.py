@@ -49,8 +49,8 @@ def test_slugs_are_unique_and_hyphenated() -> None:
 
 
 def test_by_slug_accepts_the_directory_form() -> None:
-    assert by_slug("cooper-basin") is by_slug("cooper_basin")
-    assert by_slug("COOPER-BASIN") is by_slug("cooper-basin")
+    assert by_slug("halcyon-basin") is by_slug("halcyon_basin")
+    assert by_slug("HALCYON-BASIN") is by_slug("halcyon-basin")
     assert by_slug("nope") is None
 
 
@@ -67,3 +67,8 @@ def test_catalog_module_imports_only_the_stdlib() -> None:
 
     non_stdlib = imported - sys.stdlib_module_names - {"__future__"}
     assert not non_stdlib, f"catalog.py must stay stdlib-only, but imports {non_stdlib}"
+
+
+def test_by_slug_accepts_a_former_slug() -> None:
+    example = by_slug("cooper-basin")
+    assert example is not None and example.slug == "halcyon-basin"
