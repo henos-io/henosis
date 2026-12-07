@@ -72,7 +72,12 @@ async def stream(
             value = b.value(msg.value)  # one message may carry several observations
             if value is not _MISSING:
                 event = _event(b, eid, msg.at, value)
-                loop.call_soon_threadsafe(lambda e=event: queue.full() or queue.put_nowait(e))
+
+                def push(e: str = event) -> None:
+                    if not queue.full():
+                        queue.put_nowait(e)
+
+                loop.call_soon_threadsafe(push)
 
     unsubscribe = hub.subscribe(listener)
 
@@ -82,7 +87,7 @@ async def stream(
                 for topic in hub.topics(b.connection):
                     eid = b.entity_id(topic)
                     reading = eid and latest_stream_reading(hub, b.connection, topic, b.field)
-                    if reading:
+                    if eid and reading:
                         yield _event(b, eid, reading[0], _cast_stream(reading[1], b.value_type))
             while not snapshot and not await request.is_disconnected():
                 try:

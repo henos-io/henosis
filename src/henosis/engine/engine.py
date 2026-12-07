@@ -141,9 +141,7 @@ def latest_stream_reading(
     return rows[-1] if rows else None
 
 
-def _stream_rows(
-    rows: list[tuple[datetime, Any]], field: str | None
-) -> list[tuple[datetime, Any]]:
+def _stream_rows(rows: list[tuple[datetime, Any]], field: str | None) -> list[tuple[datetime, Any]]:
     picked = [(t, _pick(v, field)) for t, v in rows]
     return [(t, v) for t, v in picked if v is not _MISSING]
 
@@ -202,9 +200,7 @@ def _action_param_literal(name: str, value: Any, declared_type: str) -> str:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ActionParameterError(f"action parameter {name!r} expects a number")
         return repr(float(value))
-    raise ActionParameterError(
-        f"action parameter {name!r} has unknown type {declared_type!r}"
-    )
+    raise ActionParameterError(f"action parameter {name!r} has unknown type {declared_type!r}")
 
 
 def _aggregate_scalar_values(values: list[Any], agg: str) -> Any:
@@ -490,7 +486,6 @@ class HenosisEngine:
             )
         return binding
 
-
     def get_entity(
         self,
         type: str,
@@ -708,7 +703,6 @@ class HenosisEngine:
         rows = self._execute(sql, params, binding.connection_name).fetchall()
         return [(r[0], r[1]) for r in rows]
 
-
     def search_entities(
         self,
         query: str,
@@ -768,7 +762,6 @@ class HenosisEngine:
 
         items = items[:limit]
         return EntityList(items=items, total=len(items), limit=limit, offset=0)
-
 
     def select(
         self,
@@ -839,7 +832,6 @@ class HenosisEngine:
             limit=limit,
         )
 
-
     def get_facet_values(self, type: str, field: str, limit: int = 100) -> FacetValuesResult:
         """Distinct values of one sourced field, with occurrence counts, most
         common first — populates a filter facet's value picker (e.g. the set
@@ -861,7 +853,6 @@ class HenosisEngine:
         values = [FacetValue(value=r[0], count=r[1]) for r in rows if r[0] is not None]
         return FacetValuesResult(type=type, field=field, values=values)
 
-
     def list_actions(self, subject_type: str | None = None) -> list[ActionInfo]:
         """List declared actions as a caller's view: name, subject binding,
         and the parameter schema needed to build a form — never the routing
@@ -873,11 +864,7 @@ class HenosisEngine:
         infos = [_action_info(r) for r in store.list_actions(con)]
         if subject_type is None:
             return infos
-        return [
-            a
-            for a in infos
-            if a.subject_target is None or subject_type in a.subject_target
-        ]
+        return [a for a in infos if a.subject_target is None or subject_type in a.subject_target]
 
     def describe_action(self, name: str) -> ActionInfo:
         """Return one declared action's caller-facing schema (subject binding +
@@ -976,16 +963,24 @@ class HenosisEngine:
                 decl, subject_type, record["subject_id"], record["params"]
             )
         except Exception as exc:
-            log.write({**record, "status": "failed", "failure": str(exc),
-                       "updated_at": action_log.now_iso()})
+            log.write(
+                {
+                    **record,
+                    "status": "failed",
+                    "failure": str(exc),
+                    "updated_at": action_log.now_iso(),
+                }
+            )
             raise
-        log.write({
-            **record,
-            "status": "done" if result.ok else "failed",
-            "rows_affected": result.rows_affected,
-            "run_id": result.run_id,
-            "updated_at": action_log.now_iso(),
-        })
+        log.write(
+            {
+                **record,
+                "status": "done" if result.ok else "failed",
+                "rows_affected": result.rows_affected,
+                "run_id": result.run_id,
+                "updated_at": action_log.now_iso(),
+            }
+        )
         return dataclasses.replace(result, request_id=record["id"])
 
     def list_action_requests(
@@ -1007,11 +1002,14 @@ class HenosisEngine:
             raise ActionParameterError(
                 f"action request {request_id!r} is {record.get('status')}, not pending"
             )
-        decided = {**record, "decided_by": decided_by, "decided_at": action_log.now_iso(),
-                   "note": note}
+        decided = {
+            **record,
+            "decided_by": decided_by,
+            "decided_at": action_log.now_iso(),
+            "note": note,
+        }
         if not approve:
-            return log.write({**decided, "status": "rejected",
-                              "updated_at": decided["decided_at"]})
+            return log.write({**decided, "status": "rejected", "updated_at": decided["decided_at"]})
         decl = store.get_action(self._session.con, record["action"])
         if decl is None:
             raise FieldNotFound(f"{record['action']!r} is no longer a declared action")
@@ -1070,9 +1068,7 @@ class HenosisEngine:
             rows_affected=rows_affected,
         )
 
-    def _resolve_action_subject(
-        self, decl: store.ActionRow, subject_id: str | None
-    ) -> str | None:
+    def _resolve_action_subject(self, decl: store.ActionRow, subject_id: str | None) -> str | None:
         """Validate the dispatched subject against the action's declared
         `subject_target` and return the resolved subject EntityType (or None
         for a subject-less dispatch). The subject type is inferred from the
@@ -1239,7 +1235,6 @@ class HenosisEngine:
             return spec["default"]
         return _aggregate_scalar_values(values, spec["agg"])
 
-
     def get_entity_history(
         self,
         type: str,
@@ -1267,7 +1262,6 @@ class HenosisEngine:
         rows = cur.fetchall()
         snapshots = mapper.rows_to_history_snapshots(columns, rows)
         return EntityHistoryResult(entity_id=id, grain=grain, snapshots=snapshots)
-
 
     def _resolve_observation_property(
         self, entity_type_name: str, property: str
@@ -1593,7 +1587,6 @@ class HenosisEngine:
             return None
         return {files[f]: Observation(at=at, value=v) for f, at, v in rows if at is not None}
 
-
     def _evaluate_derived_state(self, binding: PrimaryBinding, entity_id: str, name: str) -> Any:
         con = self._session.con
         prop = store.get_property(con, binding.entity_type_name, "state", name)
@@ -1687,9 +1680,15 @@ class HenosisEngine:
                 for eid in entity_ids
             }
             sql, params = planner.build_derived_form_b_grouped_query(
-                plan["attached"], plan["other"].source_table, plan["fk_column"],
-                plan["occurred_at_sql"], plan["filter_sql"], spec.get("window"), plan["agg"],
-                plan["value_sql"], fk_values=list(fks),
+                plan["attached"],
+                plan["other"].source_table,
+                plan["fk_column"],
+                plan["occurred_at_sql"],
+                plan["filter_sql"],
+                spec.get("window"),
+                plan["agg"],
+                plan["value_sql"],
+                fk_values=list(fks),
             )
             rows = self._execute(sql, params, plan["other"].connection_name).fetchall()
             empty = 0 if plan["agg"] == "count" else default
@@ -1718,7 +1717,10 @@ class HenosisEngine:
             if not files:
                 return out
             sql, params = planner.build_derived_form_a_per_file_query(
-                ds["timestamp_column"], ds["value_column"], spec["window"], spec["agg"],
+                ds["timestamp_column"],
+                ds["value_column"],
+                spec["window"],
+                spec["agg"],
                 list(files),
             )
             try:
@@ -1763,6 +1765,7 @@ class HenosisEngine:
                 return spec["default"]
         prop = self._resolve_observation_property(entity_type_name, spec["observation"])
         assert prop.data_source is not None
+        extra_where_params: list[Any]
         if "topic_template" in prop.data_source:
             now = datetime.now(UTC)
             src = self._resolve_observation_source(
@@ -1868,8 +1871,14 @@ class HenosisEngine:
             hit = self._form_b_cache.get(key)
             if hit is None or time.monotonic() - hit[0] > _FORM_B_TTL_S:
                 sql, params = planner.build_derived_form_b_grouped_query(
-                    attached, other.source_table, plan["fk_column"], plan["occurred_at_sql"],
-                    plan["filter_sql"], spec.get("window"), agg, plan["value_sql"],
+                    attached,
+                    other.source_table,
+                    plan["fk_column"],
+                    plan["occurred_at_sql"],
+                    plan["filter_sql"],
+                    spec.get("window"),
+                    agg,
+                    plan["value_sql"],
                 )
                 rows = self._execute(sql, params, other.connection_name).fetchall()
                 hit = (time.monotonic(), {str(fk): v for fk, v in rows})
@@ -1974,7 +1983,6 @@ class HenosisEngine:
             has_data_source=store.resolve_entity_type(con, name) is not None,
         )
 
-
     def get_sources(self) -> dict[str, Any]:
         """Where each type, field, relationship, observation and document is read from."""
         con = self._session.con
@@ -2019,7 +2027,6 @@ class HenosisEngine:
 
     def test_connection(self, name: str) -> ConnectionTestResult:
         return registry.test_connection(self._session.con, self._project_dir, name)
-
 
     def get_relationships(
         self,
@@ -2241,7 +2248,6 @@ class HenosisEngine:
             if (wm := store.get_sync_watermark(con, et, section=rel)) is not None
         ]
         return min(watermarks).isoformat() if watermarks else None
-
 
     def sync(
         self,
@@ -2496,9 +2502,7 @@ class HenosisEngine:
         if relationship is not None and type is not None:
             rel_types = {r.name for r in store.list_relationship_types(con, type)}
             if relationship not in rel_types:
-                raise FieldNotFound(
-                    f"{relationship!r} is not a declared relationship on {type!r}"
-                )
+                raise FieldNotFound(f"{relationship!r} is not a declared relationship on {type!r}")
 
         node_type: dict[str, str] = {}
         if type is not None or ids is not None:
@@ -2545,9 +2549,7 @@ class HenosisEngine:
         truncated: str | None = None
         if len(node_ids) > max_nodes:
             node_ids = set(sorted(node_ids)[:max_nodes])
-            kept_edges = [
-                e for e in kept_edges if e[0] in node_ids and e[1] in node_ids
-            ]
+            kept_edges = [e for e in kept_edges if e[0] in node_ids and e[1] in node_ids]
             truncated = "count"
 
         missing = node_ids - set(node_type)
@@ -2555,12 +2557,9 @@ class HenosisEngine:
             node_type.update(self._node_types(con, missing))
 
         nodes = [
-            GraphNode(id=nid, entity_type=node_type.get(nid, "unknown"))
-            for nid in sorted(node_ids)
+            GraphNode(id=nid, entity_type=node_type.get(nid, "unknown")) for nid in sorted(node_ids)
         ]
-        edges = [
-            TracedEdge(from_id=f, to_id=t, relationship=rel) for f, t, rel in kept_edges
-        ]
+        edges = [TracedEdge(from_id=f, to_id=t, relationship=rel) for f, t, rel in kept_edges]
         last_synced_at = self._oldest_graph_watermark(con, involved_rels)
         return NetworkGraph(
             relationship=relationship,
@@ -2618,9 +2617,7 @@ class HenosisEngine:
             None,
         )
         if doc is None:
-            raise FieldNotFound(
-                f"{document!r} is not a declared document on {entity_type_name!r}"
-            )
+            raise FieldNotFound(f"{document!r} is not a declared document on {entity_type_name!r}")
         if doc.data_source is None:
             raise FieldNotSupported(
                 f"document {document!r} on {entity_type_name!r} is declared but has no "
