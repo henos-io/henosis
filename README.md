@@ -56,8 +56,8 @@ and opens it, with nothing to set up.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-hero-dark.png">
-    <img alt="One asset, five roles. A feeder's identity, location, observations, documents and relationships, each read in place from its own source system, then the same context served to the canvas, REST and MCP, and a work order written back to the work-order store." src="logo/henosis-hero-light.png" width="800">
+    <source media="(prefers-color-scheme: dark)" srcset="logo/henosis-architecture-dark.png">
+    <img alt="How henosis fits. Your systems (asset register, historian, GIS, documents, work orders) feed the henosis engine, read in place with nothing copied. The engine has three parts: an ontology of typed objects and links, tools that understand place, networks and time, and actions sent back to the systems that own them. The henosis canvas reads from the engine, and engineers, AI agents over MCP and your apps over REST all use it." src="logo/henosis-architecture-light.png" width="800">
   </picture>
 </p>
 
