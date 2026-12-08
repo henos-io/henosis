@@ -673,12 +673,12 @@ def test_derived_form_b_pushes_fk_predicate_into_snowflake() -> None:
 
 def test_derived_form_b_sums_a_field_without_window() -> None:
     sql, params = planner.build_derived_form_b_query(
-        ATTACHED, "flights", "aircraft_id", "VH-A", None, "\"status\" = 'at_risk'", None, 0,
+        ATTACHED, "flights", "aircraft_id", "Q-A", None, "\"status\" = 'at_risk'", None, 0,
         "sum", '"passengers"',
     )
     assert sql.startswith('SELECT COALESCE(SUM("passengers"), ?) AS value FROM db."flights"')
     assert "TIMESTAMP" not in sql
-    assert params == [0, "VH-A"]
+    assert params == [0, "Q-A"]
 
 
 def test_entity_history_pushes_id_predicate_into_snowflake() -> None:

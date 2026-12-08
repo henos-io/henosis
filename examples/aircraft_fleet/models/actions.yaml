@@ -47,7 +47,7 @@ parameters:
   to_aircraft:
     type: string
     required: true
-    description: Registration of the aircraft taking the flights, e.g. VH-FVO.
+    description: Registration of the aircraft taking the flights, e.g. Q-FVO.
 data_source:
   connection: mro_system
   execute: >
@@ -98,7 +98,7 @@ parameters:
   to_aircraft:
     type: string
     required: true
-    description: Registration of the aircraft taking the flight, e.g. VH-FVO.
+    description: Registration of the aircraft taking the flight, e.g. Q-FVO.
 data_source:
   connection: mro_system
   execute: >

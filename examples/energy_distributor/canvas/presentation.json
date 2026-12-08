@@ -1,4 +1,5 @@
 {
+  "notice": "Fictional demo data: the network, assets and readings are synthetic and not associated with any real company.",
   "units": {
     "acronyms": ["SCADA", "CMMS", "GIS", "NMI", "DTx", "HV", "PV", "SAIDI", "SAIFI"]
   },
