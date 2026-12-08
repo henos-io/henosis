@@ -1,12 +1,13 @@
 type: Project
-name: halcyon_basin_demo
+name: oil_gas_demo
 version: 0.4.0
 description: >
   Fictional upstream gas operation in the Halcyon Basin, run by the fictional
   Example Gas Co. All names, readings, defects and work orders are synthetic
   and do not describe, and are not affiliated with, any real operator or
-  asset. Map geometry is derived from public datasets (Geoscience Australia,
-  CC BY 4.0; SA PEPS well register).
+  asset. The network layout is adapted from public datasets (Geoscience
+  Australia, CC BY 4.0; SA PEPS well register), mirrored and moved to a
+  different part of Australia.
 
 connections:
   asset_register:

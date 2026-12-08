@@ -1,4 +1,4 @@
-# Halcyon Basin — upstream gas operation
+# Oil and gas — upstream gas production
 
 A synthetic gas field you can interrogate: wells flowing through gathering
 pipelines into a processing plant, with defects, work orders and a maintenance
@@ -7,9 +7,10 @@ schedule on top.
 > **Fictional data.** Halcyon Basin, its operator (Example Gas Co), fields,
 > wells, pipelines, plant and every reading, defect and work order are invented
 > for demonstration. They do not describe, and are not affiliated with, any real
-> operator or asset. Only the map geometry is borrowed, from public datasets
+> operator or asset. The network layout is adapted from public datasets
 > (Geoscience Australia 'Oil and Gas Infrastructure', CC BY 4.0, and the South
-> Australian PEPS well register), so the network looks plausible.
+> Australian PEPS well register), then mirrored and moved to northern NSW, so
+> it looks plausible without matching any real field.
 
 It exists to show the point of henosis — the asset register, the historian and
 the maintenance system stay where they are, and you ask questions **across**
@@ -140,5 +141,5 @@ and gitignored, so change a model, re-run the seed, and ask again.
 Pass `--no-actions` to seed and compile without running the actions, leaving
 the component stores empty.
 
-From an installed henosis with no checkout, `henosis init halcyon-basin`
+From an installed henosis with no checkout, `henosis init oil-gas`
 scaffolds and seeds all of this into a new directory.

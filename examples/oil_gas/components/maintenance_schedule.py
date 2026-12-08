@@ -1,35 +1,12 @@
-"""Maintenance-scheduling logic component (SCHEDULING_DEMO_SPEC.md) — the
-second demo arc: *"take the whole work-order backlog and build the schedule."*
+"""Maintenance-scheduling logic component: turn the open work-order backlog into a schedule.
 
-This is a Primavera-P6-shaped scheduler. Where `work_order_dispatch` raises
-orders one asset at a time (reactive), this turns the WHOLE backlog into a
-resource-levelled activity network with a critical path — the network-solver app
-of DEMO_SPEC.md §6 in its baby form. It reads three inputs no single system
-holds together, then federates a schedule back:
+Each open work order becomes an activity (5, 3 or 2 working days by urgency). Where one
+order's asset is upstream of another's on the `feeds` network, the upstream job
+must finish first. Activities are levelled across the crew roster so no crew runs
+more than its `jobs_per_day`, in order of the production each job recovers, and
+the critical path and total float are worked out over the result.
 
-  1. **Activities + durations** — each open WorkOrder becomes a P6 activity; its
-     duration comes from urgency (urgent = 2 days, else 1).
-  2. **Precedence logic from the physical network** — if one order's asset is
-     upstream of another's on the `feeds` conveyance (`traverse(feeds, inbound)`),
-     the upstream activity must finish first (you fix the source before the
-     segment, and never shut in two connected assets at once). Those become P6
-     finish-to-start dependencies — the DAG the critical path runs over.
-  3. **Resources (crews)** — activities are levelled across the Crew roster so no
-     crew runs more than its `jobs_per_day` concurrent jobs. A hard resourcing
-     constraint straight out of the Crew entity.
-
-It then runs the P6 core: CPM forward/backward passes for early/late dates,
-**total float**, and the **critical path** (zero-float chain); a serial
-resource-levelling pass in production-recovery priority order for the actual
-planned dates and crew assignment. The critical path is driven by the biggest
-production loss — the cross-app join back to the deferment component
-(`Well.deferred_gas`, DEMO_SPEC.md §5.1).
-
-Everything is read through the read-only engine (`list_entities`, `get_entity`,
-`get_relationships`, `traverse`, `get_latest_observation`); the plan is written
-to a store it OWNS (`schedule.parquet`), federated back as the Activity
-EntityType. henosis stores nothing itself (Principle I). Swap the greedy leveller
-for a real RCPSP optimiser and the interface is unchanged.
+Writes `schedule.parquet`, a store it owns, read back as the Activity type.
 """
 
 from __future__ import annotations

@@ -5,13 +5,13 @@ substations, which feed HV feeders down through distribution transformers to
 connection points (NMIs), many with rooftop solar. Modelled on greater
 Adelaide.
 
-Like `../halcyon_basin/`, nothing is copied into henosis — it reads a SQLite
+Like `../oil_gas/`, nothing is copied into henosis — it reads a SQLite
 asset register and a folder of Parquet SCADA/AMI telemetry at query time. The
 two examples share all their machinery and none of their domain, which is the
 useful thing about having both: what changes between them is the ontology, not
 the engine.
 
-This one is smaller. If you are new to henosis, halcyon_basin is the fuller
+This one is smaller. If you are new to henosis, oil_gas is the fuller
 tour.
 
 ## Run it

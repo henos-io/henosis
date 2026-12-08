@@ -1,30 +1,9 @@
-"""Work-order dispatch logic component (DEMO_SPEC.md §5.5) — the closed-loop
-rung of the capability ladder: *"…and raise the work orders."*
+"""Work-order dispatch logic component: raise a work order on a well, pipeline,
+compressor or defect (the order then targets the asset the defect sits on).
 
-The top-level `raise_work_order` Action binds this component. Its subject is
-polymorphic (Well | Pipeline | Compressor | Defect):
-
-  - subject is a **Defect** → read the defect (type, severity), resolve the
-    asset it sits on via the polymorphic `asset` relationship (Well or
-    Pipeline), and raise a remediating order;
-  - subject is a **Well/Pipeline/Compressor** → the subject IS the asset; raise
-    an order directly against it, remediating no defect. `_order_from_asset`
-    is type-agnostic (it reads identity.name off whatever type it is given), so
-    a `compressor:` subject needs no special-casing.
-
-Either way it writes a work order to a store it OWNS (`work_orders.parquet`),
-which the `cmms` connection federates back in as the WorkOrder
-EntityType.
-
-henosis stores nothing itself (Principle I): the component is the prototype's
-source of record. In production this same action would route to a real CMMS
-via the REST connector (DEMO_SPEC.md §7) — the handler changes, the ontology
-and the Approve→dispatch flow do not.
-
-The store ACCUMULATES: each raise reads the existing orders, replaces any
-prior order for the same defect (so re-approving is idempotent), and rewrites
-the whole file atomically. Work-order numbering is derived from the defect id
-(defect:5 → WO-2005), so it is stable across re-runs.
+Writes to `work_orders.parquet`, a store it owns, read back as the WorkOrder
+type. The store accumulates; raising again for the same defect replaces its
+order, and order numbers follow the defect id (defect:5 is WO-2005).
 """
 
 from __future__ import annotations

@@ -74,5 +74,5 @@ jobs:
           /tmp/smoke/bin/henosis --version
           /tmp/smoke/bin/henosis init --list
           cd "$(mktemp -d)"
-          /tmp/smoke/bin/henosis init halcyon-basin
-          test -f halcyon-basin/.henosis/ontology.duckdb
+          /tmp/smoke/bin/henosis init oil-gas
+          test -f oil-gas/.henosis/ontology.duckdb

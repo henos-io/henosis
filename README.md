@@ -43,15 +43,15 @@ the operators, assets and readings are fictional and not affiliated with any rea
 
 ```bash
 uv tool install henosis-engine
-henosis init halcyon-basin
-henosis canvas -p halcyon-basin
+henosis init oil-gas
+henosis canvas -p oil-gas
 ```
 
-This builds the Halcyon Basin example (local SQLite and Parquet data) and opens the
+This builds the oil and gas example (local SQLite and Parquet data) and opens the
 canvas at <http://127.0.0.1:8000>. Open **Ontology** to see its sources, types and how
 they link. Run `henosis init --list` for the other examples.
 
-Just looking? `henosis canvas --example halcyon-basin` builds the example once into a cache
+Just looking? `henosis canvas --example oil-gas` builds the example once into a cache
 and opens it, with nothing to set up.
 
 ## How it works
@@ -136,7 +136,7 @@ claude.ai custom connector): `https://oil-gas.try.henos.io/mcp`. Then ask:
 - *Which wells feed the Corvel trunkline, and how are they producing?*
 - *What's within 2 km of Corvel 018?*
 
-To run it locally with no project, use `henosis serve --stdio --example halcyon-basin`.
+To run it locally with no project, use `henosis serve --stdio --example oil-gas`.
 For your own project, run the engine over stdio. Your client starts it for you and nothing else needs to be
 running:
 
@@ -145,13 +145,13 @@ running:
   "mcpServers": {
     "henosis": {
       "command": "henosis",
-      "args": ["serve", "--stdio", "-p", "/absolute/path/to/halcyon-basin"]
+      "args": ["serve", "--stdio", "-p", "/absolute/path/to/oil-gas"]
     }
   }
 }
 ```
 
-To share one server between several clients, run `henosis serve -p halcyon-basin --mcp`
+To share one server between several clients, run `henosis serve -p oil-gas --mcp`
 and point them at `http://127.0.0.1:8000/mcp`. Clients that don't speak Streamable HTTP
 can connect through [`mcp-remote`](https://www.npmjs.com/package/mcp-remote).
 

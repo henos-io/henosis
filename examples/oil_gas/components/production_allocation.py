@@ -1,26 +1,12 @@
-"""Production-allocation logic component — authored *in the example project*.
+"""Production-allocation logic component: share measured volume down the gathering network.
 
-This is what a customer writes: it imports only henosis's PUBLIC component API
-(`henosis.components`), never the engine's internals, and reaches source data
-solely through the read-only engine handle `ctx.open_engine()` hands it. It
-computes a **recursive, multi-level** allocation — the shape a `derived_from`
-expr or an `execute` SQL statement can't express — and writes the result to a
-store it OWNS (`network_allocation.parquet`), which a `parquet` source
-connection then federates back in as ordinary ontology data. henosis stores
-nothing itself (Principle I).
+Each node's basis is its latest `gas_rate`; its allocation factor is its basis
+over the sum of its siblings' bases, and its allocated volume is that factor
+times its parent's volume. The walk recurses from the plant down, so each
+level's allocation becomes the next level's parent volume.
 
-Allocation, per the classic scheme:
-  * each node's *basis* is its producing capacity that day — here, a well's
-    latest `gas_rate` (a totalised-meter basis; a well-test or manual estimate
-    would be another basis source);
-  * a node's *allocation factor* = its basis ÷ the sum of sibling bases;
-  * a node's allocated volume = its factor × the parent's volume;
-  * for multi-level networks the walk recurses parent→children, handing each
-    child its allocated volume as the next level's parent volume.
-
-Registered via a `henosis.components` entry point in this project's packaging
-(see the module docstring in demo_network_allocation.py for the in-repo path
-that calls `register_component` directly, since the example isn't pip-installed).
+Writes `network_allocation.parquet`, a store it owns, read back through a
+`parquet` connection.
 """
 
 from __future__ import annotations

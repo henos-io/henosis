@@ -135,8 +135,8 @@ def resolve_project(project: Path, example: str | None, command: str) -> Path:
         err=True,
     )
     typer.echo(
-        f"  try the example:  henosis {command} --example halcyon-basin\n"
-        f"  or create one:    henosis init halcyon-basin && henosis {command} -p halcyon-basin",
+        f"  try the example:  henosis {command} --example oil-gas\n"
+        f"  or create one:    henosis init oil-gas && henosis {command} -p oil-gas",
         err=True,
     )
     raise typer.Exit(code=1)

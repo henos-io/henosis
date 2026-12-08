@@ -1,6 +1,6 @@
 """A small, self-contained henosis project with a fixed sqlite dataset, for
 integration tests that need stable, known values rather than the evolving
-`examples/halcyon_basin` demo (whose synthetic seed data legitimately changes).
+`examples/oil_gas` demo (whose synthetic seed data legitimately changes).
 
 Three relational EntityTypes — Operator, Field, Well — exercise: list_types,
 get_type (relationships + expr-mapped identity), get_entity (expr transforms),

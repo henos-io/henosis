@@ -1,23 +1,8 @@
-"""Schedule-dispatch logic component (SCHEDULING_DEMO_SPEC.md, Act 2 step 10) —
-the closing rung of the scheduling arc: *"…and dispatch it."*
+"""Schedule-dispatch logic component: commit the planned maintenance schedule.
 
-`maintenance_schedule` builds next period's plan and writes it to a store it
-OWNS (`components/schedule.parquet`, federated back as the Activity EntityType,
-every activity `scheduled`). Dispatching commits that plan to the field: this
-component reads the schedule store back and transitions every `scheduled`
-activity to `in_progress` — the same enum the Activity type already carries — so
-the Gantt re-reads as a committed, in-flight plan. It rewrites the SAME store
-maintenance_schedule owns (a status transition on the plan, not a new store),
-preserving every other column so the Activity binding still resolves unchanged.
-
-henosis stores nothing itself (Principle I): the schedule store is the
-prototype's source of record. In production this same action would route to the
-planning/CMMS system via the REST connector (SCHEDULING_DEMO_SPEC.md) — the
-handler changes, the ontology and the schedule→dispatch flow do not.
-
-Idempotent: dispatching an already-dispatched plan is a no-op (no `scheduled`
-rows left to flip). Reading the owned store back is legitimate accumulation —
-the same pattern work_order_dispatch uses — not a source read.
+Moves every `scheduled` activity in `schedule.parquet` (the store
+maintenance_schedule writes) to `in_progress`, keeping every other column.
+Dispatching an already-dispatched plan changes nothing.
 """
 
 from __future__ import annotations

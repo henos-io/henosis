@@ -20,7 +20,7 @@ __pycache__/
 @dataclass(frozen=True)
 class Example:
     slug: str
-    """CLI name, e.g. `henosis init halcyon-basin`."""
+    """CLI name, e.g. `henosis init oil-gas`."""
 
     directory: str
     """Directory name under `examples/` (and `henosis/_examples/` once packaged)."""
@@ -46,10 +46,10 @@ class Example:
     deployments keep working. Not listed anywhere."""
 
 
-HALCYON_BASIN = Example(
-    slug="halcyon-basin",
-    directory="halcyon_basin",
-    title="Halcyon Basin — upstream gas operation",
+OIL_GAS = Example(
+    slug="oil-gas",
+    directory="oil_gas",
+    title="Oil and gas — upstream gas production",
     summary="17 entity types · wells, pipelines, compressors · deferment + scheduling demo",
     include=(
         "README.md",
@@ -66,7 +66,7 @@ HALCYON_BASIN = Example(
     docs=("README.md",),
     # Renamed in 0.4.1 when the demo became fully fictional; remove once the
     # hosted demo and docs use the new slug.
-    aliases=("cooper-basin",),
+    aliases=("halcyon-basin", "cooper-basin"),
 )
 
 ENERGY_DISTRIBUTOR = Example(
@@ -107,7 +107,7 @@ AIRCRAFT_FLEET = Example(
     docs=("README.md",),
 )
 
-EXAMPLES: tuple[Example, ...] = (HALCYON_BASIN, ENERGY_DISTRIBUTOR, AIRCRAFT_FLEET)
+EXAMPLES: tuple[Example, ...] = (OIL_GAS, ENERGY_DISTRIBUTOR, AIRCRAFT_FLEET)
 
 
 def by_slug(slug: str) -> Example | None:

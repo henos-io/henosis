@@ -378,7 +378,7 @@ def test_build_via_table_query_shape() -> None:
     assert params == ["1"]
 
 
-# --- via_table against a real sqlite fixture (no via_table in halcyon_basin,
+# --- via_table against a real sqlite fixture (no via_table in oil_gas,
 # so this is the only place that binding kind is exercised against real data)
 
 
