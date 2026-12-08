@@ -41,7 +41,7 @@ def _write_observation_parquet(
     rows: list[tuple[datetime, Any]],
     value_sql_type: str = "DOUBLE",
 ) -> None:
-    """Mirrors examples/halcyon_basin/seed_demo.py's write-side layout:
+    """Mirrors examples/oil_gas/seed_demo.py's write-side layout:
     <obs_dir>/<escaped entity_id>/<property>.parquet, columns (t, v)."""
     entity_dir = obs_dir / entity_id.replace(":", "_")
     entity_dir.mkdir(parents=True, exist_ok=True)

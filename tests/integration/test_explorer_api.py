@@ -3,7 +3,7 @@ the REST-layer equivalent of test_mcp_server.py's milestone check ("what wells
 are in a field and what's their status"), reachable from a browser.
 
 Runs against the dedicated self-contained `demo` fixture (fixed sqlite data),
-not the mutable halcyon_basin example. See tests/integration/_demo_project.py.
+not the mutable oil_gas example. See tests/integration/_demo_project.py.
 """
 
 from __future__ import annotations

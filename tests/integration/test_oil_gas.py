@@ -44,47 +44,47 @@ ENTITY_TYPES = {
 ANCHOR_WELL = "well:arlen-12"
 
 
-def test_halcyon_basin_validates_with_zero_errors(halcyon_basin_dir: Path) -> None:
-    result = validate_project(halcyon_basin_dir)
+def test_oil_gas_validates_with_zero_errors(oil_gas_dir: Path) -> None:
+    result = validate_project(oil_gas_dir)
     assert result.ok, [f"{i.path}: {i.message}" for i in result.errors]
 
 
-def test_halcyon_basin_has_no_warnings_either(halcyon_basin_dir: Path) -> None:
-    # halcyon_basin_demo.yaml only uses sqlite + parquet_directory (both
+def test_oil_gas_has_no_warnings_either(oil_gas_dir: Path) -> None:
+    # oil_gas_demo.yaml only uses sqlite + parquet_directory (both
     # tier-1, always-probed) — so a clean run should have zero warnings
     # too, not just zero errors.
-    result = validate_project(halcyon_basin_dir)
+    result = validate_project(oil_gas_dir)
     assert result.warnings == [], [f"{i.path}: {i.message}" for i in result.warnings]
 
 
-def test_halcyon_basin_loads_every_entity_type(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_loads_every_entity_type(oil_gas_dir: Path) -> None:
     from henosis.ontology.loader import load_all_documents
     from henosis.ontology.models import EntityType
 
-    docs = load_all_documents(halcyon_basin_dir)
+    docs = load_all_documents(oil_gas_dir)
     entity_types = {d.document.name for d in docs if isinstance(d.document, EntityType)}
     assert entity_types == ENTITY_TYPES
 
 
-def _compile(halcyon_basin_dir: Path):
-    docs = load_all_documents(halcyon_basin_dir)
-    result = validate_documents(docs, project_dir=halcyon_basin_dir)
+def _compile(oil_gas_dir: Path):
+    docs = load_all_documents(oil_gas_dir)
+    result = validate_documents(docs, project_dir=oil_gas_dir)
     assert result.ok, [f"{i.path}: {i.message}" for i in result.errors]
     project, entity_types = extract_project_and_entity_types(docs)
     assert project is not None
-    ontology_path = store.default_ontology_path(halcyon_basin_dir)
+    ontology_path = store.default_ontology_path(oil_gas_dir)
     return compile_project(project, entity_types, ontology_path), ontology_path
 
 
-def test_halcyon_basin_compiles_every_entity_type(halcyon_basin_dir: Path) -> None:
-    result, _ = _compile(halcyon_basin_dir)
+def test_oil_gas_compiles_every_entity_type(oil_gas_dir: Path) -> None:
+    result, _ = _compile(oil_gas_dir)
     assert result.n_entity_types == len(ENTITY_TYPES)
 
 
-def test_halcyon_basin_compiled_health_index_from_key_round_trips(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_compiled_health_index_from_key_round_trips(oil_gas_dir: Path) -> None:
     """Real-world pressure test for the from_/from alias landmine, against
     the actual Well.state.health_index YAML, not a synthetic case."""
-    _, ontology_path = _compile(halcyon_basin_dir)
+    _, ontology_path = _compile(oil_gas_dir)
     con = store.open_store(ontology_path, read_only=True)
     props = store.list_properties(con, "Well")
     health = next(p for p in props if p.name == "health_index")
@@ -92,13 +92,13 @@ def test_halcyon_basin_compiled_health_index_from_key_round_trips(halcyon_basin_
     con.close()
 
 
-def test_halcyon_basin_compiled_constraint_ratio_uses_attribute_and_latest(
-    halcyon_basin_dir: Path,
+def test_oil_gas_compiled_constraint_ratio_uses_attribute_and_latest(
+    oil_gas_dir: Path,
 ) -> None:
     """Pipeline.state.constraint_ratio exercises the Form C attribute input +
     Form A `agg: latest` (spec/henosis_spec.md § Derived state): a live observation
     over a static identity limit, which no earlier grammar could express."""
-    _, ontology_path = _compile(halcyon_basin_dir)
+    _, ontology_path = _compile(oil_gas_dir)
     con = store.open_store(ontology_path, read_only=True)
     try:
         props = store.list_properties(con, "Pipeline")
@@ -111,9 +111,9 @@ def test_halcyon_basin_compiled_constraint_ratio_uses_attribute_and_latest(
         con.close()
 
 
-def test_halcyon_basin_compiled_resolves_every_relationship(halcyon_basin_dir: Path) -> None:
-    _, ontology_path = _compile(halcyon_basin_dir)
-    docs = load_all_documents(halcyon_basin_dir)
+def test_oil_gas_compiled_resolves_every_relationship(oil_gas_dir: Path) -> None:
+    _, ontology_path = _compile(oil_gas_dir)
+    docs = load_all_documents(oil_gas_dir)
     _, entity_types = extract_project_and_entity_types(docs)
 
     con = store.open_store(ontology_path, read_only=True)
@@ -133,12 +133,12 @@ def test_halcyon_basin_compiled_resolves_every_relationship(halcyon_basin_dir: P
 # standard the rest of this file already applies.
 
 
-def test_halcyon_basin_get_observations_water_cut_returns_real_seeded_points(
-    halcyon_basin_dir: Path,
+def test_oil_gas_get_observations_water_cut_returns_real_seeded_points(
+    oil_gas_dir: Path,
 ) -> None:
-    _compile(halcyon_basin_dir)
+    _compile(oil_gas_dir)
     now = datetime.now()
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    with HenosisEngine(oil_gas_dir) as engine:
         result = engine.get_observations(
             ANCHOR_WELL, "water_cut", from_=now - timedelta(days=130), to=now
         )
@@ -148,14 +148,14 @@ def test_halcyon_basin_get_observations_water_cut_returns_real_seeded_points(
     assert all(isinstance(p.value, float) for p in result.points)
 
 
-def test_halcyon_basin_get_latest_observation_water_cut(halcyon_basin_dir: Path) -> None:
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+def test_oil_gas_get_latest_observation_water_cut(oil_gas_dir: Path) -> None:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         obs = engine.get_latest_observation(ANCHOR_WELL, "water_cut")
     assert isinstance(obs.value, float)
 
 
-def test_halcyon_basin_health_index_computes_from_real_data(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_health_index_computes_from_real_data(oil_gas_dir: Path) -> None:
     """The Phase 4 milestone was answering a question through generated
     tools alone; this is the Phase 5 equivalent for derived_from — the
     real Well.health_index formula (two Form A observation aggregates +
@@ -164,28 +164,28 @@ def test_halcyon_basin_health_index_computes_from_real_data(halcyon_basin_dir: P
     hand-picked expected literal (the seeded series and "now"-relative
     windows make an exact expected value brittle — see IMPLEMENTATION_PLAN.md
     Phase 5's test-strategy note)."""
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         entity = engine.get_entity("Well", ANCHOR_WELL, fields=["state.health_index"])
     value = entity.state["health_index"]
     assert isinstance(value, float)
     assert value == value  # not NaN
 
 
-def test_halcyon_basin_form_b_matches_full_id_foreign_keys(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_form_b_matches_full_id_foreign_keys(oil_gas_dir: Path) -> None:
     """defects.asset_id holds the full well id (no id_prefix on the binding), so the
     Form B count must match it rather than the prefix-stripped id."""
     import sqlite3
     from datetime import datetime, timedelta
 
-    _compile(halcyon_basin_dir)
+    _compile(oil_gas_dir)
     since = (datetime.now() - timedelta(days=365)).isoformat()
-    with sqlite3.connect(halcyon_basin_dir / "data" / "entities.db") as con:
+    with sqlite3.connect(oil_gas_dir / "data" / "entities.db") as con:
         (expected,) = con.execute(
             "SELECT count(*) FROM defects WHERE asset_id = ? AND occurred_at >= ?",
             [ANCHOR_WELL, since],
         ).fetchone()
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    with HenosisEngine(oil_gas_dir) as engine:
         entity = engine.get_entity("Well", ANCHOR_WELL, fields=["state.defects_12m"])
     assert entity.state["defects_12m"] == expected
 
@@ -193,11 +193,11 @@ def test_halcyon_basin_form_b_matches_full_id_foreign_keys(halcyon_basin_dir: Pa
 # --- Location search: near / within / distance_km in select ------------------
 
 
-def test_halcyon_basin_select_near_ranks_pipelines_by_distance(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_select_near_ranks_pipelines_by_distance(oil_gas_dir: Path) -> None:
     from henosis.engine.selection import select_entities
 
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         hits = select_entities(
             engine,
             f"entity.type == 'Pipeline' && near(entity, '{ANCHOR_WELL}', 2)",
@@ -208,11 +208,11 @@ def test_halcyon_basin_select_near_ranks_pipelines_by_distance(halcyon_basin_dir
     assert kms and kms == sorted(kms) and kms[-1] <= 2
 
 
-def test_halcyon_basin_select_within_field_polygon(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_select_within_field_polygon(oil_gas_dir: Path) -> None:
     from henosis.engine.selection import select_entities
 
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         field_id = engine.get_relationships(ANCHOR_WELL, relationship="field").items[0].target.id
         inside = select_entities(engine, f"entity.type == 'Well' && within(entity, '{field_id}')")
         all_wells = select_entities(engine, "entity.type == 'Well'")
@@ -221,34 +221,34 @@ def test_halcyon_basin_select_within_field_polygon(halcyon_basin_dir: Path) -> N
     assert 0 < len(ids) < len(all_wells)
 
 
-def test_halcyon_basin_select_near_skips_local_frame_geometry(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_select_near_skips_local_frame_geometry(oil_gas_dir: Path) -> None:
     from henosis.engine.selection import select_entities
 
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         defects = select_entities(
             engine, f"entity.type == 'Defect' && near(entity, '{ANCHOR_WELL}', 10000)"
         )
     assert defects == []
 
 
-def test_halcyon_basin_select_unknown_reference_fails_once(halcyon_basin_dir: Path) -> None:
+def test_oil_gas_select_unknown_reference_fails_once(oil_gas_dir: Path) -> None:
     import pytest
 
     from henosis.engine.selection import select_entities
     from henosis.engine.types import SelectionError
 
-    _compile(halcyon_basin_dir)
+    _compile(oil_gas_dir)
     with (
-        HenosisEngine(halcyon_basin_dir) as engine,
+        HenosisEngine(oil_gas_dir) as engine,
         pytest.raises(SelectionError, match="can't locate"),
     ):
         select_entities(engine, "entity.type == 'Well' && near(entity, 'well:nope', 5)")
 
 
-def test_halcyon_basin_sources_ties_model_to_tables(halcyon_basin_dir: Path) -> None:
-    _compile(halcyon_basin_dir)
-    with HenosisEngine(halcyon_basin_dir) as engine:
+def test_oil_gas_sources_ties_model_to_tables(oil_gas_dir: Path) -> None:
+    _compile(oil_gas_dir)
+    with HenosisEngine(oil_gas_dir) as engine:
         well = engine.get_sources()["types"]["Well"]
     assert well["connection"] and well["table"]
     assert well["fields"]["identity.name"] == {"column": "name"}

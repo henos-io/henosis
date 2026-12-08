@@ -3,7 +3,7 @@
 Assertions parse the emitted Turtle back into an rdflib graph and check for
 triples, rather than string-diffing serializer output (which is formatting- and
 version-sensitive). A hermetic synthetic project pins the precise mappings; a
-smoke pass over the halcyon_basin example guards against real-world shapes.
+smoke pass over the oil_gas example guards against real-world shapes.
 """
 
 from __future__ import annotations
@@ -186,14 +186,14 @@ def test_polymorphic_is_shacl_or(graphs: tuple[Graph, Graph]) -> None:
 
 
 def test_export_project_round_trips() -> None:
-    onto_ttl, shapes_ttl = export_project(Path("examples/halcyon_basin"))
+    onto_ttl, shapes_ttl = export_project(Path("examples/oil_gas"))
     # Both serializations must re-parse as valid Turtle.
     onto = Graph().parse(data=onto_ttl, format="turtle")
     shapes = Graph().parse(data=shapes_ttl, format="turtle")
     assert len(onto) > 0
     assert len(shapes) > 0
     # A known class from the example.
-    ex = Namespace("https://henosis.dev/o/halcyon_basin_demo#")
+    ex = Namespace("https://henosis.dev/o/oil_gas_demo#")
     assert (ex.Well, RDF.type, OWL.Class) in onto
     assert (ex.WellShape, SH.targetClass, ex.Well) in shapes
 

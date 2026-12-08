@@ -1,6 +1,6 @@
 """End-to-end proof that HenosisEngine works over a compiled ontology, using
 the dedicated self-contained `demo` fixture (fixed sqlite data) rather than the
-mutable halcyon_basin example — so these assertions stay stable as the example
+mutable oil_gas example — so these assertions stay stable as the example
 evolves. See tests/integration/_demo_project.py for the fixture's fixed data.
 """
 

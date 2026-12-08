@@ -1,30 +1,10 @@
-"""Work-order dispatch logic component — the closed-loop rung: surface a
-critical defect, then *raise the work order*.
+"""Work-order dispatch logic component: raise a work order on a transformer,
+feeder, distribution transformer, zone substation or defect (the order then
+targets the transformer the defect sits on).
 
-The top-level `raise_work_order` Action binds this component. Its subject is
-polymorphic (Transformer | Feeder | DistributionTransformer | ZoneSubstation |
-Defect):
-
-  - subject is a **Defect** → read the defect (type, severity), resolve the
-    transformer it sits on via the `on_asset` relationship, and raise a
-    remediating order;
-  - subject is a **Transformer/Feeder/DistributionTransformer/ZoneSubstation**
-    → the subject IS the asset; raise an order directly against it,
-    remediating no defect.
-
-Either way it writes a work order to a store it OWNS (`work_orders.parquet`),
-which the `cmms` connection federates back in as the WorkOrder
-EntityType.
-
-henosis stores nothing itself (Principle I): the component is the prototype's
-source of record. In production this same action would route to a real EAM/CMMS
-via the REST connector — the handler changes, the ontology and the
-Approve→dispatch flow do not. Mirrors halcyon_basin's work_order_dispatch.
-
-The store ACCUMULATES: each raise reads the existing orders, replaces any prior
-order for the same subject (so re-approving is idempotent), and rewrites the
-whole file. Work-order numbering is derived from the defect id (defect:5 →
-WO-2005), so it is stable across re-runs.
+Writes to `work_orders.parquet`, a store it owns, read back as the WorkOrder
+type. The store accumulates; raising again for the same subject replaces its
+order, and order numbers follow the defect id (defect:5 is WO-2005).
 """
 
 from __future__ import annotations

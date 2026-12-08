@@ -41,7 +41,7 @@ def serve_command(
     example: str | None = typer.Option(
         None,
         "--example",
-        help="Serve a bundled example instead, built on first use (e.g. halcyon-basin)",
+        help="Serve a bundled example instead, built on first use (e.g. oil-gas)",
     ),
 ) -> None:
     if read_only:

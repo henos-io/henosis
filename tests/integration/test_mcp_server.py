@@ -4,7 +4,7 @@ Phase 4 milestone ("can an AI client ask about wells in a field and get a
 grounded answer") that doesn't need a live LLM.
 
 Runs against the dedicated self-contained `demo` fixture (fixed sqlite data),
-not the mutable halcyon_basin example, so the assertions stay stable. See
+not the mutable oil_gas example, so the assertions stay stable. See
 tests/integration/_demo_project.py.
 """
 

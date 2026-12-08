@@ -1,25 +1,11 @@
-"""Deferment-attribution logic component (DEMO_SPEC.md §5.1) — the demo's
-centrepiece question: *"how much gas are we deferring today, and where's the
-bottleneck?"*
+"""Deferment-attribution logic component: how much gas is deferred, and behind what?
 
-This is unanswerable by search and unanswerable by a single `select`: it needs
-the physical network *and* per-well production math. The component:
+Ranks the constrained pipeline segments (inlet pressure over MAWP above a
+threshold), walks the `feeds` network inbound from each to the wells behind it,
+and attributes each well's deferment (well-test potential minus actual gas rate)
+to the most constrained segment it sits behind.
 
-  1. ranks the constrained segments (Pipeline.state.constraint_ratio ≥ a
-     threshold — a live inlet_pressure over mawp_kpa);
-  2. for each, walks the `feeds` conveyance network INBOUND to the producing
-     wells behind it;
-  3. attributes each well's deferment (well-test potential − actual gas_rate)
-     to the binding constraint — the highest-ratio segment it sits behind.
-
-It reads everything through the read-only engine handle (`traverse`,
-`get_entity`, `get_latest_observation`) and writes the result to a store it
-OWNS (`deferment.parquet`), which the `deferment_model` connection federates
-back in as `Well.deferred_gas`. henosis stores nothing itself (Principle I).
-
-The network-solver app in DEMO_SPEC.md §6 is this same shape — traverse →
-per-node compute → federate back — with a hydraulic solve in place of the
-potential-minus-actual arithmetic.
+Writes `deferment.parquet`, a store it owns, read back as `Well.deferred_gas`.
 """
 
 from __future__ import annotations

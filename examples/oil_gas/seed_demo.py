@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Generates data/entities.db (SQLite) and data/observations/*.parquet from
-legacy_fixtures.yaml — the Halcyon Basin demo's stand-in "existing systems"
+legacy_fixtures.yaml — the oil and gas demo's stand-in "existing systems"
 (an asset registry and a SCADA historian) that henosis.yaml's `asset_register`
 and `scada_historian` connections point at.
 
@@ -29,9 +29,8 @@ from henosis.cli.progress import Phase, phase
 HERE = Path(__file__).parent
 DATA_DIR = HERE / "data"
 
-# Wells/pipelines whose observation properties get synthetic time series.
-# Non-producing/injecting wells deliberately get none — a useful case for
-# derived_from's `default:` fallback once Phase 5 evaluates it.
+# Observation properties that get synthetic time series. Non-producing wells get
+# none, which exercises derived_from's `default:` fallback.
 WELL_OBSERVATION_PROPERTIES = [
     "gas_rate",
     "oil_rate",
@@ -44,16 +43,12 @@ PIPELINE_OBSERVATION_PROPERTIES = ["flow_rate", "inlet_pressure"]
 COMPRESSOR_OBSERVATION_PROPERTIES = ["discharge_pressure", "throughput"]
 OBSERVATION_DAYS = 120
 
-# Deferment scenario (DEMO_SPEC.md §5.1): one constrained trunkline and one
-# constrained flowline, with their upstream producers choked below their
-# well-test deliverability so the deferment_attribution component has real gas
-# to attribute. Keyed to the legacy_fixtures topology: pipeline 11 =
-# Corvel→Arlen Trunkline (defers wells 749, 753 through the corv-sat
-# compressor — a trunkline bottleneck curtailing several wells); pipeline 4 =
-# Arlen 12 Flowline (defers the single well 1327 — a hot-flowline contrast).
+# Deferment scenario: one constrained trunkline and one constrained flowline,
+# with the producers behind them choked below their well-test rate so there is
+# gas to attribute. Pipeline 11 is the Corvel to Arlen Trunkline (wells 749 and
+# 753, through the corv-sat compressor); pipeline 4 is the Arlen 12 Flowline
+# (well arlen-12 alone).
 CONSTRAINED_PIPELINE_IDS = {11, 4}
-# well 1327 was remapped to entity id well:arlen-12 (FR-018 / T013) — it is the
-# same choked producer behind the (now compressor-routed) Arlen 12 Flowline.
 CHOKED_WELL_IDS = {749, 753, "arlen-12"}
 _CONSTRAINED_INLET_FACTOR = 1.06  # inlet ~6% over mawp -> constraint_ratio ~1.05
 _SLACK_INLET_FACTOR = 0.85  # comfortably below mawp -> ratio ~0.85
@@ -61,13 +56,11 @@ _NORMAL_GAS_BASE = 450_000.0
 _CHOKED_GAS_BASE = 340_000.0  # throttled ~24% below an unconstrained peer
 
 # Source status codes that mean the well is flowing (and so gets synthetic
-# production series + a well test). CONSTR = producing-but-curtailed (FR-018).
+# production series + a well test). CONSTR = producing but curtailed.
 _PRODUCING_STATUS_CODES = ("PRODN", "INJ", "CONSTR")
 
-# well:arlen-12 — the "morning signal" worst well. Its gas_rate holds near a
-# choked base then declines ~38% over its final ~10 days: by far the steepest
-# slope in the field (every other producer drifts <2% across the whole window).
-# FR-018 / T014 / SC-009.
+# well:arlen-12, the worst well: its gas_rate holds near a choked base, then falls
+# ~38% over the last ~10 days (every other producer drifts <2% over the window).
 _ARLEN12_ID = "arlen-12"
 _ARLEN12_GAS_BASE = 340_000.0
 _ARLEN12_DECLINE_FRAC = 0.38
@@ -135,12 +128,8 @@ def _create_and_insert(con: sqlite3.Connection, table_name: str, rows: list[dict
 
 
 def _escape_entity_id_for_path(entity_id: str) -> str:
-    """`{entity_id}` in a path_template resolves to e.g. 'well:12', but a
-    literal ':' is illegal in an NTFS path component. Substitute ':' -> '_'
-    on the write side here; Phase 3's engine-side path-template resolver
-    must apply the identical rule on the read side (see
-    CONNECTOR_INTERFACE.md's path-template resolution note).
-    """
+    """Replace ':' with '_' so an entity id is a valid file name everywhere,
+    matching how the engine resolves `{entity_id}` in a path_template."""
     return entity_id.replace(":", "_")
 
 
@@ -159,10 +148,8 @@ def _synthetic_series(
 
 
 def _arlen12_gas_series(rng: random.Random, days: int) -> list[tuple[datetime, float]]:
-    """well:arlen-12's gas_rate: near-flat at its choked base, then a sharp
-    ~38% decline across the final ~10 days — the steepest slope in the field
-    (FR-018 / T014). The last (most recent) point is the low, so the chart reads
-    as a fresh, ongoing drop."""
+    """well:arlen-12's gas_rate: flat at its choked base, then a ~38% fall over the
+    last ~10 days, ending on the low so the chart reads as an ongoing drop."""
     now = datetime.now(UTC).replace(microsecond=0)
     start = now - timedelta(days=days)
     decline_start = days - 1 - _ARLEN12_DECLINE_DAYS
@@ -284,7 +271,7 @@ def _generate_compressor_observations(
 # system. Two consumers:
 #   * Field.run_production_allocation (models/field.yaml § actions) splits the
 #     field's metered gas pro-rata to these rates;
-#   * the deferment_attribution component (DEMO_SPEC.md §5.1) reads each well's
+#   * the deferment_attribution component reads each well's
 #     test rate as its UNCONSTRAINED potential — deferment = potential - actual.
 # Every networked producer gets a test (keyed to the fixtures' well ids). A
 # choked well's potential sits well above its throttled actual gas_rate, so real
@@ -392,7 +379,7 @@ def _build_deferments(fixtures: dict) -> list[dict]:
 
 def _write_empty_deferment_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/deferment.parquet with the schema the
-    deferment_attribution component writes (DEMO_SPEC.md §5.1). This lets
+    deferment_attribution component writes. This lets
     Well.deferred_gas's `deferment_model` binding resolve at compile time,
     before the component has ever run; the first run overwrites this file
     atomically with real rows."""
@@ -412,7 +399,7 @@ def _write_empty_deferment_store(duck: duckdb.DuckDBPyConnection) -> None:
 
 def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/work_orders.parquet with the schema the
-    work_order_dispatch component writes (DEMO_SPEC.md §5.5). Lets the
+    work_order_dispatch component writes. Lets the
     WorkOrder EntityType's `cmms` binding resolve at compile time
     before any work order has been raised; the first Defect.raise_work_order
     accumulates real rows into it atomically."""
@@ -425,11 +412,8 @@ def _write_empty_work_order_store(duck: duckdb.DuckDBPyConnection) -> None:
         "  ''::VARCHAR AS status, ''::VARCHAR AS priority, "
         "  ''::VARCHAR AS asset_id, ''::VARCHAR AS asset_type, "
         "  ''::VARCHAR AS defect_id, ''::VARCHAR AS defect_type, "
-        # The action subject as a fully-qualified id (well:/pipeline:/
-        # compressor:/defect:), backing the WorkOrder.subject relationship — a
-        # uniform edge to whatever the order was raised on, so it shows in
-        # graph/map. Columns are type-agnostic VARCHAR, so a compressor subject
-        # needs no schema change (FR-018 / T016).
+        # The subject as a full id (well:, pipeline:, compressor:, defect:),
+        # backing WorkOrder.subject.
         "  ''::VARCHAR AS subject_id, ''::VARCHAR AS subject_type "
         "  WHERE false) "
         f"TO '{path.as_posix()}' (FORMAT PARQUET)"
@@ -465,7 +449,7 @@ def _write_empty_recommendation_store(duck: duckdb.DuckDBPyConnection) -> None:
 
 def _write_empty_schedule_store(duck: duckdb.DuckDBPyConnection) -> None:
     """Write an empty components/schedule.parquet with the schema the
-    maintenance_schedule component writes (SCHEDULING_DEMO_SPEC.md). Lets the
+    maintenance_schedule component writes. Lets the
     Activity EntityType's `maintenance_planner` binding resolve at compile time before
     any schedule has been built; the first Basin.schedule_maintenance run
     overwrites this file atomically with the planned activities."""
@@ -509,8 +493,7 @@ def _create_allocation_tables(con: sqlite3.Connection, fixtures: dict) -> None:
     con.execute(
         "CREATE TABLE allocated_production ("
         "  field_id INTEGER,"
-        # well_id is TEXT: most raw well ids are numeric, but well:arlen-12
-        # carries a string raw id (FR-018), so the FK column must be text.
+        # TEXT because well:arlen-12 has a string raw id.
         "  well_id TEXT,"
         "  production_date TEXT,"
         "  measured_gas_m3 REAL,"
@@ -668,7 +651,7 @@ def _populate() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build the Halcyon Basin demo project.")
+    parser = argparse.ArgumentParser(description="Build the oil and gas demo project.")
     parser.add_argument(
         "--no-actions",
         action="store_true",
