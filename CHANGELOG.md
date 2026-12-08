@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - **The oil and gas example is now fully fictional**: `cooper-basin` becomes `oil-gas`
   (`examples/oil_gas/`). The operator, basin, licences, fields, wells, pipelines, plant,
