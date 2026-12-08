@@ -25,7 +25,7 @@ and give people, apps and AI agents one live view, without moving your data.
 <!-- mcp-name: io.github.henos-io/henosis -->
 
 <p align="center">
-  <img alt="A tour of henosis canvas, cycling through four views: a map of the Halcyon Basin gathering network with curtailed wells highlighted; the network schematic with the Corvel trunkline over its pressure limit; the Corvel 018 well page with alarms, trends, a 3D wellhead and its location; and a 3D site view of Enfield zone substation with defects pinned on its transformers." src="docs/screenshots/tour.gif" width="800">
+  <img alt="A tour of henosis canvas, cycling through four views: a map of the Halcyon Basin gathering network with curtailed wells highlighted; the network schematic with the Corvel trunkline over its pressure limit; the Arlen 012 well page with alarms, trends, a 3D wellhead and its location; and a 3D site view of Enfield zone substation with defects pinned on its transformers." src="docs/screenshots/tour.gif" width="800">
 </p>
 
 ## Live demos
