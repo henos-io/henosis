@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Generates data/entities.db (SQLite) and data/observations/*.parquet from
-legacy_fixtures.yaml — the Cooper Basin demo's stand-in "existing systems"
+legacy_fixtures.yaml — the Halcyon Basin demo's stand-in "existing systems"
 (an asset registry and a SCADA historian) that henosis.yaml's `asset_register`
 and `scada_historian` connections point at.
 
@@ -48,13 +48,13 @@ OBSERVATION_DAYS = 120
 # constrained flowline, with their upstream producers choked below their
 # well-test deliverability so the deferment_attribution component has real gas
 # to attribute. Keyed to the legacy_fixtures topology: pipeline 11 =
-# Gidgealpa→Moomba Trunkline (defers wells 749, 753 through the gidg-sat
+# Corvel→Arlen Trunkline (defers wells 749, 753 through the corv-sat
 # compressor — a trunkline bottleneck curtailing several wells); pipeline 4 =
-# Moomba 12 Flowline (defers the single well 1327 — a hot-flowline contrast).
+# Arlen 12 Flowline (defers the single well 1327 — a hot-flowline contrast).
 CONSTRAINED_PIPELINE_IDS = {11, 4}
-# well 1327 was remapped to entity id well:moomba-12 (FR-018 / T013) — it is the
-# same choked producer behind the (now compressor-routed) Moomba 12 Flowline.
-CHOKED_WELL_IDS = {749, 753, "moomba-12"}
+# well 1327 was remapped to entity id well:arlen-12 (FR-018 / T013) — it is the
+# same choked producer behind the (now compressor-routed) Arlen 12 Flowline.
+CHOKED_WELL_IDS = {749, 753, "arlen-12"}
 _CONSTRAINED_INLET_FACTOR = 1.06  # inlet ~6% over mawp -> constraint_ratio ~1.05
 _SLACK_INLET_FACTOR = 0.85  # comfortably below mawp -> ratio ~0.85
 _NORMAL_GAS_BASE = 450_000.0
@@ -64,14 +64,14 @@ _CHOKED_GAS_BASE = 340_000.0  # throttled ~24% below an unconstrained peer
 # production series + a well test). CONSTR = producing-but-curtailed (FR-018).
 _PRODUCING_STATUS_CODES = ("PRODN", "INJ", "CONSTR")
 
-# well:moomba-12 — the "morning signal" worst well. Its gas_rate holds near a
+# well:arlen-12 — the "morning signal" worst well. Its gas_rate holds near a
 # choked base then declines ~38% over its final ~10 days: by far the steepest
 # slope in the field (every other producer drifts <2% across the whole window).
 # FR-018 / T014 / SC-009.
-_MOOMBA12_ID = "moomba-12"
-_MOOMBA12_GAS_BASE = 340_000.0
-_MOOMBA12_DECLINE_FRAC = 0.38
-_MOOMBA12_DECLINE_DAYS = 10
+_ARLEN12_ID = "arlen-12"
+_ARLEN12_GAS_BASE = 340_000.0
+_ARLEN12_DECLINE_FRAC = 0.38
+_ARLEN12_DECLINE_DAYS = 10
 
 
 def _sql_type(value: object) -> str:
@@ -158,23 +158,23 @@ def _synthetic_series(
     return points
 
 
-def _moomba12_gas_series(rng: random.Random, days: int) -> list[tuple[datetime, float]]:
-    """well:moomba-12's gas_rate: near-flat at its choked base, then a sharp
+def _arlen12_gas_series(rng: random.Random, days: int) -> list[tuple[datetime, float]]:
+    """well:arlen-12's gas_rate: near-flat at its choked base, then a sharp
     ~38% decline across the final ~10 days — the steepest slope in the field
     (FR-018 / T014). The last (most recent) point is the low, so the chart reads
     as a fresh, ongoing drop."""
     now = datetime.now(UTC).replace(microsecond=0)
     start = now - timedelta(days=days)
-    decline_start = days - 1 - _MOOMBA12_DECLINE_DAYS
-    base = _MOOMBA12_GAS_BASE
+    decline_start = days - 1 - _ARLEN12_DECLINE_DAYS
+    base = _ARLEN12_GAS_BASE
     points: list[tuple[datetime, float]] = []
     for i in range(days):
         t = start + timedelta(days=i)
         if i <= decline_start:
             value = base - i * 20.0 + rng.uniform(-4_000.0, 4_000.0)
         else:
-            frac = min(1.0, (i - decline_start) / _MOOMBA12_DECLINE_DAYS)
-            value = base * (1.0 - _MOOMBA12_DECLINE_FRAC * frac) + rng.uniform(-2_000.0, 2_000.0)
+            frac = min(1.0, (i - decline_start) / _ARLEN12_DECLINE_DAYS)
+            value = base * (1.0 - _ARLEN12_DECLINE_FRAC * frac) + rng.uniform(-2_000.0, 2_000.0)
         points.append((t, round(max(0.0, value), 3)))
     return points
 
@@ -223,8 +223,8 @@ def _generate_well_observations(
         }
         for prop in WELL_OBSERVATION_PROPERTIES:
             base, trend, noise = series_specs[prop]
-            if prop == "gas_rate" and well["id"] == _MOOMBA12_ID:
-                series = _moomba12_gas_series(rng, OBSERVATION_DAYS)
+            if prop == "gas_rate" and well["id"] == _ARLEN12_ID:
+                series = _arlen12_gas_series(rng, OBSERVATION_DAYS)
             else:
                 series = _synthetic_series(rng, base, trend, noise, OBSERVATION_DAYS)
             if prop == "water_cut":
@@ -326,7 +326,7 @@ _DEFERMENT_CAUSES = [
 
 def _build_deferments(fixtures: dict) -> list[dict]:
     """Deferment events over the observation window. The choked wells carry a
-    recurring downstream_constraint loss; Moomba 12's recent decline is booked
+    recurring downstream_constraint loss; Arlen 12's recent decline is booked
     as unexplained, so the loss screen points at the same story as its trend."""
     rng = random.Random(77)
     end = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
@@ -357,14 +357,14 @@ def _build_deferments(fixtures: dict) -> list[dict]:
                     )
                 )
                 at += timedelta(hours=hours + rng.uniform(12, 72))
-    decline_start = end - timedelta(days=_MOOMBA12_DECLINE_DAYS)
+    decline_start = end - timedelta(days=_ARLEN12_DECLINE_DAYS)
     events.append(
         (
-            _MOOMBA12_ID,
+            _ARLEN12_ID,
             "unexplained",
             decline_start,
-            _MOOMBA12_DECLINE_DAYS * 24.0,
-            _MOOMBA12_GAS_BASE * _MOOMBA12_DECLINE_FRAC / 2,
+            _ARLEN12_DECLINE_DAYS * 24.0,
+            _ARLEN12_GAS_BASE * _ARLEN12_DECLINE_FRAC / 2,
         )
     )
 
@@ -502,14 +502,14 @@ def _create_allocation_tables(con: sqlite3.Connection, fixtures: dict) -> None:
         con,
         "field_meter",
         [
-            {"field_id": 1, "t": reading_t, "v": 505_000.0},  # Moomba
-            {"field_id": 2, "t": reading_t, "v": 348_000.0},  # Big Lake
+            {"field_id": 1, "t": reading_t, "v": 505_000.0},  # Arlen
+            {"field_id": 2, "t": reading_t, "v": 348_000.0},  # Glass Lake
         ],
     )
     con.execute(
         "CREATE TABLE allocated_production ("
         "  field_id INTEGER,"
-        # well_id is TEXT: most raw well ids are numeric, but well:moomba-12
+        # well_id is TEXT: most raw well ids are numeric, but well:arlen-12
         # carries a string raw id (FR-018), so the FK column must be text.
         "  well_id TEXT,"
         "  production_date TEXT,"
@@ -668,7 +668,7 @@ def _populate() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build the Cooper Basin demo project.")
+    parser = argparse.ArgumentParser(description="Build the Halcyon Basin demo project.")
     parser.add_argument(
         "--no-actions",
         action="store_true",

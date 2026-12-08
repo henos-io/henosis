@@ -1,7 +1,7 @@
 """Polymorphic (multi-target) relationships — a `feeds` link whose instances
 point at *different* EntityTypes row-by-row (henosis_spec.md § relationships).
 
-Models a minimal Cooper-Basin-shaped flow: a flowline feeds a trunkline
+Models a minimal gas-gathering-shaped flow: a flowline feeds a trunkline
 (Pipeline → Pipeline) and the trunkline terminates at the plant
 (Pipeline → Plant), all under one `feeds` relationship. Verifies the whole
 path — compile, get_type, graph sync, network trace, and the live
@@ -83,14 +83,14 @@ def project_dir(tmp_path: Path) -> Path:
     )
     con = sqlite3.connect(str(tmp_path / "test_data.db"))
     con.execute("CREATE TABLE plants (id TEXT, name TEXT)")
-    con.execute("INSERT INTO plants VALUES ('moomba', 'Moomba Plant')")
+    con.execute("INSERT INTO plants VALUES ('arlen', 'Arlen Plant')")
     con.execute("CREATE TABLE pipelines (id INTEGER, name TEXT, feeds_id TEXT)")
     con.executemany(
         "INSERT INTO pipelines VALUES (?, ?, ?)",
         [
-            (1, "Big Lake 3 Flowline", "pipeline:2"),        # flowline → trunkline
-            (2, "Big Lake to Moomba Trunkline", "plant:moomba"),  # trunkline → PLANT
-            (3, "Moomba to Adelaide", None),                 # export line — feeds nothing
+            (1, "Glass Lake 3 Flowline", "pipeline:2"),        # flowline → trunkline
+            (2, "Glass Lake to Arlen Trunkline", "plant:arlen"),  # trunkline → PLANT
+            (3, "Arlen to Coast", None),                 # export line — feeds nothing
         ],
     )
     con.commit()
@@ -118,7 +118,7 @@ def test_outbound_relationship_resolves_each_target_type(project_dir: Path) -> N
         # Pipeline → Plant hop: the qualified id names its own type.
         to_plant = eng.get_relationships("pipeline:2", relationship="feeds")
         assert [(i.target.type, i.target.id) for i in to_plant.items] == [
-            ("Plant", "plant:moomba")
+            ("Plant", "plant:arlen")
         ]
         # Pipeline → Pipeline hop under the SAME relationship.
         to_pipe = eng.get_relationships("pipeline:1", relationship="feeds")
@@ -132,7 +132,7 @@ def test_target_type_filter_uses_resolved_type(project_dir: Path) -> None:
         rels = eng.get_relationships("pipeline:2", relationship="feeds", target_type="Well")
         assert rels.items == []
         got = eng.get_relationships("pipeline:2", relationship="feeds", target_type="Plant")
-        assert [i.target.id for i in got.items] == ["plant:moomba"]
+        assert [i.target.id for i in got.items] == ["plant:arlen"]
 
 
 def test_network_trace_spans_mixed_types(project_dir: Path) -> None:
@@ -141,9 +141,9 @@ def test_network_trace_spans_mixed_types(project_dir: Path) -> None:
         g = eng.network_graph(relationship="feeds")
         node_types = {n.id: n.entity_type for n in g.nodes}
         # The flow reaches the Plant through the trunkline, all via `feeds`.
-        assert node_types["plant:moomba"] == "Plant"
+        assert node_types["plant:arlen"] == "Plant"
         assert node_types["pipeline:2"] == "Pipeline"
-        assert ("pipeline:2", "plant:moomba", "feeds") in {
+        assert ("pipeline:2", "plant:arlen", "feeds") in {
             (e.from_id, e.to_id, e.relationship) for e in g.edges
         }
 
@@ -151,7 +151,7 @@ def test_network_trace_spans_mixed_types(project_dir: Path) -> None:
 def test_inbound_relationship_from_plant(project_dir: Path) -> None:
     with HenosisEngine(project_dir, read_only=False) as eng:
         eng.sync()
-        inbound = eng.get_relationships("plant:moomba", direction="inbound")
+        inbound = eng.get_relationships("plant:arlen", direction="inbound")
         # The trunkline that feeds the plant shows as an inbound referrer.
         assert [i.target.id for i in inbound.items] == ["pipeline:2"]
 

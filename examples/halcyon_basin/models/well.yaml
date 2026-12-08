@@ -3,7 +3,7 @@ name: Well
 extends: PhysicalAsset
 description: A petroleum or geothermal well.
 identity:
-  name: { type: string, required: true, unique: true, description: "The well's common operating name, e.g. Moomba 12." }
+  name: { type: string, required: true, unique: true, description: "The well's common operating name, e.g. Arlen 12." }
   uwi: { type: string, unique: true, description: "Unique Well Identifier — the industry-standard permanent code for the wellbore." }
   spud_date: { type: date, description: "Date drilling of the well began (the 'spud' date)." }
   total_depth_m: { type: float, unit: metre, description: "Total measured depth drilled, in metres." }

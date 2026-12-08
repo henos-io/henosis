@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+- **The oil and gas example is now fully fictional**: `cooper-basin` becomes `halcyon-basin`
+  (`examples/halcyon_basin/`). The operator, basin, licences, fields, wells, pipelines, plant,
+  compressors and formations all have invented names, so no synthetic defect, reading or
+  work order is attached to a real company's asset. Map geometry is unchanged and is credited
+  to its public sources. `cooper-basin` still works as an alias for now.
+- **Fictional aircraft registrations**: the aircraft fleet example registers its aircraft
+  under `Q-`, a prefix no country holds, instead of real Australian `VH-` marks. The data is
+  otherwise unchanged.
+- **Notice banner**: a `notice` in `canvas/presentation.json` shows as a one-line banner above
+  every Canvas page. All three examples use it to say their data is fictional.
 - **Stacked entity layout**: a `layout: stacked` hint on a type shows its trends and its
   network one under the other in the main column, opens the location and puts the 3D model
-  under it, with any other tabs below. Wells in the Cooper Basin example use it.
+  under it, with any other tabs below. Wells in the Halcyon Basin example use it.
 
 ## 0.4.0
 

@@ -20,7 +20,7 @@ CDN allowlist). This skill adds what is specific to henosis.
 
 ## 1. Shape the page
 
-1. **Headline that states the finding**, e.g. "Gidgealpa to Moomba Trunkline is
+1. **Headline that states the finding**, e.g. "Corvel to Arlen Trunkline is
    running above its pressure limit". Not a page-type label.
 2. **Key numbers**: the two to five figures the finding rests on, with units.
 3. **Evidence**: the visuals the question needs, nothing more (see section 2).

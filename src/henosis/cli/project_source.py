@@ -71,9 +71,12 @@ def example_project(slug: str) -> Path:
 
     The build runs detached, so a client that times out the first start doesn't
     restart it from scratch: the build finishes and the next start is instant."""
-    if by_slug(slug) is None:
+    example = by_slug(slug)
+    if example is None:
         known = ", ".join(e.slug for e in EXAMPLES)
         raise typer.BadParameter(f"unknown example {slug!r}; known examples: {known}")
+    # Canonical slug: a former slug must not reuse a build cached under its old name.
+    slug = example.slug
     dest = examples_home() / slug
     if _ready(dest):
         return dest
@@ -132,8 +135,8 @@ def resolve_project(project: Path, example: str | None, command: str) -> Path:
         err=True,
     )
     typer.echo(
-        f"  try the example:  henosis {command} --example cooper-basin\n"
-        f"  or create one:    henosis init cooper-basin && henosis {command} -p cooper-basin",
+        f"  try the example:  henosis {command} --example halcyon-basin\n"
+        f"  or create one:    henosis init halcyon-basin && henosis {command} -p halcyon-basin",
         err=True,
     )
     raise typer.Exit(code=1)

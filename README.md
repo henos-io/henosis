@@ -25,32 +25,33 @@ and give people, apps and AI agents one live view, without moving your data.
 <!-- mcp-name: io.github.henos-io/henosis -->
 
 <p align="center">
-  <img alt="A tour of henosis canvas, cycling through four views: a map of the Cooper Basin gathering network with curtailed wells highlighted; the network schematic with the Gidgealpa trunkline over its pressure limit; the Gidgealpa 018 well page with alarms, trends, a 3D wellhead and its location; and a 3D site view of Enfield zone substation with defects pinned on its transformers." src="docs/screenshots/tour.gif" width="800">
+  <img alt="A tour of henosis canvas, cycling through four views: a map of the Halcyon Basin gathering network with curtailed wells highlighted; the network schematic with the Corvel trunkline over its pressure limit; the Arlen 012 well page with alarms, trends, a 3D wellhead and its location; and a 3D site view of Enfield zone substation with defects pinned on its transformers." src="docs/screenshots/tour.gif" width="800">
 </p>
 
 ## Live demos
 
 Read-only, no install:
 
-- **[Oil and gas](https://oil-gas.try.henos.io)**: a synthetic Cooper Basin gas operation
+- **[Oil and gas](https://oil-gas.try.henos.io)**: a fictional gas operation, the Halcyon Basin
 - **[Electricity distribution](https://electricity.try.henos.io)**: feeders, substations and transformers
 - **[Airline fleet](https://aviation.try.henos.io)**: aircraft, flights and crew, with disruption recovery and approvals
 
-Each serves the canvas at `/`, REST at `/v1` and MCP at `/mcp`.
+Each serves the canvas at `/`, REST at `/v1` and MCP at `/mcp`. All demo data is synthetic:
+the operators, assets and readings are fictional and not affiliated with any real company.
 
 ## Quickstart
 
 ```bash
 uv tool install henosis-engine
-henosis init cooper-basin
-henosis canvas -p cooper-basin
+henosis init halcyon-basin
+henosis canvas -p halcyon-basin
 ```
 
-This builds the Cooper Basin example (local SQLite and Parquet data) and opens the
+This builds the Halcyon Basin example (local SQLite and Parquet data) and opens the
 canvas at <http://127.0.0.1:8000>. Open **Ontology** to see its sources, types and how
 they link. Run `henosis init --list` for the other examples.
 
-Just looking? `henosis canvas --example cooper-basin` builds the example once into a cache
+Just looking? `henosis canvas --example halcyon-basin` builds the example once into a cache
 and opens it, with nothing to set up.
 
 ## How it works
@@ -107,7 +108,7 @@ place. Actions are declared in the model and written back to the source system, 
 next question sees the new state. An action can require a person's approval first, and
 every request and its outcome is logged.
 
-> In the Cooper Basin demo, an agent finds the Gidgealpa trunkline running at 110% of its
+> In the Halcyon Basin demo, an agent finds the Corvel trunkline running at 110% of its
 > rated pressure, traces the compressor and three wells behind it, and raises a work order
 > on its open defect, all through one model.
 
@@ -132,10 +133,10 @@ To try it with no install, add the live demo as a remote MCP server (for example
 claude.ai custom connector): `https://oil-gas.try.henos.io/mcp`. Then ask:
 
 - *Which pipelines are running closest to their pressure limit?*
-- *Which wells feed the Gidgealpa trunkline, and how are they producing?*
-- *What's within 2 km of Gidgealpa 018?*
+- *Which wells feed the Corvel trunkline, and how are they producing?*
+- *What's within 2 km of Corvel 018?*
 
-To run it locally with no project, use `henosis serve --stdio --example cooper-basin`.
+To run it locally with no project, use `henosis serve --stdio --example halcyon-basin`.
 For your own project, run the engine over stdio. Your client starts it for you and nothing else needs to be
 running:
 
@@ -144,13 +145,13 @@ running:
   "mcpServers": {
     "henosis": {
       "command": "henosis",
-      "args": ["serve", "--stdio", "-p", "/absolute/path/to/cooper-basin"]
+      "args": ["serve", "--stdio", "-p", "/absolute/path/to/halcyon-basin"]
     }
   }
 }
 ```
 
-To share one server between several clients, run `henosis serve -p cooper-basin --mcp`
+To share one server between several clients, run `henosis serve -p halcyon-basin --mcp`
 and point them at `http://127.0.0.1:8000/mcp`. Clients that don't speak Streamable HTTP
 can connect through [`mcp-remote`](https://www.npmjs.com/package/mcp-remote).
 

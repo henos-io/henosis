@@ -378,7 +378,7 @@ def test_build_via_table_query_shape() -> None:
     assert params == ["1"]
 
 
-# --- via_table against a real sqlite fixture (no via_table in cooper_basin,
+# --- via_table against a real sqlite fixture (no via_table in halcyon_basin,
 # so this is the only place that binding kind is exercised against real data)
 
 
@@ -663,22 +663,22 @@ def test_via_table_pushes_from_predicate_into_snowflake() -> None:
 def test_derived_form_b_pushes_fk_predicate_into_snowflake() -> None:
     snow = _RecordingSnowflake()
     sql, _ = planner.build_derived_form_b_query(
-        snow, "INTERVENTIONS", "WELL_ID", "moomba-12", '"OCCURRED_AT"', "", "30d", 0
+        snow, "INTERVENTIONS", "WELL_ID", "arlen-12", '"OCCURRED_AT"', "", "30d", 0
     )
     assert snow.pushed_sql() == (
-        'SELECT * FROM "TPCH_SF1"."INTERVENTIONS" WHERE "WELL_ID" = \'moomba-12\''
+        'SELECT * FROM "TPCH_SF1"."INTERVENTIONS" WHERE "WELL_ID" = \'arlen-12\''
     )
     assert "FROM __sf_view_1__ WHERE" in sql
 
 
 def test_derived_form_b_sums_a_field_without_window() -> None:
     sql, params = planner.build_derived_form_b_query(
-        ATTACHED, "flights", "aircraft_id", "VH-A", None, "\"status\" = 'at_risk'", None, 0,
+        ATTACHED, "flights", "aircraft_id", "Q-A", None, "\"status\" = 'at_risk'", None, 0,
         "sum", '"passengers"',
     )
     assert sql.startswith('SELECT COALESCE(SUM("passengers"), ?) AS value FROM db."flights"')
     assert "TIMESTAMP" not in sql
-    assert params == [0, "VH-A"]
+    assert params == [0, "Q-A"]
 
 
 def test_entity_history_pushes_id_predicate_into_snowflake() -> None:

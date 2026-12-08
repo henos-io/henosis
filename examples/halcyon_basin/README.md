@@ -1,9 +1,15 @@
-# Cooper Basin — upstream gas operation
+# Halcyon Basin — upstream gas operation
 
 A synthetic gas field you can interrogate: wells flowing through gathering
 pipelines into a processing plant, with defects, work orders and a maintenance
-schedule on top. Geography is modelled on real Cooper Basin licence areas;
-every operational value is generated.
+schedule on top.
+
+> **Fictional data.** Halcyon Basin, its operator (Example Gas Co), fields,
+> wells, pipelines, plant and every reading, defect and work order are invented
+> for demonstration. They do not describe, and are not affiliated with, any real
+> operator or asset. Only the map geometry is borrowed, from public datasets
+> (Geoscience Australia 'Oil and Gas Infrastructure', CC BY 4.0, and the South
+> Australian PEPS well register), so the network looks plausible.
 
 It exists to show the point of henosis — the asset register, the historian and
 the maintenance system stay where they are, and you ask questions **across**
@@ -41,8 +47,8 @@ select("entity.type == 'Pipeline'",
        order_by="ratio", descending=True, limit=5)
 ```
 
-> `Gidgealpa to Moomba Trunkline` 1.10 · `Gidgealpa 35 Flowline` 1.06 ·
-> `Moomba 12 Flowline` 1.01 …
+> `Corvel to Arlen Trunkline` 1.10 · `Corvel 35 Flowline` 1.06 ·
+> `Arlen 12 Flowline` 1.01 …
 
 `constraint_ratio` is not stored anywhere. It is declared on `Pipeline` as
 latest `inlet_pressure` (from the Parquet historian) over `mawp_kpa` (from the
@@ -69,7 +75,7 @@ select("entity.type == 'Well' && has_obs(entity, 'deferred_gas')",
        order_by="deferred", descending=True, limit=5)
 ```
 
-> `Moomba 012` 273,389 m³/d · `Gidgealpa 022` 106,285 · `Gidgealpa 018` 47,251
+> `Arlen 012` 273,389 m³/d · `Corvel 022` 106,285 · `Corvel 018` 47,251
 
 `deferred_gas` only exists because `seed_demo.py` ran the
 `run_deferment_attribution` action, which wrote to a store the
@@ -134,5 +140,5 @@ and gitignored, so change a model, re-run the seed, and ask again.
 Pass `--no-actions` to seed and compile without running the actions, leaving
 the component stores empty.
 
-From an installed henosis with no checkout, `henosis init cooper-basin`
+From an installed henosis with no checkout, `henosis init halcyon-basin`
 scaffolds and seeds all of this into a new directory.

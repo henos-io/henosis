@@ -24,6 +24,19 @@ FRAMES = [
 ]
 WIDTH, BAR, SECONDS = 1200, 32, 3.5
 FONT = "/System/Library/Fonts/HelveticaNeue.ttc"
+# Off macOS, fall back to Liberation Sans (metric-compatible with Helvetica).
+LINUX_FONTS = (
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+)
+
+
+def fonts(size: int) -> tuple[ImageFont.FreeTypeFont, ImageFont.FreeTypeFont]:
+    """Bold and regular faces."""
+    if Path(FONT).exists():
+        return ImageFont.truetype(FONT, size, index=1), ImageFont.truetype(FONT, size, index=0)
+    bold, reg = LINUX_FONTS
+    return ImageFont.truetype(bold, size), ImageFont.truetype(reg, size)
 
 
 def frame(i: int, name: str, title: str, desc: str) -> Image.Image:
@@ -32,8 +45,7 @@ def frame(i: int, name: str, title: str, desc: str) -> Image.Image:
     img = Image.new("RGB", (WIDTH, shot.height + BAR), (28, 30, 34))
     img.paste(shot, (0, 0))
     d = ImageDraw.Draw(img)
-    bold = ImageFont.truetype(FONT, 15, index=1)
-    reg = ImageFont.truetype(FONT, 15, index=0)
+    bold, reg = fonts(15)
     y = shot.height + BAR // 2
     d.text((16, y), title, font=bold, fill=(255, 255, 255), anchor="lm")
     d.text(

@@ -110,7 +110,7 @@ def project_dir(tmp_path: Path) -> Path:
     db_path = tmp_path / "test_data.db"
     con = sqlite3.connect(str(db_path))
     con.execute("CREATE TABLE fields (id INTEGER, name TEXT)")
-    con.execute("INSERT INTO fields VALUES (1, 'Moomba')")
+    con.execute("INSERT INTO fields VALUES (1, 'Arlen')")
     con.execute(
         "CREATE TABLE wells (id INTEGER, name TEXT, status TEXT, field_id INTEGER, "
         "valid_from TIMESTAMP, valid_to TIMESTAMP)"

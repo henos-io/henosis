@@ -378,28 +378,28 @@ ZONE_LABEL = {
 
 # Three delivery batches, each registered in its own series.
 REGISTRATIONS = [
-    "VH-FVB",
-    "VH-SWK",
-    "VH-FNQ",
-    "VH-SWP",
-    "VH-FVH",
-    "VH-SWL",
-    "VH-FNW",
-    "VH-SWR",
-    "VH-FVE",
-    "VH-SWU",
-    "VH-FNU",
-    "VH-FVO",
-    "VH-SWX",
-    "VH-SWZ",
+    "Q-FVB",
+    "Q-SWK",
+    "Q-FNQ",
+    "Q-SWP",
+    "Q-FVH",
+    "Q-SWL",
+    "Q-FNW",
+    "Q-SWR",
+    "Q-FVE",
+    "Q-SWU",
+    "Q-FNU",
+    "Q-FVO",
+    "Q-SWX",
+    "Q-SWZ",
 ]
-BATCH_YEAR = {"VH-FN": 2012, "VH-FV": 2015, "VH-SW": 2018, "VH-KJ": 2016}
+BATCH_YEAR = {"Q-FN": 2012, "Q-FV": 2015, "Q-SW": 2018, "Q-KJ": 2016}
 # The narrowbody jets on the interstate routes; the last is their spare.
-JETS = ["VH-KJA", "VH-KJB", "VH-KJC", "VH-KJD", "VH-KJE", "VH-KJF"]
+JETS = ["Q-KJA", "Q-KJB", "Q-KJC", "Q-KJD", "Q-KJE", "Q-KJF"]
 REGISTRATIONS += JETS
 # The operational spare: kept off the schedule from today to cover a grounded aircraft.
-SPARE = "VH-FVO"
-SPARES = {SPARE, "VH-KJF"}
+SPARE = "Q-FVO"
+SPARES = {SPARE, "Q-KJF"}
 # Stations with a ground power unit; an aircraft with its APU deferred can only start engines there.
 GROUND_POWER = {"YPAD", "YMTG", "YPLC", "YMIA", *TRUNK}
 # Deferred items that put a requirement on the departure station.
@@ -466,7 +466,7 @@ FAMILY = [
 
 # The fixed stories, by registration. Times are hours relative to now.
 STORIES = {
-    "VH-FVB": dict(
+    "Q-FVB": dict(
         component="Hydraulic pump 2",
         type="leak",
         severity="critical",
@@ -479,7 +479,7 @@ STORIES = {
         base="YPAD",
         back_in=80,
     ),
-    "VH-SWK": dict(
+    "Q-SWK": dict(
         component="Nose steering actuator",
         type="leak",
         severity="critical",
@@ -492,8 +492,8 @@ STORIES = {
         home="YMTG",
         back_in=30,
     ),
-    "VH-FNQ": dict(check=("c_check", -150, 190)),
-    "VH-SWP": dict(
+    "Q-FNQ": dict(check=("c_check", -150, 190)),
+    "Q-SWP": dict(
         component="Weather radar",
         type="inoperative",
         severity="warning",
@@ -504,7 +504,7 @@ STORIES = {
         deferred_until=144,
         wo="open",
     ),
-    "VH-FVH": dict(
+    "Q-FVH": dict(
         component="Auxiliary power unit",
         type="inoperative",
         severity="warning",
@@ -516,7 +516,7 @@ STORIES = {
         wo="awaiting_parts",
         part_eta=48,
     ),
-    "VH-SWL": dict(
+    "Q-SWL": dict(
         component="Propeller de-ice",
         type="inoperative",
         severity="warning",
@@ -533,7 +533,7 @@ STORIES = {
         home="YPLC",
         back_in=26,
     ),
-    "VH-FNW": dict(
+    "Q-FNW": dict(
         component="Left wing structure",
         type="dent",
         severity="critical",
@@ -546,7 +546,7 @@ STORIES = {
         base="YWHA",
         back_in=120,
     ),
-    "VH-SWR": dict(
+    "Q-SWR": dict(
         component="VHF radio 2",
         type="inoperative",
         severity="warning",
@@ -557,8 +557,8 @@ STORIES = {
         deferred_until=180,
         wo="open",
     ),
-    "VH-FVE": dict(engine_hours=5770.0, engine_trend=("Engine 2", "itt_rise")),
-    "VH-KJC": dict(
+    "Q-FVE": dict(engine_hours=5770.0, engine_trend=("Engine 2", "itt_rise")),
+    "Q-KJC": dict(
         component="Engine 2",
         type="dent",
         severity="critical",
@@ -572,7 +572,7 @@ STORIES = {
         base="YMML",
         back_in=48,
     ),
-    "VH-KJE": dict(
+    "Q-KJE": dict(
         component="Air conditioning pack 1",
         type="inoperative",
         severity="warning",
@@ -583,9 +583,9 @@ STORIES = {
         deferred_until=200,
         wo="open",
     ),
-    "VH-SWX": dict(engine_trend=("Engine 1", "vibration_step")),
-    "VH-SWU": dict(planned_check=("a_check", 120, 140)),
-    "VH-FNU": dict(planned_check=("c_check", 30 * 24, 44 * 24)),
+    "Q-SWX": dict(engine_trend=("Engine 1", "vibration_step")),
+    "Q-SWU": dict(planned_check=("a_check", 120, 140)),
+    "Q-FNU": dict(planned_check=("c_check", 30 * 24, 44 * 24)),
 }
 
 FAULT_TYPES = {
@@ -1038,8 +1038,8 @@ def build(now: datetime, rng: random.Random) -> dict[str, list[dict]]:
         anchors = prof["geo"].ANCHORS
         story = STORIES.get(reg, {})
         home = story.get("home", "YPAD")
-        batch = sorted(r for r in REGISTRATIONS if r[:5] == reg[:5]).index(reg)
-        entered = datetime(BATCH_YEAR[reg[:5]] + batch // 2, 3 + (batch % 2) * 6, 1, tzinfo=UTC)
+        batch = sorted(r for r in REGISTRATIONS if r[:4] == reg[:4]).index(reg)
+        entered = datetime(BATCH_YEAR[reg[:4]] + batch // 2, 3 + (batch % 2) * 6, 1, tzinfo=UTC)
         # Serials rise with build date, about one a fortnight off the line.
         months = (entered.year - 2011) * 12 + entered.month
         msn = 1000 + months * 2 + rng.randint(-1, 1)
@@ -1408,7 +1408,9 @@ def build(now: datetime, rng: random.Random) -> dict[str, list[dict]]:
             )
             if reg in SPARES and local_day >= (now + LOCAL).date():
                 continue
-            day_rng = random.Random(f"{reg}-{local_day}")
+            # Keyed on the series letters under their original prefix, so the bookings (and the
+            # figures the README and website quote) match the data before the fictional rename.
+            day_rng = random.Random(f"VH-{reg[2:]}-{local_day}")
             if home == "YPAD":
                 spokes = day_rng.sample(prof["routes"], prof["legs"])
             else:
@@ -1496,8 +1498,8 @@ def build(now: datetime, rng: random.Random) -> dict[str, list[dict]]:
         )
 
     for reg, role, start, end, reason in [
-        ("VH-SWR", "first_officer", -6, 30, "sick"),
-        ("VH-SWX", "cabin_crew", 44, 116, "leave"),
+        ("Q-SWR", "first_officer", -6, 30, "sick"),
+        ("Q-SWX", "cabin_crew", 44, 116, "leave"),
     ]:
         flight = first_future(reg) if start < 0 else None
         if flight is None:

@@ -9,7 +9,7 @@
 #   docker compose -f snowflake/compose.yaml up --build
 #   open http://localhost:3000
 #
-# The engine federates the offline cooper_basin example (sqlite + parquet), so
+# The engine federates the offline halcyon_basin example (sqlite + parquet), so
 # no external network or Snowflake account is needed for this proof.
 services:
   engine:
@@ -20,7 +20,7 @@ services:
       HENOSIS_PROJECT: /app/project
     volumes:
       # Writable: `henosis compile` writes ontology.duckdb into the project dir.
-      - ../examples/cooper_basin:/app/project
+      - ../examples/halcyon_basin:/app/project
     expose:
       - "8000"          # internal only — reached via the Canvas proxy, mirroring
                         # the SPCS spec's public:false engine endpoint.

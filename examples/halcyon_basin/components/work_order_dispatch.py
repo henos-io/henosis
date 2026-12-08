@@ -58,8 +58,8 @@ def _raised_at(params: dict) -> str:
 
 
 def _asset_name(engine, asset_type: str, asset_id: str) -> str:
-    """The asset's friendly identity.name ("Moomba 012"), never its raw id
-    ("well:moomba-12"). Falls back to the id only if the asset can't be read."""
+    """The asset's friendly identity.name ("Arlen 012"), never its raw id
+    ("well:arlen-12"). Falls back to the id only if the asset can't be read."""
     try:
         asset = engine.get_entity(asset_type, asset_id)
         return (asset.identity or {}).get("name") or asset_id
@@ -72,7 +72,7 @@ class WorkOrderDispatch:
 
     def run(self, ctx: ComponentContext) -> ComponentResult:
         engine = ctx.open_engine()  # read-only; a component may not mutate sources
-        subject_id = ctx.job.entity_id  # e.g. "defect:5" or "well:moomba-12"
+        subject_id = ctx.job.entity_id  # e.g. "defect:5" or "well:arlen-12"
         subject_type = ctx.job.entity_type
         params = ctx.job.params or {}
 

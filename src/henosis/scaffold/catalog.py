@@ -20,7 +20,7 @@ __pycache__/
 @dataclass(frozen=True)
 class Example:
     slug: str
-    """CLI name, e.g. `henosis init cooper-basin`."""
+    """CLI name, e.g. `henosis init halcyon-basin`."""
 
     directory: str
     """Directory name under `examples/` (and `henosis/_examples/` once packaged)."""
@@ -41,11 +41,15 @@ class Example:
     docs: tuple[str, ...] = field(default_factory=tuple)
     """Files to point the user at on completion."""
 
+    aliases: tuple[str, ...] = field(default_factory=tuple)
+    """Former slugs still accepted by `by_slug`, so existing scripts and
+    deployments keep working. Not listed anywhere."""
 
-COOPER_BASIN = Example(
-    slug="cooper-basin",
-    directory="cooper_basin",
-    title="Cooper Basin — upstream gas operation",
+
+HALCYON_BASIN = Example(
+    slug="halcyon-basin",
+    directory="halcyon_basin",
+    title="Halcyon Basin — upstream gas operation",
     summary="17 entity types · wells, pipelines, compressors · deferment + scheduling demo",
     include=(
         "README.md",
@@ -60,6 +64,9 @@ COOPER_BASIN = Example(
     ),
     seed_script="seed_demo.py",
     docs=("README.md",),
+    # Renamed in 0.4.1 when the demo became fully fictional; remove once the
+    # hosted demo and docs use the new slug.
+    aliases=("cooper-basin",),
 )
 
 ENERGY_DISTRIBUTOR = Example(
@@ -100,14 +107,18 @@ AIRCRAFT_FLEET = Example(
     docs=("README.md",),
 )
 
-EXAMPLES: tuple[Example, ...] = (COOPER_BASIN, ENERGY_DISTRIBUTOR, AIRCRAFT_FLEET)
+EXAMPLES: tuple[Example, ...] = (HALCYON_BASIN, ENERGY_DISTRIBUTOR, AIRCRAFT_FLEET)
 
 
 def by_slug(slug: str) -> Example | None:
     """The example named `slug`, or None. Accepts the snake_case directory
-    name too."""
+    name and any former slug too."""
     normalized = slug.strip().replace("_", "-").lower()
     for example in EXAMPLES:
-        if normalized == example.slug or normalized == example.directory.replace("_", "-"):
+        if (
+            normalized == example.slug
+            or normalized == example.directory.replace("_", "-")
+            or normalized in example.aliases
+        ):
             return example
     return None

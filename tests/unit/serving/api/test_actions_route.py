@@ -90,7 +90,7 @@ def project_dir(tmp_path: Path) -> Path:
 
     con = sqlite3.connect(str(tmp_path / "src.db"))
     con.execute("CREATE TABLE wells (id TEXT, name TEXT)")
-    con.execute("INSERT INTO wells VALUES ('moomba-12', 'Moomba 12')")
+    con.execute("INSERT INTO wells VALUES ('arlen-12', 'Arlen 12')")
     con.commit()
     con.close()
 
@@ -110,26 +110,26 @@ def client(project_dir: Path):
 
 def test_perform_action_dispatches_component(client, registered) -> None:
     resp = client.post(
-        "/v1/entities/Well/well:moomba-12/actions/raise_work_order",
+        "/v1/entities/Well/well:arlen-12/actions/raise_work_order",
         json={"params": {"priority": "high"}},
     )
     assert resp.status_code == 200
     body = resp.json()
     assert body["ok"] is True
-    assert body["subject_id"] == "well:moomba-12"
+    assert body["subject_id"] == "well:arlen-12"
     assert body["action"] == "raise_work_order"
     assert body["status"] == "completed"
     assert body["run_id"]
 
 
 def test_missing_required_param_is_400(client, registered) -> None:
-    resp = client.post("/v1/entities/Well/well:moomba-12/actions/raise_work_order", json={})
+    resp = client.post("/v1/entities/Well/well:arlen-12/actions/raise_work_order", json={})
     assert resp.status_code == 400
     assert resp.json()["detail"]["error"] == "ActionParameterError"
 
 
 def test_unknown_action_is_404(client) -> None:
-    resp = client.post("/v1/entities/Well/well:moomba-12/actions/no_such_action", json={})
+    resp = client.post("/v1/entities/Well/well:arlen-12/actions/no_such_action", json={})
     assert resp.status_code == 404
     assert resp.json()["detail"]["error"] == "FieldNotFound"
 
@@ -138,12 +138,12 @@ def test_canonical_route_dispatches_with_subject(client, registered) -> None:
     # New name-addressed route: the subject travels in the body, not the URL.
     resp = client.post(
         "/v1/actions/raise_work_order",
-        json={"subject": "well:moomba-12", "params": {"priority": "high"}},
+        json={"subject": "well:arlen-12", "params": {"priority": "high"}},
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["ok"] is True
-    assert body["subject_id"] == "well:moomba-12"
+    assert body["subject_id"] == "well:arlen-12"
     assert body["action"] == "raise_work_order"
     assert body["status"] == "completed"
 
@@ -152,7 +152,7 @@ def test_project_declared_component_dispatches_without_manual_register(tmp_path:
     """A project that declares its component in henosis.yaml (`components:`)
     dispatches through the route with NO in-test `register_component` — the
     serving app registers it at startup. This is the non-installed-example
-    path the Cooper Basin work-order demo relies on so Approve works live."""
+    path the Halcyon Basin work-order demo relies on so Approve works live."""
     import sqlite3
     import sys
 
@@ -207,7 +207,7 @@ def test_project_declared_component_dispatches_without_manual_register(tmp_path:
     (tmp_path / "henosis.yaml").write_text(yaml.safe_dump(project.model_dump(mode="json")))
     con = sqlite3.connect(str(tmp_path / "src.db"))
     con.execute("CREATE TABLE wells (id TEXT, name TEXT)")
-    con.execute("INSERT INTO wells VALUES ('moomba-12', 'Moomba 12')")
+    con.execute("INSERT INTO wells VALUES ('arlen-12', 'Arlen 12')")
     con.commit()
     con.close()
     compile_project(project, {"Well": well_et}, store.default_ontology_path(tmp_path))
@@ -215,7 +215,7 @@ def test_project_declared_component_dispatches_without_manual_register(tmp_path:
     try:
         with TestClient(create_app(tmp_path)) as c:
             resp = c.post(
-                "/v1/entities/Well/well:moomba-12/actions/raise_work_order",
+                "/v1/entities/Well/well:arlen-12/actions/raise_work_order",
                 json={"params": {"priority": "high"}},
             )
         assert resp.status_code == 200, resp.text

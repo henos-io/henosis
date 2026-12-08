@@ -8,7 +8,7 @@
         "serve",
         "--stdio",
         "--project",
-        "examples/cooper_basin"
+        "examples/halcyon_basin"
       ]
     },
     "henosis-canvas": {

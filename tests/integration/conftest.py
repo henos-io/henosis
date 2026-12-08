@@ -18,7 +18,7 @@ SEED_TIMEOUT_SECONDS = 600
 def demo_dir(tmp_path: Path) -> Path:
     """A small, self-contained henosis project with a fixed sqlite dataset —
     the dedicated fixture for milestone integration tests, so they assert
-    against stable known values instead of the mutable cooper_basin example.
+    against stable known values instead of the mutable halcyon_basin example.
     Compiled and ready to open with HenosisEngine / serve. See _demo_project.py.
     """
     project_dir = tmp_path / "demo"
@@ -34,15 +34,15 @@ def demo_dir(tmp_path: Path) -> Path:
 
 
 @pytest.fixture(scope="session")
-def _cooper_basin_master(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Copies examples/cooper_basin and runs seed_demo.py there ONCE per
+def _halcyon_basin_master(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Copies examples/halcyon_basin and runs seed_demo.py there ONCE per
     session, so the suite never depends on or mutates the checked-in example
     tree (data/ is gitignored and regenerated here). Seeding takes ~25s —
-    `cooper_basin_dir` hands each test a copy rather than re-running it.
+    `halcyon_basin_dir` hands each test a copy rather than re-running it.
     """
-    master = tmp_path_factory.mktemp("cooper_basin_seed") / "cooper_basin"
+    master = tmp_path_factory.mktemp("halcyon_basin_seed") / "halcyon_basin"
     shutil.copytree(
-        EXAMPLES_DIR / "cooper_basin",
+        EXAMPLES_DIR / "halcyon_basin",
         master,
         ignore=shutil.ignore_patterns("data", "__pycache__"),
     )
@@ -58,10 +58,10 @@ def _cooper_basin_master(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture
-def cooper_basin_dir(tmp_path: Path, _cooper_basin_master: Path) -> Path:
+def halcyon_basin_dir(tmp_path: Path, _halcyon_basin_master: Path) -> Path:
     """A per-test copy of the seeded example. Tests compile into the project
     (and actions write component stores), so each gets its own tree.
     """
-    dest = tmp_path / "cooper_basin"
-    shutil.copytree(_cooper_basin_master, dest)
+    dest = tmp_path / "halcyon_basin"
+    shutil.copytree(_halcyon_basin_master, dest)
     return dest

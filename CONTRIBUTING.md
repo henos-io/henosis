@@ -19,7 +19,7 @@ You need [uv](https://docs.astral.sh/uv/) and Python 3.11+.
 git clone https://github.com/henos-io/henosis.git
 cd henosis
 uv sync
-uv run henosis canvas --example cooper-basin   # check it runs
+uv run henosis canvas --example halcyon-basin   # check it runs
 ```
 
 ## Before you open a pull request

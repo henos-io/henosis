@@ -25,7 +25,7 @@ Run the engine CLI the same way throughout: `uvx henosis-engine@0.4.0 <command>`
    - **Present:** run `uvx henosis-engine@0.4.0 validate`, then `compile` and `sync` if
      `.henosis/` is missing or stale.
    - **Absent:** run `uvx henosis-engine@0.4.0 init --list`, let the user pick an example
-     (`cooper-basin` is the default walkthrough), and scaffold it into the current folder
+     (`halcyon-basin` is the default walkthrough), and scaffold it into the current folder
      with `uvx henosis-engine@0.4.0 init <example> . --force` only if the folder is empty
      or the user agrees; otherwise scaffold into a new subfolder and tell the user to
      reopen Claude Code there.

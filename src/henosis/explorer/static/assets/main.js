@@ -373,7 +373,7 @@ const isoDaysAgo = (days) =>
 // dropdown) | checkbox. def seeds the initial value; ph is a placeholder.
 const FIELDS = {
   type: { label: "Entity type", kind: "type" },
-  id: { label: "Entity ID", kind: "text", mono: true, ph: "well:moomba-12" },
+  id: { label: "Entity ID", kind: "text", mono: true, ph: "well:arlen-12" },
   fields: { label: "Fields (comma-sep)", kind: "text", mono: true, ph: "identity.*,state.*" },
   at: { label: "As-of time (ISO, opt)", kind: "text", mono: true, ph: isoDaysAgo(30) },
   limit: { label: "Limit", kind: "number", def: "50" },
@@ -394,7 +394,7 @@ const FIELDS = {
   to: { label: "To (ISO time)", kind: "text", mono: true, def: isoDaysAgo(0) },
   resolution: { label: "Resolution (opt)", kind: "text", ph: "1h" },
   aggregation: { label: "Aggregation", kind: "text", def: "mean", ph: "mean · min · max · sum" },
-  q: { label: "Search text", kind: "text", ph: "moomba" },
+  q: { label: "Search text", kind: "text", ph: "arlen" },
   types: { label: "Types (comma-sep, opt)", kind: "text", ph: "Well,Field" },
   typeFilter: { label: "Type filter (opt)", kind: "text", ph: "Well" },
   ids: { label: "IDs (comma-sep, opt)", kind: "text", mono: true, ph: "well:m-12,well:m-19" },
@@ -404,7 +404,7 @@ const FIELDS = {
   descending: { label: "Descending", kind: "checkbox" },
   subjectType: { label: "Subject type (opt)", kind: "text", ph: "Well" },
   action: { label: "Action name", kind: "text", mono: true, ph: "raise_work_order" },
-  subject: { label: "Subject ID (opt)", kind: "text", mono: true, ph: "well:moomba-12" },
+  subject: { label: "Subject ID (opt)", kind: "text", mono: true, ph: "well:arlen-12" },
   params: { label: "Params (JSON, opt)", kind: "textarea", mono: true, ph: '{"priority":"high"}' },
 };
 

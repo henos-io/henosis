@@ -3,7 +3,7 @@ name: Basin
 extends: Location
 description: A sedimentary basin containing petroleum resources.
 identity:
-  code: { type: string, required: true, unique: true, description: "Short unique basin code (e.g. COOPER)." }
+  code: { type: string, required: true, unique: true, description: "Short unique basin code (e.g. HALCYON)." }
   name: { type: string, required: true, description: "Full basin name." }
   basin_type:
     type: enum

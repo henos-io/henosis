@@ -6,7 +6,7 @@ description: >
   asset, assigned to a crew, with planned start and finish dates.
 identity:
   activity_id: { type: string, required: true, unique: true, description: "Unique identifier for this scheduled activity (one line of the plan)." }
-  name: { type: string, description: "Short scannable activity title carried from the work order (e.g. 'Remediate corrosion — Moomba 012')." }
+  name: { type: string, description: "Short scannable activity title carried from the work order (e.g. 'Remediate corrosion — Arlen 012')." }
   description: { type: string, description: "Full finding/scope detail for the activity, carried from the work order." }
   planned_start: { type: datetime, required: true, description: "Planned start datetime after resource levelling (CPM early start)." }
   planned_finish: { type: datetime, required: true, description: "Planned finish datetime." }

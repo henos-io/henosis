@@ -1,6 +1,6 @@
 """End-to-end proof that HenosisEngine works over a compiled ontology, using
 the dedicated self-contained `demo` fixture (fixed sqlite data) rather than the
-mutable cooper_basin example — so these assertions stay stable as the example
+mutable halcyon_basin example — so these assertions stay stable as the example
 evolves. See tests/integration/_demo_project.py for the fixture's fixed data.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from _demo_project import MOOMBA_WELL_NAMES, TYPE_NAMES, WELL_TOTAL
+from _demo_project import ARLEN_WELL_NAMES, TYPE_NAMES, WELL_TOTAL
 
 from henosis.engine.engine import HenosisEngine
 from henosis.engine.types import TypeNotFound
@@ -22,11 +22,11 @@ def engine(demo_dir: Path):
 
 
 def test_get_entity_maps_identity_and_expr_transforms(engine: HenosisEngine) -> None:
-    # _demo_project: well:1 = {name: "Moomba 12", uwi: "AU-MB012",
+    # _demo_project: well:1 = {name: "Arlen 12", uwi: "DEMO-AR012",
     # total_depth_ft: 8202.1, status_code: PRODN}
     e = engine.get_entity("Well", "well:1")
-    assert e.identity["name"] == "Moomba 12"
-    assert e.identity["uwi"] == "AU-MB012"
+    assert e.identity["name"] == "Arlen 12"
+    assert e.identity["uwi"] == "DEMO-AR012"
     # total_depth_m expr: total_depth_ft * 0.3048
     assert e.identity["total_depth_m"] == pytest.approx(8202.1 * 0.3048)
     # current_status expr: CASE status_code ... 'PRODN' -> 'production'
@@ -66,11 +66,11 @@ def test_get_relationships_field_resolves_real_row(engine: HenosisEngine) -> Non
     result = engine.get_relationships("well:1", relationship="field")
     assert len(result.items) == 1
     assert result.items[0].target.id == "field:1"
-    assert result.items[0].target.identity["name"] == "Moomba Field"
+    assert result.items[0].target.identity["name"] == "Arlen Field"
 
 
 def test_get_relationships_inbound_resolves_from_graph(engine: HenosisEngine) -> None:
     # inbound is graph-backed (demo_dir syncs the edge index): the wells whose
-    # `field` relationship points at field:1 are exactly the two Moomba wells.
+    # `field` relationship points at field:1 are exactly the two Arlen wells.
     result = engine.get_relationships("field:1", direction="inbound")
-    assert {item.target.identity["name"] for item in result.items} == MOOMBA_WELL_NAMES
+    assert {item.target.identity["name"] for item in result.items} == ARLEN_WELL_NAMES

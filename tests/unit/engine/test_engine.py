@@ -41,7 +41,7 @@ def _write_observation_parquet(
     rows: list[tuple[datetime, Any]],
     value_sql_type: str = "DOUBLE",
 ) -> None:
-    """Mirrors examples/cooper_basin/seed_demo.py's write-side layout:
+    """Mirrors examples/halcyon_basin/seed_demo.py's write-side layout:
     <obs_dir>/<escaped entity_id>/<property>.parquet, columns (t, v)."""
     entity_dir = obs_dir / entity_id.replace(":", "_")
     entity_dir.mkdir(parents=True, exist_ok=True)
@@ -294,7 +294,7 @@ def project_dir(tmp_path: Path) -> Path:
     db_path = tmp_path / "test_data.db"
     con = sqlite3.connect(str(db_path))
     con.execute("CREATE TABLE fields (id INTEGER, name TEXT)")
-    con.execute("INSERT INTO fields VALUES (1, 'Moomba')")
+    con.execute("INSERT INTO fields VALUES (1, 'Arlen')")
     con.execute(
         "CREATE TABLE wells (id INTEGER, name TEXT, status TEXT, field_id INTEGER, "
         "valid_from TIMESTAMP, valid_to TIMESTAMP)"
@@ -570,7 +570,7 @@ def test_get_relationships_simple_fk(engine: HenosisEngine) -> None:
     assert len(result.items) == 1
     assert result.items[0].relationship == "field"
     assert result.items[0].target.id == "field:1"
-    assert result.items[0].target.identity == {"name": "Moomba"}
+    assert result.items[0].target.identity == {"name": "Arlen"}
 
 
 def test_get_relationships_null_fk_returns_empty(engine: HenosisEngine) -> None:
@@ -684,7 +684,7 @@ def test_get_relationships_filters_post_fetch(engine: HenosisEngine) -> None:
     result_match = engine.get_relationships(
         "well:1",
         relationship="field",
-        filters=EntityFilters(properties={"identity.name": "Moomba"}),
+        filters=EntityFilters(properties={"identity.name": "Arlen"}),
     )
     assert len(result_match.items) == 1
 
@@ -941,8 +941,8 @@ def test_search_entities_by_name(engine: HenosisEngine) -> None:
 
 
 def test_search_entities_is_case_insensitive_across_types(engine: HenosisEngine) -> None:
-    # lowercase query matches Field 'Moomba' (name), no type filter.
-    result = engine.search_entities("moomba")
+    # lowercase query matches Field 'Arlen' (name), no type filter.
+    result = engine.search_entities("arlen")
     assert "field:1" in {i.id for i in result.items}
 
 

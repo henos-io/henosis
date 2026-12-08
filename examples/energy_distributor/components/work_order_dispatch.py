@@ -19,7 +19,7 @@ EntityType.
 henosis stores nothing itself (Principle I): the component is the prototype's
 source of record. In production this same action would route to a real EAM/CMMS
 via the REST connector — the handler changes, the ontology and the
-Approve→dispatch flow do not. Mirrors cooper_basin's work_order_dispatch.
+Approve→dispatch flow do not. Mirrors halcyon_basin's work_order_dispatch.
 
 The store ACCUMULATES: each raise reads the existing orders, replaces any prior
 order for the same subject (so re-approving is idempotent), and rewrites the

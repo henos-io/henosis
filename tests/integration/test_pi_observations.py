@@ -60,7 +60,7 @@ def _write_pi_project(project_dir: Path, base_url: str) -> None:
                 "unit": "m3/d",
                 "data_source": {
                     "connection": "pi",
-                    "tag_template": "MOOMBA.WELL_{entity_id}.GAS_RATE",
+                    "tag_template": "ARLEN.WELL_{entity_id}.GAS_RATE",
                 },
             }
         },

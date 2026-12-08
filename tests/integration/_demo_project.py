@@ -1,6 +1,6 @@
 """A small, self-contained henosis project with a fixed sqlite dataset, for
 integration tests that need stable, known values rather than the evolving
-`examples/cooper_basin` demo (whose synthetic seed data legitimately changes).
+`examples/halcyon_basin` demo (whose synthetic seed data legitimately changes).
 
 Three relational EntityTypes — Operator, Field, Well — exercise: list_types,
 get_type (relationships + expr-mapped identity), get_entity (expr transforms),
@@ -9,11 +9,11 @@ relationships, and the "wells in a field, with status" workflow.
 
 Fixed data (never regenerated randomly):
 
-    operators : operator:1  Santos
-    fields    : field:1  Moomba Field   · field:2  Big Lake Field
-    wells     : well:1  Moomba 12   (field:1, PRODN)
-                well:2  Moomba 15   (field:1, PRODN)
-                well:3  Big Lake 1  (field:2, SUSP)
+    operators : operator:1  Example Gas Co
+    fields    : field:1  Arlen Field   · field:2  Glass Lake Field
+    wells     : well:1  Arlen 12   (field:1, PRODN)
+                well:2  Arlen 15   (field:1, PRODN)
+                well:3  Glass Lake 1  (field:2, SUSP)
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from henosis.ontology.validator import validate_documents
 
 TYPE_NAMES = {"Operator", "Field", "Well"}
 WELL_TOTAL = 3
-MOOMBA_WELL_NAMES = {"Moomba 12", "Moomba 15"}
+ARLEN_WELL_NAMES = {"Arlen 12", "Arlen 15"}
 
 _PROJECT = {
     "type": "Project",
@@ -139,17 +139,17 @@ def _build_sqlite(db_path: Path) -> None:
             );
             """
         )
-        con.execute("INSERT INTO operators VALUES (1, 'Santos')")
+        con.execute("INSERT INTO operators VALUES (1, 'Example Gas Co')")
         con.executemany(
             "INSERT INTO fields VALUES (?, ?, ?)",
-            [(1, "Moomba Field", 1), (2, "Big Lake Field", 1)],
+            [(1, "Arlen Field", 1), (2, "Glass Lake Field", 1)],
         )
         con.executemany(
             "INSERT INTO wells VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
-                (1, "Moomba 12", "AU-MB012", 8202.1, "PRODN", 1, 1),
-                (2, "Moomba 15", "AU-MB015", 7500.0, "PRODN", 1, 1),
-                (3, "Big Lake 1", "AU-BL001", 3000.0, "SUSP", 2, 1),
+                (1, "Arlen 12", "DEMO-AR012", 8202.1, "PRODN", 1, 1),
+                (2, "Arlen 15", "DEMO-AR015", 7500.0, "PRODN", 1, 1),
+                (3, "Glass Lake 1", "DEMO-GL001", 3000.0, "SUSP", 2, 1),
             ],
         )
         con.commit()

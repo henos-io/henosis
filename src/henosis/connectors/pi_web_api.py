@@ -6,7 +6,7 @@ values and registers them as a session DuckDB view, so observations flow
 through `planner.py`'s ordinary SQL builders.
 
 Tag resolution: an observation binding carries a `tag_template` for flat PI
-point naming, e.g. `MOOMBA.WELL_{entity_id}.GAS_RATE`, where `{entity_id}` is
+point naming, e.g. `ARLEN.WELL_{entity_id}.GAS_RATE`, where `{entity_id}` is
 substituted with the prefix-stripped, upper-cased raw id. PI Web API addresses
 every resource by an opaque `WebId`, so tag-to-WebId lookups are cached.
 

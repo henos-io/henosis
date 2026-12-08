@@ -58,8 +58,8 @@ def test_listeners_get_each_reading_until_unsubscribed() -> None:
 @pytest.mark.parametrize(
     ("template", "topic", "group", "value"),
     [
-        ("fleet/{raw_id}/{property}", "fleet/VH-FVB/position", "raw_id", "VH-FVB"),
-        ("ids/{entity_id}/pos", "ids/aircraft:VH-FVB/pos", "entity_id", "aircraft:VH-FVB"),
+        ("fleet/{raw_id}/{property}", "fleet/Q-FVB/position", "raw_id", "Q-FVB"),
+        ("ids/{entity_id}/pos", "ids/aircraft:Q-FVB/pos", "entity_id", "aircraft:Q-FVB"),
     ],
 )
 def test_topic_pattern_captures_the_id(template, topic, group, value) -> None:
