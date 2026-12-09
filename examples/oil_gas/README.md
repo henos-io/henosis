@@ -43,9 +43,9 @@ outputs below are from an actual run.
 **"Which gathering segments are running over capacity?"**
 
 ```python
-select("entity.type == 'Pipeline'",
-       project={"ratio": "derived(entity, 'constraint_ratio')"},
-       order_by="ratio", descending=True, limit=5)
+find("entity.type == 'Pipeline'",
+     project={"ratio": "derived(entity, 'constraint_ratio')"},
+     order_by="ratio", descending=True, limit=5)
 ```
 
 > `Corvel to Arlen Trunkline` 1.10 · `Corvel 35 Flowline` 1.06 ·
@@ -71,9 +71,9 @@ upstream of the bottleneck" without knowing the topology in advance.
 **"Which wells are deferring the most gas?"**
 
 ```python
-select("entity.type == 'Well' && has_obs(entity, 'deferred_gas')",
-       project={"deferred": "latest(entity, 'deferred_gas')"},
-       order_by="deferred", descending=True, limit=5)
+find("entity.type == 'Well' && has_obs(entity, 'deferred_gas')",
+     project={"deferred": "latest(entity, 'deferred_gas')"},
+     order_by="deferred", descending=True, limit=5)
 ```
 
 > `Arlen 012` 273,389 m³/d · `Corvel 022` 106,285 · `Corvel 018` 47,251

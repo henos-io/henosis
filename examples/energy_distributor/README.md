@@ -37,9 +37,9 @@ the outputs below are from an actual run.
 **"Which feeders are thermally constrained?"**
 
 ```python
-select("entity.type == 'Feeder'",
-       project={"util": "derived(entity, 'utilisation_ratio')"},
-       order_by="util", descending=True, limit=5)
+find("entity.type == 'Feeder'",
+     project={"util": "derived(entity, 'utilisation_ratio')"},
+     order_by="util", descending=True, limit=5)
 ```
 
 > `BA18 Feeder 2` 1.08 · `HI17 Feeder 2` 1.05 · `ME01 Feeder 3` 1.02 …
@@ -47,9 +47,9 @@ select("entity.type == 'Feeder'",
 **"Which are running out of voltage headroom for solar?"**
 
 ```python
-select("entity.type == 'Feeder'",
-       project={"hr": "derived(entity, 'voltage_headroom')"},
-       order_by="hr", limit=5)
+find("entity.type == 'Feeder'",
+     project={"hr": "derived(entity, 'voltage_headroom')"},
+     order_by="hr", limit=5)
 ```
 
 > `ME11 Feeder 1` −0.0136 · `ME12 Feeder 2` −0.0130 · `HI15 Feeder 2` −0.0122

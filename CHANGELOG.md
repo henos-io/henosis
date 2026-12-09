@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **A smaller, more forgiving MCP surface for agents**: 9 tools instead of 19. `find`
+  replaces `select`, `get_entity`, `list_entities`, `count_entities` and `search_entities`;
+  `observations` replaces `get_observations` and `get_latest_observation` and reads many
+  entities at once; `traverse` takes `outage=true` for what `impact` did; `actions` lists
+  actions and action requests; `perform_action` is the only tool that writes. The REST API
+  and Canvas are unchanged.
+- **Names work as ids** in every MCP tool and in `near`/`within`/`distance_km`
+  ("Arlen 012", "Corvel to Arlen Trunkline", "WO-2002"); a name that matches several
+  entities returns the candidates.
+- **Shorter expressions**: `entity.name` without the section, `entity.<relationship>` for
+  `related(...)`, and `latest()` returns null when there is no data, so it no longer needs a
+  `has_obs` guard.
+- **Compact results**: `find` returns id, type, name and the columns asked for, instead of
+  every field of every entity; `get_type` drops empty keys; `list_types` carries each type's
+  field, enum, observation and relationship names.
+- **Fixed**: `aggregate` grouped by a relationship (`related(entity,'well')`) failed; it now
+  groups by each related entity and names the groups.
+
 ## 0.4.1
 
 - **The oil and gas example is now fully fictional**: `cooper-basin` becomes `oil-gas`
