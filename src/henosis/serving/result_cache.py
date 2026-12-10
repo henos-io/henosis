@@ -81,7 +81,7 @@ class ResultCache:
                 return MISS, False
             self._items.move_to_end(key)
             self.hits += 1
-            return item[2], item[0] < time.monotonic()
+            return item[2], item[0] <= time.monotonic()
 
     def put(self, key: bytes, value: Any) -> None:
         try:
