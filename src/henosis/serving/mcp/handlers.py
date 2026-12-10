@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import base64
 import dataclasses
+import logging
 import os
 import time
 from collections.abc import Callable
@@ -26,6 +27,14 @@ from typing import Any
 from henosis.engine.engine import HenosisEngine
 from henosis.engine.types import EntityFilters, HenosisError
 from henosis.serving.mcp import formats, instrumentation
+
+logger = logging.getLogger(__name__)
+
+
+def _internal_error(e: Exception) -> dict[str, Any]:
+    """An unexpected failure: logged with its traceback, reported with its type."""
+    logger.exception("unexpected error in a henosis tool call")
+    return {"error": "InternalError", "message": f"{type(e).__name__}: {e}"}
 
 
 def _safe(
@@ -40,7 +49,7 @@ def _safe(
         except (HenosisError, NotImplementedError, ValueError) as e:
             return {"error": type(e).__name__, "message": str(e)}
         except Exception as e:
-            return {"error": "InternalError", "message": str(e)}
+            return _internal_error(e)
 
     instrumentation.begin()
     start = time.perf_counter()
@@ -51,7 +60,7 @@ def _safe(
         result = {"error": type(e).__name__, "message": str(e)}
         is_error = True
     except Exception as e:
-        result = {"error": "InternalError", "message": str(e)}
+        result = _internal_error(e)
         is_error = True
     total_ms = (time.perf_counter() - start) * 1000.0
     instrumentation.record(
