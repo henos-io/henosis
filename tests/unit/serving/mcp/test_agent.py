@@ -42,3 +42,9 @@ def test_find_compact_rows_and_counts(engine: HenosisEngine) -> None:
 def test_bad_window_is_a_structured_error(engine: HenosisEngine) -> None:
     out = agent.observations(engine, ["Well A"], "tubing_pressure", mode="series", window="soon")
     assert out["error"] == "SelectionError"
+
+
+def test_find_names_resolve_within_the_given_types(engine: HenosisEngine) -> None:
+    # "Well A" exists only as a Well; asking for it among Fields finds nothing.
+    assert agent.find(engine, names=["Well A"], types=["Well"])["items"][0]["id"] == "well:1"
+    assert agent.find(engine, names=["Well A"], types=["Field"])["error"] == "EntityNotFound"

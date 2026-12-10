@@ -2,7 +2,7 @@
   "mcpServers": {
     "henosis": {
       "command": "uvx",
-      "args": ["henosis-engine@0.4.1", "serve", "--stdio", "-p", "${CLAUDE_PROJECT_DIR}"]
+      "args": ["henosis-engine@0.5.0", "serve", "--stdio", "-p", "${CLAUDE_PROJECT_DIR}"]
     }
   }
 }

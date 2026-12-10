@@ -1,6 +1,6 @@
 [project]
 name = "henosis-engine"
-version = "0.4.1"
+version = "0.5.0"
 dynamic = ["readme"]
 description = "An open-source context engine for physical assets."
 license = "Apache-2.0"
@@ -38,7 +38,7 @@ requires-python = ">=3.11"
 dependencies = [
     "pydantic>=2.7",
     "pyyaml>=6.0",
-    "duckdb>=1.0",
+    "duckdb>=1.0,<2",
     "typer>=0.12",
     "pytz",
     "mcp>=2",
