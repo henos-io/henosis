@@ -49,12 +49,12 @@ a list of listeners.
 ## 3. Get the data
 
 - Follow the henosis server's own guidance: discover with `list_types`/`get_type`,
-  use one `select` with `project`/`order_by` instead of per-entity loops,
-  `aggregate` for roll-ups, and `traverse` for networks.
+  use one `find` with `project`/`order_by` instead of per-entity loops (names work
+  as ids), `aggregate` for roll-ups, `traverse` for networks and `observations`
+  for time series (one call for many entities).
 - **Coordinates are not in the default projection.** Ask for them with
-  `fields: ["spatial.*"]` (or `["*"]`) on `get_entity`, `list_entities` or
-  `get_relationships`. `spatial.geometry` is a GeoJSON *string*; parse it with
-  `henosis.geometry`.
+  `fields: ["spatial.*"]` (or `["*"]`) on `find`. `spatial.geometry` is a GeoJSON
+  *string*; parse it with `henosis.geometry`.
 - Defects and other local-frame entities carry coordinates in the parent model's
   space, e.g. `[0.05, -2.40, 0.05]` metres from the wellhead origin.
 - **Find the data window before charting.** Readings may end well before today.
@@ -154,7 +154,7 @@ timestamp in the footer.
 Make a page live only when the user asks for it to update or to be revisited:
 
 - Declare the capability on publish:
-  `capabilities: {mcp: {servers: [{server: "host:henosis", tools: ["select", "traverse", "get_observations", …]}]}}`.
+  `capabilities: {mcp: {servers: [{server: "host:henosis", tools: ["find", "traverse", "observations", …]}]}}`.
   List only the tools the page calls.
 - Call `henosis.live("host:henosis", tool, input, render, {every: 300000, onError})`
   per section. Pass the same arguments as the snapshot queries. The payload is the

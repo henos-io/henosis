@@ -58,7 +58,7 @@ aggregate("entity.type == 'Aircraft'", group_by="derived(entity,'availability')"
 **"Why is Q-FVB grounded?"**
 
 ```python
-get_entity("Aircraft", "aircraft:Q-FVB", fields=["state.availability_reason"])
+find(names=["aircraft:Q-FVB"], fields=["availability_reason"])
 ```
 
 > Hydraulic power → Hydraulic pump 2 (SN70016) unserviceable → defect
@@ -101,9 +101,9 @@ Waiting for parts loses more hours than repair work, from less than half as many
 **"Which aircraft cost the most to maintain?"**
 
 ```python
-select("entity.type == 'Aircraft'",
-       project={"cpfh": "derived(entity, 'cost_per_flight_hour')"},
-       order_by="cpfh", descending=True, limit=3)
+find("entity.type == 'Aircraft'",
+     project={"cpfh": "derived(entity, 'cost_per_flight_hour')"},
+     order_by="cpfh", descending=True, limit=3)
 ```
 
 > Q-SWX 332 · Q-FNW 205 · Q-SWK 200 (AUD per flight hour, last 90 days)
@@ -111,8 +111,8 @@ select("entity.type == 'Aircraft'",
 **"What is due for overhaul?"**
 
 ```python
-select("entity.type == 'Component'", project={"used": "derived(entity, 'life_used')"},
-       order_by="used", descending=True, limit=3)
+find("entity.type == 'Component'", project={"used": "derived(entity, 'life_used')"},
+     order_by="used", descending=True, limit=3)
 ```
 
 > Engine 2 on Q-FVE 96% · Propeller 1 on Q-FNQ 85% · Main gear R on Q-FNQ 85%
@@ -137,9 +137,9 @@ industry measure (Q-FNU lowest at 98.4%).
 **"Which engines are deteriorating?"**
 
 ```python
-select("entity.type == 'Component' && has_obs(entity, 'itt_deviation')",
-       project={"itt": "latest(entity, 'itt_deviation')"},
-       order_by="itt", descending=True, limit=3)
+find("entity.type == 'Component' && has_obs(entity, 'itt_deviation')",
+     project={"itt": "latest(entity, 'itt_deviation')"},
+     order_by="itt", descending=True, limit=3)
 ```
 
 > Engine 2 on Q-FVE 23.1 °C · Engine 1 on Q-SWX 16.9 °C · ...
@@ -232,11 +232,11 @@ A flight that departed while its aircraft was out of service is `cancelled`.
 Each aircraft adds up its own:
 
 ```python
-select("entity.type == 'Aircraft' && derived(entity, 'flights_at_risk') > 0",
-       project={"flights": "derived(entity, 'flights_at_risk')",
-                "passengers": "derived(entity, 'passengers_at_risk')",
-                "connecting": "derived(entity, 'connections_at_risk')"},
-       order_by="passengers", descending=True, limit=4)
+find("entity.type == 'Aircraft' && derived(entity, 'flights_at_risk') > 0",
+     project={"flights": "derived(entity, 'flights_at_risk')",
+              "passengers": "derived(entity, 'passengers_at_risk')",
+              "connecting": "derived(entity, 'connections_at_risk')"},
+     order_by="passengers", descending=True, limit=4)
 ```
 
 > Q-FNW 31 flights, 1,140 passengers (132 connecting) · Q-KJC 9, 1,128 (124) ·
@@ -265,7 +265,7 @@ It is declared `approval: required`, so nothing changes yet. The request waits
 on the Canvas's Approvals page and on Q-FVB's page, marked as asked for by an
 agent. Approving it runs the update (18 flights move to Q-FVO) and records who
 approved it in `.henosis/action_log.jsonl`. An agent can check on it with
-`list_action_requests`, but has no way to approve it.
+`actions(view="requests")`, but has no way to approve it.
 
 **Cover the crew.** `replace_crew` rosters someone else, usually from standby,
 onto the flights an unavailable crew member is rostered on while they're away:

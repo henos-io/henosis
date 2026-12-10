@@ -237,6 +237,10 @@ class FieldNotFound(HenosisError):
     pass
 
 
+class AmbiguousReference(HenosisError):
+    """A name matched more than one entity; the message lists the candidates."""
+
+
 class FieldNotSupported(HenosisError):
     """The field is real (declared on the EntityType) but there is no
     mechanism to resolve it — e.g. derived state, relationships/

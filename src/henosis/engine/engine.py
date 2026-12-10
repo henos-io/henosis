@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, cast
 
 import duckdb
 
@@ -33,6 +33,7 @@ from henosis.engine.types import (
     ActionParameterError,
     ActionParameterInfo,
     ActionResult,
+    AmbiguousReference,
     ConnectionNotFound,
     ConnectionSummary,
     ConnectionTestResult,
@@ -386,6 +387,20 @@ _FORM_B_TTL_S = 2.0
 
 
 _FAILED = object()  # a derived input that raised for one entity: its value is None
+
+
+_LEADING_ZEROS = re.compile(r"\b0+(\d)")
+
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"\s+", " ", _LEADING_ZEROS.sub(r"\1", value.strip().lower()))
+
+
+def _exact(entity: Entity, want: str) -> bool:
+    return (
+        any(isinstance(v, str) and _norm_name(v) == want for v in entity.identity.values())
+        or _norm_name(entity.id) == want
+    )
 
 
 class HenosisEngine:
@@ -762,6 +777,52 @@ class HenosisEngine:
 
         items = items[:limit]
         return EntityList(items=items, total=len(items), limit=limit, offset=0)
+
+    def resolve_ref(self, ref: str, type: str | None = None) -> str:
+        """An entity id from an id or a name/code ("Arlen 012", "WO-2002").
+        Names match exactly, ignoring case and leading zeros in numbers; a name
+        matching several entities raises AmbiguousReference listing them."""
+        con = self._session.con
+        if ":" in ref and store.resolve_entity_type_by_id_prefix(con, ref) is not None:
+            return ref
+        types = [type] if type else None
+        want = _norm_name(ref)
+        candidates = list(self.search_entities(ref, types=types, limit=50).items)
+        if not any(_exact(e, want) for e in candidates):
+            words = re.findall(r"[A-Za-z]{3,}", ref)
+            if words:
+                more = self.search_entities(max(words, key=len), types=types, limit=5000)
+                candidates += more.items
+        exact = list({e.id: e for e in candidates if _exact(e, want)}.values())
+        if len(exact) == 1:
+            return exact[0].id
+        if exact:
+            listed = ", ".join(f"{e.id} ({e.type})" for e in exact[:8])
+            raise AmbiguousReference(f"{ref!r} matches several entities: {listed}")
+        near = ", ".join(
+            f"{e.identity.get('name') or e.id} ({e.id})"
+            for e in list({e.id: e for e in candidates}.values())[:5]
+        )
+        hint = f" — did you mean: {near}" if near else ""
+        raise EntityNotFound(f"no entity named {ref!r}{hint}")
+
+    def cel_names(self) -> tuple[dict[str, str | None], set[str]]:
+        """Field name -> section ('identity'/'state', None when it differs by type),
+        and every relationship name. Lets expressions say entity.name or entity.field."""
+        cached = getattr(self, "_cel_names_cache", None)
+        if cached is not None:
+            return cast(tuple[dict[str, str | None], set[str]], cached)
+        con = self._session.con
+        sections: dict[str, str | None] = {}
+        rels: set[str] = set()
+        for t in store.list_entity_types(con):
+            for p in store.list_properties(con, t.name):
+                if p.section in ("identity", "state"):
+                    prev = sections.get(p.name, p.section)
+                    sections[p.name] = p.section if prev == p.section else None
+            rels.update(r.name for r in store.list_relationship_types(con, t.name))
+        self._cel_names_cache = (sections, rels)
+        return sections, rels
 
     def select(
         self,

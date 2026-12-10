@@ -234,11 +234,14 @@ def aggregate(
             aggregate=aggregate,
             limit=limit,
         )
-        result = {
-            "group_by": group_by,
-            "aggregate": aggregate,
-            "groups": [_asdict(g) for g in groups],
-        }
+        rows = [_asdict(g) for g in groups]
+        ids = {g.key for g in groups if isinstance(g.key, str) and ":" in g.key}
+        if ids:
+            names = _names(engine, engine._node_types(engine._session.con, ids))
+            for row in rows:
+                if row["key"] in names:
+                    row["name"] = names[row["key"]]
+        result = {"group_by": group_by, "aggregate": aggregate, "groups": rows}
         return formats.apply_format(result, format)
 
     return _safe(
@@ -281,9 +284,90 @@ def list_types(engine: HenosisEngine) -> dict[str, Any]:
     return _safe(_call, tool="list_types", args={})
 
 
+def list_types_outline(engine: HenosisEngine) -> dict[str, Any]:
+    """MCP variant of list_types: each type with its field outline (REST keeps the plain shape)."""
+
+    def _call() -> dict[str, Any]:
+        return {"types": [_type_outline(engine, t) for t in engine.list_types()]}
+
+    return _safe(_call, tool="list_types", args={})
+
+
+def _type_outline(engine: HenosisEngine, summary: Any) -> dict[str, Any]:
+    """A type's summary plus the names of its fields, observations and relationships,
+    so most questions can skip get_type. Derived fields are suffixed with `*`."""
+    out = _compact(_asdict(summary))
+    if summary.abstract:
+        return out
+    d = engine.get_type(summary.name)
+    for section in ("identity", "state"):
+        names = [p.name + ("*" if p.derived else "") for p in getattr(d, section)]
+        if names:
+            out[section] = names
+    enums = {p.name: p.enum_values for p in d.identity + d.state if p.enum_values}
+    if enums:
+        out["enum_values"] = enums
+    if d.observations:
+        out["observations"] = [p.name for p in d.observations]
+    if d.relationships:
+        out["relationships"] = {
+            r.name: r.target_type or "|".join(r.target_types or []) for r in d.relationships
+        }
+    if d.spatial:
+        out["spatial"] = d.spatial.get("geometry")
+    return out
+
+
+_DEFAULTS = {
+    "derived": False,
+    "unique": False,
+    "streamed": False,
+    "abstract": False,
+    "temporal": False,
+    "pose": False,
+}
+
+
+def _compact(value: Any) -> Any:
+    """Drop nulls, empty lists and default-valued flags: the same schema in fewer tokens."""
+    if isinstance(value, dict):
+        return {
+            k: _compact(v)
+            for k, v in value.items()
+            if v is not None and v != [] and _DEFAULTS.get(k, object()) != v and k != "section"
+        }
+    if isinstance(value, list):
+        return [_compact(v) for v in value]
+    return value
+
+
+def _names(engine: HenosisEngine, types_by_id: dict[str, str]) -> dict[str, str]:
+    """identity.name for each id, one batched read per type; types without a name are skipped."""
+    by_type: dict[str, list[str]] = {}
+    for eid, t in types_by_id.items():
+        by_type.setdefault(t, []).append(eid)
+    names: dict[str, str] = {}
+    for t, ids in by_type.items():
+        try:
+            found = engine.get_entities(t, ids, fields=["identity.name"])
+        except Exception:  # noqa: BLE001 — names are a convenience, never fail the trace
+            continue
+        names.update({i: e.identity["name"] for i, e in found.items() if e.identity.get("name")})
+    return names
+
+
 def get_type(engine: HenosisEngine, name: str) -> dict[str, Any]:
     def _call() -> dict[str, Any]:
         return _asdict(engine.get_type(name))
+
+    return _safe(_call, tool="get_type", args={"name": name})
+
+
+def get_type_compact(engine: HenosisEngine, name: str) -> dict[str, Any]:
+    """MCP variant of get_type: nulls and default flags dropped (REST keeps the full shape)."""
+
+    def _call() -> dict[str, Any]:
+        return _compact(_asdict(engine.get_type(name)))
 
     return _safe(_call, tool="get_type", args={"name": name})
 
@@ -334,6 +418,7 @@ def traverse(
     type: str | None = None,
 ) -> dict[str, Any]:
     """Bounded directed network trace for the Schematic widget."""
+
     def _call() -> dict[str, Any]:
         result = engine.traverse(
             entity_id,
@@ -343,7 +428,12 @@ def traverse(
             direction=direction,
             type=type,
         )
-        return _asdict(result)
+        out = _asdict(result)
+        names = _names(engine, {n.id: n.entity_type for n in result.nodes})
+        for node in out["nodes"]:
+            if node["id"] in names:
+                node["name"] = names[node["id"]]
+        return out
 
     return _safe(
         _call,
@@ -367,6 +457,7 @@ def impact(
     max_nodes: int = 500,
 ) -> dict[str, Any]:
     """What is cut off if one network node goes out of service."""
+
     def _call() -> dict[str, Any]:
         result = engine.impact(
             entity_id, relationship, measures=measures or (), max_nodes=max_nodes
@@ -395,6 +486,7 @@ def network_graph(
     """Un-centred "show everything" graph for the Graph/Schematic widgets —
     the induced subgraph over a relationship (or all of them) restricted to a
     type/id set."""
+
     def _call() -> dict[str, Any]:
         result = engine.network_graph(
             relationship=relationship,

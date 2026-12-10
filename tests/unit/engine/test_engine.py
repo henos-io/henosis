@@ -1013,6 +1013,59 @@ def test_select_attribute(engine: HenosisEngine) -> None:
     assert {i.id for i in r.items} == {"well:2"}  # well:1 current row is shut-in
 
 
+def test_resolve_ref_accepts_ids_names_and_leading_zeros(engine: HenosisEngine) -> None:
+    from henosis.engine.types import EntityNotFound
+
+    assert engine.resolve_ref("well:2") == "well:2"
+    assert engine.resolve_ref("Well A") == "well:1"
+    assert engine.resolve_ref("well a") == "well:1"
+    with pytest.raises(EntityNotFound, match="did you mean"):
+        engine.resolve_ref("Well Z")
+
+
+def test_select_accepts_bare_fields_and_relationship_shorthand(
+    engine: HenosisEngine,
+) -> None:
+    bare = engine.select("entity.type == 'Well' && entity.status == 'active'")
+    assert {i.id for i in bare.items} == {"well:2"}
+    rel = engine.select("entity.type == 'Well' && 'field:1' in entity.field")
+    assert {i.id for i in rel.items} == {"well:1"}
+
+
+def test_name_in_location_function_does_not_rewrite_other_literals(
+    engine: HenosisEngine,
+) -> None:
+    from henosis.engine.selection import normalise_expression
+
+    out = normalise_expression(
+        engine, "near(entity,'Well A',1) && entity.name != 'Well A'"
+    )
+    assert out == "near(entity,'well:1',1) && entity.identity.name != 'Well A'"
+
+
+def test_relationship_compared_to_a_name_becomes_membership(engine: HenosisEngine) -> None:
+    from henosis.engine.selection import normalise_expression
+
+    assert (
+        normalise_expression(engine, "related(entity,'field').name == 'Arlen'")
+        == "('field:1' in related(entity,'field'))"
+    )
+    r = engine.select("entity.type == 'Well' && entity.field == 'Arlen'")
+    assert {i.id for i in r.items} == {"well:1"}
+    r = engine.select("entity.type == 'Well' && entity.field != 'Arlen'")
+    assert {i.id for i in r.items} == {"well:2"}
+
+
+def test_latest_is_null_without_data_so_no_guard_is_needed(
+    engine: HenosisEngine,
+) -> None:
+    r = engine.select("entity.type == 'Well'", project={"tp": "latest(entity,'tubing_pressure')"})
+    assert {i.id: (i.computed or {}).get("tp") for i in r.items} == {
+        "well:1": 55.0,
+        "well:2": None,
+    }
+
+
 def test_select_in_filter(engine: HenosisEngine) -> None:
     r = engine.select("entity.state.status in ['active','shut-in']", types=["Well"])
     assert {i.id for i in r.items} == {"well:1", "well:2"}
@@ -1023,6 +1076,13 @@ def test_aggregate_count_per_group(engine: HenosisEngine) -> None:
     groups = engine.aggregate("entity.type == 'Well'", group_by="entity.state.status")
     assert {g.key: g.count for g in groups} == {"active": 1, "shut-in": 1}
     assert all(g.value is None for g in groups)  # plain count has no metric value
+
+
+def test_aggregate_group_by_relationship(engine: HenosisEngine) -> None:
+    # related() yields a list; each target is its own group, not an unhashable key.
+    groups = engine.aggregate("entity.type == 'Well'", group_by="related(entity,'field')")
+    assert sum(g.count for g in groups) >= 1
+    assert all(isinstance(g.key, str) and g.key.startswith("field:") for g in groups)
 
 
 def test_aggregate_metric_and_missing_metric_guard(engine: HenosisEngine) -> None:

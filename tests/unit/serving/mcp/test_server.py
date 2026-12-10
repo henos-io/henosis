@@ -15,61 +15,49 @@ def anyio_backend() -> str:
 
 
 @pytest.mark.anyio
-async def test_registers_the_generic_data_tools(project_dir: Path) -> None:
+async def test_registers_the_agent_tools(project_dir: Path) -> None:
     server = create_server(project_dir)
     tools = await server.list_tools()
-    # The full query surface plus `perform_action` (dispatches a declared
-    # action; henosis stores nothing itself). Deliberately excluded:
-    # list_connections/test_connection (ops), network_graph (REST-only widget
-    # surface), sync/graph_report (admin).
     assert {t.name for t in tools} == {
-        "get_entity",
-        "list_entities",
-        "count_entities",
-        "search_entities",
-        "select",
-        "aggregate",
-        "get_facet_values",
         "list_types",
         "get_type",
-        "get_relationships",
+        "find",
+        "aggregate",
         "traverse",
-        "impact",
-        "get_observations",
-        "get_latest_observation",
-        "get_entity_history",
+        "observations",
         "get_document",
-        "list_actions",
+        "actions",
         "perform_action",
-        "list_action_requests",
     }
 
 
 @pytest.mark.anyio
-async def test_all_tools_marked_read_only(project_dir: Path) -> None:
+async def test_only_perform_action_is_not_read_only(project_dir: Path) -> None:
     server = create_server(project_dir)
-    tools = await server.list_tools()
-    assert all(t.annotations is not None and t.annotations.read_only_hint for t in tools)
+    tools = {t.name: t for t in await server.list_tools()}
+    writes = {n for n, t in tools.items() if not (t.annotations and t.annotations.read_only_hint)}
+    assert writes == {"perform_action"}
 
 
 @pytest.mark.anyio
-async def test_get_entity_end_to_end_via_real_session(project_dir: Path) -> None:
+async def test_find_by_name_end_to_end_via_real_session(project_dir: Path) -> None:
     server = create_server(project_dir)
     async with Client(server) as session:
-        result = await session.call_tool("get_entity", {"type": "Well", "id": "well:1"})
+        result = await session.call_tool("find", {"names": ["Well A"]})
         assert result.is_error is False
         payload = json.loads(result.content[0].text)
-        assert payload["identity"]["name"] == "Well A"
+        assert [(i["id"], i["name"]) for i in payload["items"]] == [("well:1", "Well A")]
 
 
 @pytest.mark.anyio
 async def test_error_case_returns_structured_dict_not_crash(project_dir: Path) -> None:
     server = create_server(project_dir)
     async with Client(server) as session:
-        result = await session.call_tool("get_entity", {"type": "NoSuchType", "id": "x:1"})
+        result = await session.call_tool("get_type", {"name": "NoSuchType"})
         assert result.is_error is False  # accepted tradeoff — see Phase 4 plan
-        payload = json.loads(result.content[0].text)
-        assert payload["error"] == "TypeNotFound"
+        assert json.loads(result.content[0].text)["error"] == "TypeNotFound"
+        missing = await session.call_tool("find", {"names": ["No Such Well"]})
+        assert json.loads(missing.content[0].text)["error"] == "EntityNotFound"
 
 
 @pytest.mark.anyio
@@ -79,6 +67,8 @@ async def test_lifespan_provides_a_working_engine_across_multiple_calls(
     server = create_server(project_dir)
     async with Client(server) as session:
         r1 = await session.call_tool("list_types", {})
-        r2 = await session.call_tool("count_entities", {"type": "Well"})
+        r2 = await session.call_tool(
+            "find", {"expression": "entity.type == 'Well'", "count_only": True}
+        )
         assert json.loads(r1.content[0].text)["types"]
-        assert json.loads(r2.content[0].text) == {"count": 2}
+        assert json.loads(r2.content[0].text)["count"] == 2

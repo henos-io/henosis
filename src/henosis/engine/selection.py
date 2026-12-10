@@ -152,6 +152,86 @@ _GEO_REF_RE = re.compile(r"\b(?:distance_km|near|within)\(")
 _GEO_ID_RE = re.compile(r"\b(?:distance_km|near|within)\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]")
 
 
+_RESERVED = {"type", "id", "identity", "state", "spatial", "computed"}
+_ENTITY_DOT = re.compile(r"\bentity\.(\w+)\b(?!\s*\()")
+
+
+_RELATED_CMP = re.compile(r"related\(entity,\s*'(\w+)'\)((?:\.\w+)*)\s*(==|!=)\s*(['\"])(.+?)\4")
+_NAME_IN_RELATED = re.compile(r"(['\"])([^'\":]+)\1\s+in\s+related\(entity,\s*'(\w+)'\)")
+
+
+def _rewrite_related_compares(engine: HenosisEngine, expr: str, rels: set[str]) -> str:
+    """related(entity,'well').name == 'Corvel 022' (or entity.well.field == 'X') becomes a
+    membership test on resolved ids, so comparing a relationship to a name just works."""
+
+    def cmp(m: re.Match[str]) -> str:
+        hops = [m.group(1)] + [h for h in m.group(2).split(".") if h and h not in ("name", "id")]
+        if any(h not in rels for h in hops):
+            return m.group(0)
+        try:
+            target = engine.resolve_ref(m.group(5))
+        except HenosisError:
+            return m.group(0)
+        source = (
+            f"related(entity,'{hops[0]}')"
+            if len(hops) == 1
+            else "path(entity," + ",".join(f"'{h}'" for h in hops) + ")"
+        )
+        test = f"('{target}' in {source})"
+        return test if m.group(3) == "==" else f"!{test}"
+
+    def member(m: re.Match[str]) -> str:
+        try:
+            return f"'{engine.resolve_ref(m.group(2))}' in related(entity,'{m.group(3)}')"
+        except HenosisError:
+            return m.group(0)
+
+    return _NAME_IN_RELATED.sub(member, _RELATED_CMP.sub(cmp, expr))
+
+
+def normalise_expression(engine: HenosisEngine, expr: str | None) -> str | None:
+    """Accept the shorthands agents write: entity.name (no section),
+    entity.<relationship> / entity.relationships.<rel> for related(), and an
+    entity name where a location function wants an id."""
+    if not expr:
+        return expr
+    sections, rels = engine.cel_names()
+    expr = re.sub(r"\bentity\.relationships\.(\w+)", r"related(entity,'\1')", expr)
+
+    def sub(m: re.Match[str]) -> str:
+        name = m.group(1)
+        if name in _RESERVED:
+            return m.group(0)
+        if sections.get(name):
+            return f"entity.{sections[name]}.{name}"
+        if name in rels and name not in sections:
+            return f"related(entity,'{name}')"
+        return m.group(0)
+
+    expr = _ENTITY_DOT.sub(sub, expr)
+    expr = _rewrite_related_compares(engine, expr, rels)
+    resolved: dict[str, str] = {}
+    for ref in set(_GEO_ID_RE.findall(expr)):
+        try:
+            engine.get_geometry(ref)
+        except HenosisError:
+            try:
+                resolved[ref] = engine.resolve_ref(ref)
+            except HenosisError:
+                continue
+
+    def swap(m: re.Match[str]) -> str:
+        ref = m.group(1)
+        if ref not in resolved:
+            return m.group(0)
+        start, end = m.span(1)
+        whole = m.group(0)
+        return whole[: start - m.start()] + resolved[ref] + whole[end - m.start() :]
+
+    # only the location-function argument: the same name elsewhere is a value
+    return _GEO_ID_RE.sub(swap, expr)
+
+
 def _check_geo_refs(engine: HenosisEngine, *exprs: str | None) -> None:
     """Fail once, up front, on a reference id that has no location (not once per entity)."""
     for ref in {m for e in exprs if e for m in _GEO_ID_RE.findall(e)}:
@@ -259,11 +339,9 @@ def _build_functions(
     def has_obs(entity: dict[str, Any], prop: str) -> bool:
         return _latest_obs(entity["id"], prop) is not _NO_DATA
 
-    def latest(entity: dict[str, Any], prop: str) -> float:
+    def latest(entity: dict[str, Any], prop: str) -> float | None:
         obs = _latest_obs(entity["id"], prop)
-        if obs is _NO_DATA:
-            raise EntityNotFound(f"no observation data for {entity['id']!r}.{prop!r}")
-        return float(obs.value)
+        return None if obs is _NO_DATA else float(obs.value)
 
     def _windowed(agg: str) -> Any:
         def fn(entity: dict[str, Any], prop: str, window: str) -> float:
@@ -307,6 +385,13 @@ def _build_functions(
         except HenosisError:
             ids = []
         _related_cache[key] = ids
+        return ids
+
+    def path(entity: dict[str, Any], *relationships: str) -> list[str]:
+        """Ids reached by following relationships in order: path(entity,'well','field')."""
+        ids = [entity["id"]]
+        for rel in relationships:
+            ids = list(dict.fromkeys(t for i in ids for t in related({"id": i}, rel)))
         return ids
 
     _geom_cache: dict[str, Any] = {}
@@ -385,6 +470,7 @@ def _build_functions(
         "count": _windowed("count"),
         "search": search,
         "related": related,
+        "path": path,
         "distance_km": distance_km,
         "near": near,
         "within": within,
@@ -404,7 +490,9 @@ def _cel_value(v: Any) -> Any:
 
 
 def _activation(e: Entity) -> dict[str, Any]:
+    flat = {k: _cel_value(v) for k, v in {**e.identity, **e.state}.items() if k not in _RESERVED}
     return {
+        **flat,
         "type": e.type,
         "id": e.id,
         "identity": {k: _cel_value(v) for k, v in e.identity.items()},
@@ -546,6 +634,10 @@ def select_entities(
     the query builder; agents may omit it). When omitted, candidate types are
     inferred from `entity.type == '...'` literals, else every non-abstract type.
     """
+    expression = normalise_expression(engine, expression) or expression
+    order_by = normalise_expression(engine, order_by)
+    if project:
+        project = {k: normalise_expression(engine, v) or v for k, v in project.items()}
     try:
         program = cel.compile(expression)
     except Exception as ex:  # noqa: BLE001 — the CEL lib raises its own parse-error type
@@ -619,8 +711,9 @@ def select_entities(
     if not results and first_error is not None:
         eid, msg = first_error
         raise SelectionError(
-            f"selection expression failed to evaluate (e.g. {eid!r}): {msg} — a predicate on a "
-            f"maybe-missing field needs a guard: has(entity.state.x) or has_obs(entity, 'x')"
+            f"selection expression failed to evaluate (e.g. {eid!r}): {msg} — related() "
+            f"returns ids: test 'well:1' in related(entity,'well') or entity.well == 'Name'; "
+            f"a maybe-missing field needs a guard: has(entity.state.x)"
         )
 
     if ranking:
@@ -682,6 +775,9 @@ def aggregate_entities(
     other aggregates (sum/avg/min/max) apply to the `metric` CEL expression
     (required for those) evaluated per entity. Bounded: at most `_MAX_GROUPS`
     distinct keys, else SelectionError — see the module ruling above."""
+    expression = normalise_expression(engine, expression) or expression
+    group_by = normalise_expression(engine, group_by) or group_by
+    metric = normalise_expression(engine, metric)
     if aggregate != "count" and metric is None:
         raise SelectionError(f"aggregate={aggregate!r} needs a `metric` expression to aggregate")
     if aggregate != "count" and aggregate not in _AGGREGATES:
@@ -743,20 +839,24 @@ def aggregate_entities(
                 continue
             if key is None:
                 continue
-            counts[key] = counts.get(key, 0) + 1
-            if len(counts) > _MAX_GROUPS:
-                raise SelectionError(
-                    f"group_by {group_by!r} produced more than {_MAX_GROUPS} groups — too "
-                    f"high-cardinality for a context-lookup aggregation; narrow the selection "
-                    f"or group by a lower-cardinality field"
-                )
+            # A relationship key (related(...)) is a list: count the entity once per target.
+            keys = list(dict.fromkeys(key)) if isinstance(key, list) else [key]
+            val = None
             if metric_program is not None:
                 try:
                     val = metric_program.execute(ctx)
                 except Exception:  # noqa: BLE001 — a no-data metric just doesn't contribute
                     val = None
+            for k in keys:
+                counts[k] = counts.get(k, 0) + 1
+                if len(counts) > _MAX_GROUPS:
+                    raise SelectionError(
+                        f"group_by {group_by!r} produced more than {_MAX_GROUPS} groups — too "
+                        f"high-cardinality for a context-lookup aggregation; narrow the "
+                        f"selection or group by a lower-cardinality field"
+                    )
                 if val is not None:
-                    metrics.setdefault(key, []).append(float(val))
+                    metrics.setdefault(k, []).append(float(val))
 
     if not counts and first_error is not None:
         eid, msg = first_error
