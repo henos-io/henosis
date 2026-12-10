@@ -55,9 +55,7 @@ def test_sync_state_survives_rebuild(con: duckdb.DuckDBPyConnection) -> None:
 
 def test_graph_tables_survive_rebuild(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("INSERT INTO graph_nodes VALUES ('well:1', 'Well')")
-    con.execute(
-        "INSERT INTO graph_edges VALUES ('well:1', 'field', 'field:1', NULL, NULL, 'yaml')"
-    )
+    con.execute("INSERT INTO graph_edges VALUES ('well:1', 'field', 'field:1', NULL, NULL, 'yaml')")
     store.rebuild_ontology_schema(con)
     store.ensure_sync_and_graph_tables(con)
     assert con.execute("SELECT count(*) FROM graph_nodes").fetchone() == (1,)
@@ -144,14 +142,19 @@ def test_relationship_kind_round_trips(con: duckdb.DuckDBPyConnection) -> None:
     store.insert_relationship_type(
         con,
         store.RelationshipTypeRow(
-            entity_type_name="Well", name="feeds", target_type="Pipeline",
-            inverse="fed_by", kind="network",
+            entity_type_name="Well",
+            name="feeds",
+            target_type="Pipeline",
+            inverse="fed_by",
+            kind="network",
         ),
     )
     store.insert_relationship_type(
         con,
         store.RelationshipTypeRow(
-            entity_type_name="Well", name="field", target_type="Field",
+            entity_type_name="Well",
+            name="field",
+            target_type="Field",
         ),
     )
     rels = {r.name: r for r in store.list_relationship_types(con, "Well")}

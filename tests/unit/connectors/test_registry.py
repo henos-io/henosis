@@ -113,9 +113,7 @@ def test_attach_all_connections_vault_backend_not_implemented_raises_connector_e
     tmp_path: Path, con
 ) -> None:
     store.insert_project_settings(con, store.ProjectSettingsRow(secrets_backend="vault"))
-    store.insert_connection(
-        con, store.ConnectionRow("db", "sqlite", {"path": "${SOME_VAR}"})
-    )
+    store.insert_connection(con, store.ConnectionRow("db", "sqlite", {"path": "${SOME_VAR}"}))
 
     with pytest.raises(ConnectorError, match="credentials"):
         registry.attach_all_connections(con, tmp_path)

@@ -85,9 +85,7 @@ def project_dir(tmp_path: Path) -> Path:
         "CREATE TABLE wells (id INTEGER, name TEXT, status TEXT, field_id INTEGER, "
         "valid_from TIMESTAMP, valid_to TIMESTAMP)"
     )
-    con.execute(
-        "INSERT INTO wells VALUES (1, 'Well A', 'active', 1, '2020-01-01', '2021-01-01')"
-    )
+    con.execute("INSERT INTO wells VALUES (1, 'Well A', 'active', 1, '2020-01-01', '2021-01-01')")
     con.execute("INSERT INTO wells VALUES (1, 'Well A', 'shut-in', 1, '2021-01-01', NULL)")
     con.execute("INSERT INTO wells VALUES (2, 'Well B', 'active', NULL, '2020-01-01', NULL)")
     con.commit()

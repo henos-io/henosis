@@ -32,6 +32,4 @@ def register(app: FastAPI) -> None:
 
     @app.get("/explorer")
     def _index() -> FileResponse:
-        return FileResponse(
-            _STATIC_DIR / "index.html", headers={"Cache-Control": _NO_STORE}
-        )
+        return FileResponse(_STATIC_DIR / "index.html", headers={"Cache-Control": _NO_STORE})

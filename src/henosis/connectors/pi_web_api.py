@@ -195,7 +195,6 @@ class PiWebApiConnector(HenosisConnector):
         raw_id = entity_id.split(":", 1)[-1].replace("-", "_").upper()
         return template.replace("{entity_id}", raw_id)
 
-
     def fetch(self, request: FetchRequest) -> pa.RecordBatch:
         raise ConnectorError(
             "pi_web_api is an observation (tag) source — it has no entity bindings; "

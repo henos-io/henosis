@@ -76,9 +76,7 @@ def project_dir(tmp_path: Path) -> Path:
             "identity": {"name": {"type": "string"}},
             # pose: true — traversal also yields each well's pose in this
             # field's local scene frame (via well_sites.pose_json below).
-            "relationships": {
-                "contains": {"target": "Well", "cardinality": "many", "pose": True}
-            },
+            "relationships": {"contains": {"target": "Well", "cardinality": "many", "pose": True}},
             "data_source": {
                 "connection": "db",
                 "table": "fields",
@@ -299,9 +297,7 @@ def project_dir(tmp_path: Path) -> Path:
         "CREATE TABLE wells (id INTEGER, name TEXT, status TEXT, field_id INTEGER, "
         "valid_from TIMESTAMP, valid_to TIMESTAMP)"
     )
-    con.execute(
-        "INSERT INTO wells VALUES (1, 'Well A', 'active', 1, '2020-01-01', '2021-01-01')"
-    )
+    con.execute("INSERT INTO wells VALUES (1, 'Well A', 'active', 1, '2020-01-01', '2021-01-01')")
     con.execute("INSERT INTO wells VALUES (1, 'Well A', 'shut-in', 1, '2021-01-01', NULL)")
     con.execute("INSERT INTO wells VALUES (2, 'Well B', 'active', NULL, '2020-01-01', NULL)")
 
@@ -327,9 +323,7 @@ def project_dir(tmp_path: Path) -> Path:
         ],
     )
 
-    con.execute(
-        "CREATE TABLE well_sites (field_id INTEGER, well_id INTEGER, pose_json TEXT)"
-    )
+    con.execute("CREATE TABLE well_sites (field_id INTEGER, well_id INTEGER, pose_json TEXT)")
     con.executemany(
         "INSERT INTO well_sites VALUES (?, ?, ?)",
         [
@@ -986,9 +980,7 @@ def test_list_entities_in_filter_explicit(engine: HenosisEngine) -> None:
 
 
 def test_list_entities_empty_in_matches_nothing(engine: HenosisEngine) -> None:
-    result = engine.list_entities(
-        "Well", filters=EntityFilters(properties={"state.status": []})
-    )
+    result = engine.list_entities("Well", filters=EntityFilters(properties={"state.status": []}))
     assert result.items == [] and result.total == 0
 
 
@@ -1037,9 +1029,7 @@ def test_name_in_location_function_does_not_rewrite_other_literals(
 ) -> None:
     from henosis.engine.selection import normalise_expression
 
-    out = normalise_expression(
-        engine, "near(entity,'Well A',1) && entity.name != 'Well A'"
-    )
+    out = normalise_expression(engine, "near(entity,'Well A',1) && entity.name != 'Well A'")
     assert out == "near(entity,'well:1',1) && entity.identity.name != 'Well A'"
 
 
@@ -1262,9 +1252,12 @@ def test_sync_null_fk_produces_no_edge(writable_engine: HenosisEngine) -> None:
     writable_engine.sync()
     con = writable_engine._session.con
     # well:2 has a NULL field_id (test_get_relationships_null_fk_returns_empty).
-    assert con.execute(
-        "SELECT count(*) FROM graph_edges WHERE from_id = 'well:2' AND relationship = 'field'"
-    ).fetchone()[0] == 0
+    assert (
+        con.execute(
+            "SELECT count(*) FROM graph_edges WHERE from_id = 'well:2' AND relationship = 'field'"
+        ).fetchone()[0]
+        == 0
+    )
 
 
 def test_sync_is_idempotent_full_refresh(writable_engine: HenosisEngine) -> None:
@@ -1358,10 +1351,15 @@ def test_traverse_bad_direction_raises(writable_engine: HenosisEngine) -> None:
 # --- impact (what-if outage over a flow network) ------------------------------
 
 _FLOW = [
-    ("well:1", "n:a"), ("n:a", "n:x"), ("n:e", "n:x"),  # only route out is via x
-    ("n:x", "n:b"), ("n:b", "n:sink1"),
-    ("well:2", "n:c"), ("n:c", "n:b"),  # b also fed another way
-    ("n:x", "n:d"), ("n:d", "n:sink2"),  # d only fed via x
+    ("well:1", "n:a"),
+    ("n:a", "n:x"),
+    ("n:e", "n:x"),  # only route out is via x
+    ("n:x", "n:b"),
+    ("n:b", "n:sink1"),
+    ("well:2", "n:c"),
+    ("n:c", "n:b"),  # b also fed another way
+    ("n:x", "n:d"),
+    ("n:d", "n:sink2"),  # d only fed via x
 ]
 
 
@@ -1381,8 +1379,11 @@ def test_impact_cuts_off_and_strands_only_single_path_nodes(writable_engine: Hen
     sides = {n.id: n.side for n in result.nodes}
     assert sides == {
         "n:x": "origin",
-        "n:a": "upstream", "n:e": "upstream", "well:1": "upstream",
-        "n:d": "downstream", "n:sink2": "downstream",
+        "n:a": "upstream",
+        "n:e": "upstream",
+        "well:1": "upstream",
+        "n:d": "downstream",
+        "n:sink2": "downstream",
     }
     assert result.rerouted == 2  # b and sink1 still fed from well:2
 
@@ -1542,9 +1543,7 @@ def test_select_reads_file_observations_in_one_batch(
     # The page is prefetched, so `has_obs` + `latest` never fall back to per-entity reads.
     calls: list[str] = []
     one = engine.get_latest_observation
-    monkeypatch.setattr(
-        engine, "get_latest_observation", lambda e, p: calls.append(e) or one(e, p)
-    )
+    monkeypatch.setattr(engine, "get_latest_observation", lambda e, p: calls.append(e) or one(e, p))
     r = engine.select(
         "entity.type == 'Well' && has_obs(entity,'water_cut')",
         project={"w": "latest(entity,'water_cut')"},

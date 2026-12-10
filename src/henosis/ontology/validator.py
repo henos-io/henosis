@@ -202,9 +202,7 @@ def _check_relationship_targets(
     issues = []
     for name, et in entity_types.items():
         for rel_name, rel in et.relationships.items():
-            base = (
-                f"{doc_by_name[name].source_path}#/EntityType[{name}]/relationships/{rel_name}"
-            )
+            base = f"{doc_by_name[name].source_path}#/EntityType[{name}]/relationships/{rel_name}"
             for target in rel.targets:
                 target_et = entity_types.get(target)
                 if target_et is None:
@@ -604,9 +602,7 @@ def _check_entity_temporal_relationship_fields(
 _PLACEHOLDER_RE = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
-def _effective_subject_target(
-    action: ActionDecl, owner_type: str | None
-) -> list[str] | None:
+def _effective_subject_target(action: ActionDecl, owner_type: str | None) -> list[str] | None:
     """Mirror the compiler's desugaring: the subject types an action accepts.
     None = any concrete type (or subject-less). owner_type is the declaring
     EntityType for an entity-scoped action, else None (top-level)."""

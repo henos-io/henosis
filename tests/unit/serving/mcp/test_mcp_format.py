@@ -17,31 +17,47 @@ from henosis.serving.mcp import formats, handlers
 def _row_shaped_calls(engine: HenosisEngine):
     """(name, default_result, json_result) for each of the 7 row-shaped tools."""
     return [
-        ("list_entities",
-         handlers.list_entities(engine, "Well"),
-         handlers.list_entities(engine, "Well", format="json")),
-        ("select",
-         handlers.select(engine, "entity.type == 'Well'"),
-         handlers.select(engine, "entity.type == 'Well'", format="json")),
-        ("search_entities",
-         handlers.search_entities(engine, "Well", types=["Well"]),
-         handlers.search_entities(engine, "Well", types=["Well"], format="json")),
-        ("get_facet_values",
-         handlers.get_facet_values(engine, "Well", "state.status"),
-         handlers.get_facet_values(engine, "Well", "state.status", format="json")),
-        ("get_relationships",
-         handlers.get_relationships(engine, "well:1"),
-         handlers.get_relationships(engine, "well:1", format="json")),
-        ("get_entity_history",
-         handlers.get_entity_history(
-             engine, "Well", "well:1", "yearly", "2020-01-01", "2021-06-01"),
-         handlers.get_entity_history(
-             engine, "Well", "well:1", "yearly", "2020-01-01", "2021-06-01", format="json")),
-        ("get_observations",
-         handlers.get_observations(
-             engine, "well:1", "water_cut", "2020-01-01", "2021-06-01"),
-         handlers.get_observations(
-             engine, "well:1", "water_cut", "2020-01-01", "2021-06-01", format="json")),
+        (
+            "list_entities",
+            handlers.list_entities(engine, "Well"),
+            handlers.list_entities(engine, "Well", format="json"),
+        ),
+        (
+            "select",
+            handlers.select(engine, "entity.type == 'Well'"),
+            handlers.select(engine, "entity.type == 'Well'", format="json"),
+        ),
+        (
+            "search_entities",
+            handlers.search_entities(engine, "Well", types=["Well"]),
+            handlers.search_entities(engine, "Well", types=["Well"], format="json"),
+        ),
+        (
+            "get_facet_values",
+            handlers.get_facet_values(engine, "Well", "state.status"),
+            handlers.get_facet_values(engine, "Well", "state.status", format="json"),
+        ),
+        (
+            "get_relationships",
+            handlers.get_relationships(engine, "well:1"),
+            handlers.get_relationships(engine, "well:1", format="json"),
+        ),
+        (
+            "get_entity_history",
+            handlers.get_entity_history(
+                engine, "Well", "well:1", "yearly", "2020-01-01", "2021-06-01"
+            ),
+            handlers.get_entity_history(
+                engine, "Well", "well:1", "yearly", "2020-01-01", "2021-06-01", format="json"
+            ),
+        ),
+        (
+            "get_observations",
+            handlers.get_observations(engine, "well:1", "water_cut", "2020-01-01", "2021-06-01"),
+            handlers.get_observations(
+                engine, "well:1", "water_cut", "2020-01-01", "2021-06-01", format="json"
+            ),
+        ),
     ]
 
 

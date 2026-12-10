@@ -46,9 +46,7 @@ def combined_client(oil_gas_dir: Path):
     # (allowed_hosts = 127.0.0.1:* / localhost:* / [::1]:*), so the MCP route
     # rejects TestClient's default `testserver` Host with 421. Present an
     # allowed Host — the same shape a real mcp-remote client sends.
-    with TestClient(
-        create_app(oil_gas_dir, with_mcp=True), base_url="http://localhost:8000"
-    ) as c:
+    with TestClient(create_app(oil_gas_dir, with_mcp=True), base_url="http://localhost:8000") as c:
         yield c
 
 

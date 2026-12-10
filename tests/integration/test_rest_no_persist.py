@@ -17,9 +17,7 @@ from henosis.ontology import store
 _TOKEN = "s3cr3t-bearer-value-xyz"
 
 
-def test_rows_are_not_persisted_and_token_not_logged(
-    tmp_path: Path, monkeypatch, caplog
-) -> None:
+def test_rows_are_not_persisted_and_token_not_logged(tmp_path: Path, monkeypatch, caplog) -> None:
     monkeypatch.setenv("API_TOKEN", _TOKEN)
     with rest_server(style="page_number", root="data") as (base_url, cfg):
         write_project(

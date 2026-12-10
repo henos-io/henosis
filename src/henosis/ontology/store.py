@@ -652,9 +652,7 @@ def _row_to_primary_binding(row: Any) -> PrimaryBinding:
 
 
 def resolve_entity_type(con: duckdb.DuckDBPyConnection, name: str) -> PrimaryBinding | None:
-    row = con.execute(
-        _RESOLVE_ENTITY_TYPE_SELECT + " WHERE et.name = ? LIMIT 1", [name]
-    ).fetchone()
+    row = con.execute(_RESOLVE_ENTITY_TYPE_SELECT + " WHERE et.name = ? LIMIT 1", [name]).fetchone()
     return None if row is None else _row_to_primary_binding(row)
 
 
@@ -946,16 +944,12 @@ _ACTION_COLUMNS = (
 
 
 def list_actions(con: duckdb.DuckDBPyConnection) -> list[ActionRow]:
-    rows = con.execute(
-        f"SELECT {_ACTION_COLUMNS} FROM actions ORDER BY name"
-    ).fetchall()
+    rows = con.execute(f"SELECT {_ACTION_COLUMNS} FROM actions ORDER BY name").fetchall()
     return [_action_row(r) for r in rows]
 
 
 def get_action(con: duckdb.DuckDBPyConnection, name: str) -> ActionRow | None:
-    row = con.execute(
-        f"SELECT {_ACTION_COLUMNS} FROM actions WHERE name = ?", [name]
-    ).fetchone()
+    row = con.execute(f"SELECT {_ACTION_COLUMNS} FROM actions WHERE name = ?", [name]).fetchone()
     return None if row is None else _action_row(row)
 
 

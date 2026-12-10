@@ -497,9 +497,7 @@ class DerivedInputFormC(HenosisModel):
     @classmethod
     def _attribute_path(cls, v: str) -> str:
         if not _ATTRIBUTE_PATH_RE.fullmatch(v):
-            raise ValueError(
-                f"attribute must be 'identity.<field>' or 'state.<field>', got {v!r}"
-            )
+            raise ValueError(f"attribute must be 'identity.<field>' or 'state.<field>', got {v!r}")
         return v
 
 
@@ -765,9 +763,7 @@ ActionInputField = Annotated[
     BeforeValidator(_validate_action_input),
 ]
 
-_ACTION_RESERVED_NAMES = frozenset(
-    {"entity_id", "entity_raw_id", "subject_id", "subject_raw_id"}
-)
+_ACTION_RESERVED_NAMES = frozenset({"entity_id", "entity_raw_id", "subject_id", "subject_raw_id"})
 
 
 class SubjectSpec(HenosisModel):
