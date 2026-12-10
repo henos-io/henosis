@@ -8,6 +8,7 @@ request waits on a cold query once a result has been computed.
 
 from __future__ import annotations
 
+import logging
 import os
 import pickle
 import queue
@@ -19,6 +20,8 @@ from typing import Any
 
 from henosis.serving.locking import engine_lock
 from henosis.serving.mcp.handlers import read_only
+
+logger = logging.getLogger(__name__)
 
 # Pure reads only: no actions, syncs, connection tests, or document bytes.
 CACHEABLE = frozenset(
@@ -154,8 +157,8 @@ class _Refresher:
             cache, key, refresh = self._queue.get()
             try:
                 cache.put(key, refresh())
-            except Exception:
-                pass  # keep serving the stale value
+            except Exception:  # keep serving the stale value
+                logger.warning("background refresh failed; serving the cached value", exc_info=True)
             finally:
                 with self._lock:
                     self._pending.discard(key)
