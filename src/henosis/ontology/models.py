@@ -37,7 +37,8 @@ def _check_no_reserved_names(names: Any, *, context: str) -> None:
     if clashes:
         raise ValueError(
             f"{context}: property name(s) {sorted(clashes)} are reserved "
-            f"(see henosis_spec.md § Reserved keys) and cannot be used as "
+            f"(see https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype) "
+            f"and cannot be used as "
             f"user-defined property names"
         )
 
@@ -366,7 +367,7 @@ def _validate_column_mapping(raw: Any) -> Any:
     if isinstance(raw, dict) and "expr" not in raw:
         raise ValueError(
             "column mapping dict must be `{expr: <sql>}` — did you mean to write "
-            "a bare column name instead of a mapping? see henosis_spec.md § EntityType"
+            "a bare column name instead of a mapping? see https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype"
         )
     return raw
 
@@ -401,14 +402,14 @@ def _validate_relationship_binding(raw: Any) -> Any:
     if is_simple and is_via:
         raise ValueError(
             "relationship binding cannot mix simple FK keys (column, id_prefix, ...) "
-            "with join-table keys (via_table, ...) — see henosis_spec.md § EntityType, "
-            "'Binding' relationships block"
+            "with join-table keys (via_table, ...) — see "
+            "https://henos.io/docs/ontology-and-data-sources#relationships-that-need-a-join-table"
         )
     if not is_simple and not is_via:
         raise ValueError(
             "relationship binding must declare either `column` (simple FK) or "
-            "`via_table` (join table) — see henosis_spec.md § EntityType, "
-            "'Binding' relationships block"
+            "`via_table` (join table) — see "
+            "https://henos.io/docs/ontology-and-data-sources#relationships-that-need-a-join-table"
         )
     return raw
 
@@ -446,18 +447,18 @@ class EntityDataSource(HenosisModel):
             raise ValueError(
                 "data_source declares both `table` and `rest` — a binding uses exactly "
                 "one form (an ATTACH-catalog `table` or a `rest` sub-block); see "
-                "henosis_spec.md § REST source binding"
+                "https://henos.io/docs/ontology-and-data-sources#two-more-binding-options"
             )
         if not has_table and not has_rest:
             raise ValueError(
                 "data_source must declare either `table` (ATTACH-catalog source) or "
-                "`rest` (a rest-typed connection) — see henosis_spec.md § REST source binding"
+                "`rest` (a rest-typed connection) — see https://henos.io/docs/ontology-and-data-sources#two-more-binding-options"
             )
         collection = self.rest.get("collection") if self.rest is not None else None
         if has_rest and not (isinstance(collection, str) and collection):
             raise ValueError(
                 "data_source.rest requires a non-empty `collection` (the GET collection "
-                "endpoint path) — see henosis_spec.md § REST source binding"
+                "endpoint path) — see https://henos.io/docs/ontology-and-data-sources#two-more-binding-options"
             )
         return self
 
@@ -496,9 +497,7 @@ class DerivedInputFormC(HenosisModel):
     @classmethod
     def _attribute_path(cls, v: str) -> str:
         if not _ATTRIBUTE_PATH_RE.fullmatch(v):
-            raise ValueError(
-                f"attribute must be 'identity.<field>' or 'state.<field>', got {v!r}"
-            )
+            raise ValueError(f"attribute must be 'identity.<field>' or 'state.<field>', got {v!r}")
         return v
 
 
@@ -538,8 +537,8 @@ def _validate_derived_input(raw: Any) -> Any:
     if len(forms) != 1:
         raise ValueError(
             "derived_from input must declare exactly one of `observation` (Form A), "
-            "`from` (Form B), or `attribute` (Form C) — see henosis_spec.md "
-            f"§ Derived state; got {sorted(forms)}"
+            "`from` (Form B), or `attribute` (Form C) — see "
+            f"https://henos.io/docs/ontology-and-data-sources#derived-state; got {sorted(forms)}"
         )
     return raw
 
@@ -764,9 +763,7 @@ ActionInputField = Annotated[
     BeforeValidator(_validate_action_input),
 ]
 
-_ACTION_RESERVED_NAMES = frozenset(
-    {"entity_id", "entity_raw_id", "subject_id", "subject_raw_id"}
-)
+_ACTION_RESERVED_NAMES = frozenset({"entity_id", "entity_raw_id", "subject_id", "subject_raw_id"})
 
 
 class SubjectSpec(HenosisModel):

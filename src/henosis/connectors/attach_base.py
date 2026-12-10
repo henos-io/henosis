@@ -136,9 +136,7 @@ class CatalogAttachedConnection(AttachedConnection):
         return f"{self.alias}.{_quote_ident(table)}"
 
     def round_trip_check(self, con: duckdb.DuckDBPyConnection) -> None:
-        con.execute(
-            "SELECT count(*) FROM duckdb_tables() WHERE database_name = ?", [self.alias]
-        )
+        con.execute("SELECT count(*) FROM duckdb_tables() WHERE database_name = ?", [self.alias])
 
 
 @dataclass(frozen=True)
@@ -289,9 +287,7 @@ class DuckDBAttachConnector(ABC):
         Default raises: a type must opt in by overriding (see
         `supports_actions`). Postgres/mysql wrap it in the extension's
         `<type>_execute` remote pass-through; sqlite runs it directly."""
-        raise NotImplementedError(
-            f"connection type {self.type_name!r} does not support actions"
-        )
+        raise NotImplementedError(f"connection type {self.type_name!r} does not support actions")
 
     def probe(
         self,

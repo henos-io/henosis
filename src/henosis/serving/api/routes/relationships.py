@@ -50,9 +50,7 @@ def traverse(
     relationship — the Schematic widget's data path. `type` is for REST
     nesting only; the engine infers it from `id`'s prefix."""
     return unwrap(
-        handlers.traverse(
-            engine, id, relationship, max_depth, max_nodes, direction, None
-        )
+        handlers.traverse(engine, id, relationship, max_depth, max_nodes, direction, None)
     )
 
 

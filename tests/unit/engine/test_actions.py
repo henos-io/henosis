@@ -181,9 +181,7 @@ def project_dir(tmp_path: Path) -> Path:
     con = sqlite3.connect(str(db_path))
     con.execute("CREATE TABLE wells (id TEXT, name TEXT, pipeline_id TEXT)")
     con.execute("INSERT INTO wells VALUES ('arlen-12', 'Arlen 12', 'gl-1')")
-    con.execute(
-        "CREATE TABLE work_orders (well_id TEXT, priority TEXT, note TEXT)"
-    )
+    con.execute("CREATE TABLE work_orders (well_id TEXT, priority TEXT, note TEXT)")
     # Backs Well.gas_rate — a recent reading so it falls inside the 7d input
     # window; the snapshot action reads it back through Form A.
     con.execute("CREATE TABLE well_readings (well_id TEXT, t TIMESTAMP, v DOUBLE)")
@@ -196,9 +194,7 @@ def project_dir(tmp_path: Path) -> Path:
     con.execute("CREATE TABLE pipelines (id TEXT, name TEXT)")
     con.execute("INSERT INTO pipelines VALUES ('gl-1', 'Gathering Line 1')")
     con.execute("CREATE TABLE pipe_readings (pipeline_id TEXT, t TIMESTAMP, v DOUBLE)")
-    con.execute(
-        "INSERT INTO pipe_readings VALUES (?, ?, ?)", ("gl-1", now_minus_hour, 305000.0)
-    )
+    con.execute("INSERT INTO pipe_readings VALUES (?, ?, ?)", ("gl-1", now_minus_hour, 305000.0))
     con.execute("CREATE TABLE downstream_flow (well_id TEXT, flow REAL)")
     con.commit()
     con.close()
@@ -354,9 +350,7 @@ def test_traverse_input_pulls_related_entity_observation(project_dir: Path) -> N
     with HenosisEngine(project_dir, read_only=False) as engine:
         result = engine.perform_action("snapshot_downstream", "well:arlen-12")
         assert result.ok
-        row = engine._session.con.execute(
-            "SELECT well_id, flow FROM db.downstream_flow"
-        ).fetchone()
+        row = engine._session.con.execute("SELECT well_id, flow FROM db.downstream_flow").fetchone()
         # Value hopped Well.feeds -> Pipeline.flow_rate, resolved by the engine.
         assert row == ("arlen-12", 305000.0)
 
@@ -385,14 +379,30 @@ def poly_project_dir(tmp_path: Path) -> Path:
         "identity": {"name": {"type": "string"}},
     }
     well_et = EntityType.model_validate(
-        {**common, "name": "Well",
-         "data_source": {"connection": "db", "table": "wells", "id_column": "id",
-                         "id_prefix": "well:", "columns": {"identity.name": "name"}}}
+        {
+            **common,
+            "name": "Well",
+            "data_source": {
+                "connection": "db",
+                "table": "wells",
+                "id_column": "id",
+                "id_prefix": "well:",
+                "columns": {"identity.name": "name"},
+            },
+        }
     )
     pipeline_et = EntityType.model_validate(
-        {**common, "name": "Pipeline",
-         "data_source": {"connection": "db", "table": "pipelines", "id_column": "id",
-                         "id_prefix": "pipeline:", "columns": {"identity.name": "name"}}}
+        {
+            **common,
+            "name": "Pipeline",
+            "data_source": {
+                "connection": "db",
+                "table": "pipelines",
+                "id_column": "id",
+                "id_prefix": "pipeline:",
+                "columns": {"identity.name": "name"},
+            },
+        }
     )
     # Subject is polymorphic → only {subject_id} (the full id) is bindable;
     # {subject_raw_id} would be a compile error (no single prefix to strip).

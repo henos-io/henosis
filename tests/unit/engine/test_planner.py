@@ -259,9 +259,7 @@ def test_build_where_clause_exact_match() -> None:
     assert params == ["Well A"]
 
 
-@pytest.mark.parametrize(
-    ("op", "sql_op"), [("gte", ">="), ("lte", "<="), ("gt", ">"), ("lt", "<")]
-)
+@pytest.mark.parametrize(("op", "sql_op"), [("gte", ">="), ("lte", "<="), ("gt", ">"), ("lt", "<")])
 def test_build_where_clause_range_operators(op: str, sql_op: str) -> None:
     binding = _binding(column_mapping={"state.depth": "depth"})
     sql, params = planner.build_where_clause(
@@ -321,8 +319,7 @@ def test_build_get_entity_query_shape() -> None:
         binding, ATTACHED, ["identity.name"], "well:1", None
     )
     assert sql == (
-        'SELECT "id" AS "__id__", "name" AS "identity.name" FROM db."wells" '
-        'WHERE "id" = ? LIMIT 1'
+        'SELECT "id" AS "__id__", "name" AS "identity.name" FROM db."wells" WHERE "id" = ? LIMIT 1'
     )
     assert params == ["1"]
 
@@ -344,8 +341,15 @@ def test_build_list_entities_query_shape() -> None:
 def test_build_list_entities_query_pushes_order_by_field() -> None:
     snow = _RecordingSnowflake()
     sql, _ = planner.build_list_entities_query(
-        _order_binding(), snow, ["identity.total_price"], None, None, 50, 0,
-        order_path="identity.total_price", descending=True,
+        _order_binding(),
+        snow,
+        ["identity.total_price"],
+        None,
+        None,
+        50,
+        0,
+        order_path="identity.total_price",
+        descending=True,
     )
     # top-N by a bare source column ranks + limits server-side, id as the tiebreak.
     assert snow.pushed_sql() == (
@@ -431,7 +435,7 @@ def test_native_filters_bare_column_pushes_range_and_in() -> None:
         ),
     )
     assert fully is True
-    assert native == '"O_TOTALPRICE" >= 200000 AND "SEG" IN (\'A\', \'B\')'
+    assert native == "\"O_TOTALPRICE\" >= 200000 AND \"SEG\" IN ('A', 'B')"
 
 
 def test_native_filters_expr_column_not_fully_pushable() -> None:
@@ -540,8 +544,12 @@ def test_group_count_pushes_group_by_with_filter_into_snowflake() -> None:
     snow = _RecordingSnowflake()
     binding = _order_binding()
     sql, params = planner.build_group_count_query(
-        binding, snow, "identity.total_price",
-        EntityFilters(properties={"identity.total_price": {"gte": 100}}), None, 201,
+        binding,
+        snow,
+        "identity.total_price",
+        EntityFilters(properties={"identity.total_price": {"gte": 100}}),
+        None,
+        201,
     )
     assert snow.pushed_sql() == (
         'SELECT "O_TOTALPRICE" AS v, count(*) AS n FROM "TPCH_SF1"."ORDERS" '
@@ -673,8 +681,16 @@ def test_derived_form_b_pushes_fk_predicate_into_snowflake() -> None:
 
 def test_derived_form_b_sums_a_field_without_window() -> None:
     sql, params = planner.build_derived_form_b_query(
-        ATTACHED, "flights", "aircraft_id", "Q-A", None, "\"status\" = 'at_risk'", None, 0,
-        "sum", '"passengers"',
+        ATTACHED,
+        "flights",
+        "aircraft_id",
+        "Q-A",
+        None,
+        "\"status\" = 'at_risk'",
+        None,
+        0,
+        "sum",
+        '"passengers"',
     )
     assert sql.startswith('SELECT COALESCE(SUM("passengers"), ?) AS value FROM db."flights"')
     assert "TIMESTAMP" not in sql
@@ -685,8 +701,13 @@ def test_entity_history_pushes_id_predicate_into_snowflake() -> None:
     snow = _RecordingSnowflake()
     binding = _order_binding(valid_from_column="VF", valid_to_column="VT")
     planner.build_entity_history_query(
-        binding, snow, ["identity.total_price"], "monthly",
-        datetime(2020, 1, 1), datetime(2020, 6, 1), "12",
+        binding,
+        snow,
+        ["identity.total_price"],
+        "monthly",
+        datetime(2020, 1, 1),
+        datetime(2020, 6, 1),
+        "12",
     )
     assert snow.pushed_sql() == 'SELECT * FROM "TPCH_SF1"."ORDERS" WHERE "O_ORDERKEY" = \'12\''
 
@@ -711,6 +732,6 @@ def test_derived_form_b_grouped_query_aggregates_every_fk() -> None:
     )
     assert sql == (
         'SELECT CAST("aircraft_id" AS VARCHAR) AS fk, SUM("pax") AS value FROM db."flights" '
-        "WHERE \"aircraft_id\" IS NOT NULL AND (\"status\" = 'at_risk') GROUP BY \"aircraft_id\""
+        'WHERE "aircraft_id" IS NOT NULL AND ("status" = \'at_risk\') GROUP BY "aircraft_id"'
     )
     assert params == []

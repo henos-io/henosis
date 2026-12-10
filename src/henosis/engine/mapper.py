@@ -13,9 +13,7 @@ from henosis.engine.types import Entity, EntityHistorySnapshot
 from henosis.ontology.store import PrimaryBinding
 
 
-def row_to_entity(
-    binding: PrimaryBinding, columns: Sequence[str], row: Sequence[Any]
-) -> Entity:
+def row_to_entity(binding: PrimaryBinding, columns: Sequence[str], row: Sequence[Any]) -> Entity:
     identity: dict[str, Any] = {}
     state: dict[str, Any] = {}
     spatial: dict[str, Any] = {}

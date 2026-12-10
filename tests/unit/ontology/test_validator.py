@@ -249,8 +249,13 @@ def test_derived_from_form_b_unknown_agg_rejected() -> None:
                 "value_type": "float",
                 "derived_from": {
                     "inputs": {
-                        "x": {"from": "well_events", "filter": "", "agg": "median",
-                              "field": "identity.duration_h", "default": 0}
+                        "x": {
+                            "from": "well_events",
+                            "filter": "",
+                            "agg": "median",
+                            "field": "identity.duration_h",
+                            "default": 0,
+                        }
                     },
                     "expr": "x",
                 },
@@ -385,9 +390,7 @@ def test_entity_relationship_name_not_declared() -> None:
 def test_literal_credential_produces_warning() -> None:
     project = _project(db={"type": "postgres", "host": "x", "password": "hunter2"})
     result = validate_documents([_doc(project)])
-    assert any(
-        i.severity == "warning" and "literal credential" in i.message for i in result.issues
-    )
+    assert any(i.severity == "warning" and "literal credential" in i.message for i in result.issues)
 
 
 def test_templated_credential_produces_no_warning() -> None:

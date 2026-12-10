@@ -144,9 +144,7 @@ def extract_project_and_entity_types(
     rather than a validation report.
     """
     project = next((d.document for d in docs if isinstance(d.document, Project)), None)
-    entity_types = {
-        d.document.name: d.document for d in docs if isinstance(d.document, EntityType)
-    }
+    entity_types = {d.document.name: d.document for d in docs if isinstance(d.document, EntityType)}
     return project, entity_types
 
 

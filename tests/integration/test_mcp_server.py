@@ -1,6 +1,6 @@
 """End-to-end proof that the MCP server works via a real MCP session
 (in-memory client/server transport) — the closest automated proxy to the
-Phase 4 milestone ("can an AI client ask about wells in a field and get a
+milestone ("can an AI client ask about wells in a field and get a
 grounded answer") that doesn't need a live LLM.
 
 Runs against the dedicated self-contained `demo` fixture (fixed sqlite data),

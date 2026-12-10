@@ -24,7 +24,7 @@ def select(
     types: list[str] | None = Query(default=None),
     limit: int = 200,
     project: str | None = Query(
-        default=None, description='JSON object {column: cel_expr} of projected columns'
+        default=None, description="JSON object {column: cel_expr} of projected columns"
     ),
     order_by: str | None = Query(default=None),
     descending: bool = False,
@@ -38,6 +38,4 @@ def select(
             raise HTTPException(status_code=422, detail=f"`project` must be JSON: {ex}") from ex
         if not isinstance(parsed_project, dict):
             raise HTTPException(status_code=422, detail="`project` must be a JSON object")
-    return unwrap(
-        handlers.select(engine, expr, types, limit, parsed_project, order_by, descending)
-    )
+    return unwrap(handlers.select(engine, expr, types, limit, parsed_project, order_by, descending))
