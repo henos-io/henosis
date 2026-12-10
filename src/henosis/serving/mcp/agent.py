@@ -12,7 +12,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from henosis.engine.engine import HenosisEngine
-from henosis.engine.types import Entity, SelectionError
+from henosis.engine.types import (
+    AmbiguousReference,
+    Entity,
+    EntityNotFound,
+    HenosisError,
+    SelectionError,
+)
 from henosis.ontology import store
 from henosis.serving.mcp import formats, handlers
 
@@ -89,6 +95,27 @@ def _with_fields(engine: HenosisEngine, items: list[Entity], fields: list[str]) 
     return out
 
 
+def _resolve_in(engine: HenosisEngine, ref: str, types: list[str] | None) -> str:
+    """resolve_ref, limited to `types` when given: a name shared with another type
+    is not ambiguous once the caller has said which type it means."""
+    if not types:
+        return engine.resolve_ref(ref)
+    if len(types) == 1:
+        return engine.resolve_ref(ref, type=types[0])
+    hits: list[str] = []
+    last: HenosisError | None = None
+    for t in types:
+        try:
+            hits.append(engine.resolve_ref(ref, type=t))
+        except HenosisError as ex:
+            last = ex
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        raise AmbiguousReference(f"{ref!r} matches several entities: {', '.join(hits)}")
+    raise last or EntityNotFound(f"no entity named {ref!r}")
+
+
 def find(
     engine: HenosisEngine,
     expression: str | None = None,
@@ -107,7 +134,7 @@ def find(
         clauses: list[str] = []
         scan = list(types) if types else None
         if names:
-            ids = [engine.resolve_ref(n) for n in names]
+            ids = [_resolve_in(engine, n, scan) for n in names]
             clauses.append("entity.id in [" + ", ".join(json.dumps(i) for i in ids) + "]")
             if scan is None:
                 scan = sorted({t for i in ids if (t := _type_of(engine, i))})

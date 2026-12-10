@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **A smaller, more forgiving MCP surface for agents**: 9 tools instead of 19. `find`
   replaces `select`, `get_entity`, `list_entities`, `count_entities` and `search_entities`;
@@ -17,6 +17,8 @@
 - **Compact results**: `find` returns id, type, name and the columns asked for, instead of
   every field of every entity; `get_type` drops empty keys; `list_types` carries each type's
   field, enum, observation and relationship names.
+- **`find` scopes names to `types`**: `find(names=["Instrument Crew Delta"], types=["Crew"])`
+  resolves the crew even where an activity mentions the same name.
 - **Fixed**: `aggregate` grouped by a relationship (`related(entity,'well')`) failed; it now
   groups by each related entity and names the groups.
 
