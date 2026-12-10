@@ -19,6 +19,9 @@
   field, enum, observation and relationship names.
 - **`find` scopes names to `types`**: `find(names=["Instrument Crew Delta"], types=["Crew"])`
   resolves the crew even where an activity mentions the same name.
+- **DuckDB is held below 2.0** for now. DuckDB 2 refuses to register in-memory data while an
+  earlier query result is unread, which broke live streams, PI historian reads and REST-source
+  connectors on fresh installs.
 - **Fixed**: `aggregate` grouped by a relationship (`related(entity,'well')`) failed; it now
   groups by each related entity and names the groups.
 

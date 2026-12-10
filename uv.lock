@@ -724,7 +724,7 @@ dev = [
 requires-dist = [
     { name = "common-expression-language", specifier = ">=0.7" },
     { name = "dlt", specifier = ">=1.4" },
-    { name = "duckdb", specifier = ">=1.0" },
+    { name = "duckdb", specifier = ">=1.0,<2" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "mcp", specifier = ">=2" },
     { name = "paho-mqtt", marker = "extra == 'streaming'", specifier = ">=2.0" },
