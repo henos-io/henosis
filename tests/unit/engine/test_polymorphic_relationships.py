@@ -1,5 +1,5 @@
 """Polymorphic (multi-target) relationships — a `feeds` link whose instances
-point at *different* EntityTypes row-by-row (henosis_spec.md § relationships).
+point at *different* EntityTypes row-by-row.
 
 Models a minimal gas-gathering-shaped flow: a flowline feeds a trunkline
 (Pipeline → Pipeline) and the trunkline terminates at the plant

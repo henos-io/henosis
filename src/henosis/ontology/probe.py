@@ -80,7 +80,7 @@ def _ensure_attached(
                 f"attach connector",
                 expected="a connection type with a registered DuckDBAttachConnector "
                 "(built-in or via the henosis.attach_connectors entry point)",
-                spec_ref="henosis_spec.md § Validation; CONNECTOR_INTERFACE.md § ATTACH connector",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#compile-and-serve",
             )
         )
         attached[conn_name] = None
@@ -103,7 +103,7 @@ def _ensure_attached(
                 f"probing: {e}",
                 expected="a reachable connection, or accept exprs against this connection go "
                 "unvalidated",
-                spec_ref="henosis_spec.md § Validation",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#compile-and-serve",
             )
         )
         attached[conn_name] = None
@@ -131,7 +131,7 @@ def _probe_one_expr(
                 message=f"expr failed to validate against {table!r}: {e}",
                 expected="a valid DuckDB scalar SQL expression referencing columns that exist "
                 "on the bound table",
-                spec_ref="henosis_spec.md § Validation",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#compile-and-serve",
             )
         ]
 
@@ -164,8 +164,8 @@ def _probe_derived_expr(
                 f"names {input_names}: {e}",
                 expected="a valid DuckDB scalar SQL expression referencing only the declared "
                 "`inputs` names (syntax-only check — not validated against real aggregate "
-                "values; see henosis_spec.md § Validation)",
-                spec_ref="henosis_spec.md § Validation",
+                "values; see https://henos.io/docs/ontology-and-data-sources#compile-and-serve)",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#compile-and-serve",
             )
         ]
 
@@ -217,7 +217,7 @@ def _probe_rest_source(
                 f"{ds.connection!r}: {e}",
                 expected="a resolvable rest connection, or accept the binding goes unvalidated "
                 "until query time",
-                spec_ref="henosis_spec.md § Validation; § REST source binding",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#two-more-binding-options",
             )
         ]
 
@@ -231,7 +231,7 @@ def _probe_rest_source(
                 message=f"rest source probe could not reach {ds.rest['collection']!r} on "
                 f"connection {ds.connection!r}: {e}",
                 expected="a reachable collection endpoint returning a JSON row array",
-                spec_ref="henosis_spec.md § Validation; § REST source binding",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#two-more-binding-options",
             )
         ]
 
@@ -243,7 +243,7 @@ def _probe_rest_source(
                 message=f"rest source {ds.rest['collection']!r} returned no rows — mapped-field "
                 f"presence could not be verified at compile time",
                 expected="a non-empty sample to validate the field map against",
-                spec_ref="henosis_spec.md § REST source binding",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#two-more-binding-options",
             )
         ]
 
@@ -258,7 +258,7 @@ def _probe_rest_source(
                 message=f"rest source {ds.rest['collection']!r} sample is missing mapped "
                 f"field(s) {missing} (response fields: {sorted(observed)})",
                 expected="every mapped response field (and id_column) present in the API response",
-                spec_ref="henosis_spec.md § REST source binding; SC-005",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#two-more-binding-options",
             )
         ]
     return []

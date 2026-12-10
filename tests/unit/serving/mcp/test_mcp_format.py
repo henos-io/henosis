@@ -1,4 +1,4 @@
-"""T024 — the `format` param is non-breaking (FR-015) and shape-aware (FR-017).
+"""T024 — the `format` param is non-breaking and shape-aware.
 
 Placed alongside the other MCP handler tests so it reuses the `engine` fixture
 (tests/unit/serving/mcp/conftest.py). Covers: each of the 7 row-shaped tools

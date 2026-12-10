@@ -1344,7 +1344,7 @@ class HenosisEngine:
         ):
             raise NotImplementedError(
                 f"observation {property!r} on {entity_type_name!r} uses an AF "
-                f"binding — requires an AF connector, deferred (see CONNECTOR_INTERFACE.md)"
+                f"binding, and PI AF bindings are not supported yet"
             )
         return prop
 
@@ -1874,8 +1874,8 @@ class HenosisEngine:
         if rel_binding is None or "column" not in rel_binding:
             raise NotImplementedError(
                 f"derived_from Form B against a via_table-bound inverse relationship "
-                f"({inv.entity_type_name!r}.{inv.name!r}) requires the graph store — "
-                f"deferred to Phase 7 (see IMPLEMENTATION_PLAN.md)"
+                f"({inv.entity_type_name!r}.{inv.name!r}) is not supported yet: bind the "
+                f"relationship with a foreign-key `column` instead of a `via_table`"
             )
         occurred_at_sql = None
         if spec.get("window") is not None:
@@ -2164,8 +2164,8 @@ class HenosisEngine:
             if rel_binding is None:
                 raise FieldNotSupported(
                     f"relationship {rel.name!r} on {binding.entity_type_name!r} has no "
-                    f"data_source binding (hand-authored-only relationships need henosis "
-                    f"sync's graph store — Phase 7)"
+                    f"data_source binding; a hand-authored relationship is only readable "
+                    f"from the graph index (`henosis sync`, then direction='inbound')"
                 )
             for target_id, pose in self._resolve_relationship_targets(
                 binding, rel_binding, entity_id

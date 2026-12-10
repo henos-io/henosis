@@ -139,7 +139,7 @@ def test_resolve_entity_type_and_properties(con: duckdb.DuckDBPyConnection) -> N
 
 def test_relationship_kind_round_trips(con: duckdb.DuckDBPyConnection) -> None:
     # The `kind` marker (e.g. 'network') survives insert → list; absence is
-    # NULL, behaviourally identical to before (004 FR-001).
+    # NULL, behaviourally identical to before.
     store.insert_entity_type(con, store.EntityTypeRow("Well", "PhysicalAsset", False, None))
     store.insert_relationship_type(
         con,

@@ -155,7 +155,7 @@ def project_dir(tmp_path: Path) -> Path:
                     },
                 },
                 # Form B only, via a via_table-bound inverse — exercises
-                # the NotImplementedError branch (Phase 7 territory).
+                # the NotImplementedError branch.
                 "inspection_count": {
                     "value_type": "float",
                     "derived_from": {
@@ -214,7 +214,7 @@ def project_dir(tmp_path: Path) -> Path:
                         "value_column": "v",
                     },
                 },
-                # Tag-shaped — not implemented until Phase 8's streaming/tag connectors.
+                # Tag-shaped: needs a tag connector.
                 "flow_rate": {
                     "value_type": "float",
                     "data_source": {"connection": "db", "tag_template": "PLANT.{entity_id}.FLOW"},
@@ -1232,7 +1232,7 @@ def test_select_attribute_pushdown(engine: HenosisEngine) -> None:
     assert selection._extract_pushdown_filters("!(entity.state.status == 'a')") is None
 
 
-# --- graph sync (Phase 7 narrowed pull-forward — 004 T013) --------------------
+# --- graph sync -----------------------------------------------------------------
 
 
 @pytest.fixture

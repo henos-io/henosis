@@ -84,7 +84,7 @@ def _pydantic_issues(doc: ParsedDocument) -> list[ValidationIssue]:
                 path=path,
                 message=err["msg"],
                 expected=err["type"],
-                spec_ref="henosis_spec.md § EntityType / § Entity / § Project manifest",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#the-project-manifest",
             )
         )
     return issues
@@ -110,7 +110,7 @@ def _check_extends_chains(
                         f"EntityType or a built-in base type",
                         expected=f"one of {sorted(BUILTIN_BASE_TYPES)} or a declared "
                         f"EntityType name",
-                        spec_ref="henosis_spec.md § EntityType, 'Built-in base types'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype",
                     )
                 )
                 break
@@ -120,7 +120,7 @@ def _check_extends_chains(
                         path=f"{doc_by_name[name].source_path}#/EntityType[{name}]/extends",
                         message=f"extends chain has a cycle: {' -> '.join([*seen, current])}",
                         expected="an acyclic chain terminating in a built-in base type",
-                        spec_ref="henosis_spec.md § EntityType, 'Built-in base types'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype",
                     )
                 )
                 break
@@ -141,7 +141,7 @@ def _check_no_reserved_type_names(
                     message=f"an EntityType cannot be named {name!r} — it collides with the "
                     f"reserved resource-type literal used for document dispatch",
                     expected="a name other than 'Project' or 'EntityType'",
-                    spec_ref="henosis_spec.md § Resource types",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#the-project-manifest",
                 )
             )
     return issues
@@ -166,7 +166,7 @@ def _check_connection_references(
                         message=f"connection {ds.connection!r} is not declared in "
                         f"Project.connections",
                         expected=f"one of {sorted(known)}",
-                        spec_ref="henosis_spec.md § Project manifest, 'connections'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#connections--the-systems-you-read-from",
                     )
                 )
         for prop_name, obs in et.observations.items():
@@ -178,7 +178,7 @@ def _check_connection_references(
                         message=f"connection {obs.data_source.connection!r} is not declared in "
                         f"Project.connections",
                         expected=f"one of {sorted(known)}",
-                        spec_ref="henosis_spec.md § Project manifest, 'connections'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#connections--the-systems-you-read-from",
                     )
                 )
         for doc_name, doc in et.documents.items():
@@ -190,7 +190,7 @@ def _check_connection_references(
                         message=f"connection {doc.data_source.connection!r} is not declared in "
                         f"Project.connections",
                         expected=f"one of {sorted(known)}",
-                        spec_ref="henosis_spec.md § Project manifest, 'connections'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#connections--the-systems-you-read-from",
                     )
                 )
     return issues
@@ -213,7 +213,7 @@ def _check_relationship_targets(
                             path=f"{base}/target",
                             message=f"target {target!r} is not a declared EntityType",
                             expected=f"one of {sorted(entity_types)}",
-                            spec_ref="henosis_spec.md § EntityType, 'relationships'",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#relationships",
                         )
                     )
                 elif target_et.abstract:
@@ -223,7 +223,7 @@ def _check_relationship_targets(
                             message=f"target {target!r} is declared `abstract: true` and can "
                             f"never be instantiated, so this relationship can never be satisfied",
                             expected="a concrete (non-abstract) EntityType",
-                            spec_ref="henosis_spec.md § EntityType, 'abstract'",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype",
                             severity="warning",
                         )
                     )
@@ -252,7 +252,7 @@ def _check_polymorphic_binding(
                 f"binding sets {prefix_attr!r}; a polymorphic FK column must hold "
                 f"fully-qualified ids, so omit {prefix_attr}",
                 expected=f"no {prefix_attr} in the binding",
-                spec_ref="henosis_spec.md § EntityType, 'Binding' relationships block",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#relationships-that-need-a-join-table",
             )
         ]
     if not rel.is_polymorphic and not has_prefix:
@@ -262,7 +262,7 @@ def _check_polymorphic_binding(
                 message=f"relationship {rel_name!r} binding omits {prefix_attr!r}; a single-target "
                 f"relationship needs it to turn bare FK values into entity ids",
                 expected=f"an {prefix_attr} in the binding",
-                spec_ref="henosis_spec.md § EntityType, 'Binding' relationships block",
+                spec_ref="https://henos.io/docs/ontology-and-data-sources#relationships-that-need-a-join-table",
             )
         ]
     return []
@@ -297,7 +297,7 @@ def _check_derived_from_inverse_refs(
                             f"with `target: {name}`",
                             expected="a relationship name declared as some other EntityType's "
                             "`relationships.<rel>.inverse`, targeting this EntityType",
-                            spec_ref="henosis_spec.md § Derived state, Form B",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#derived-state",
                         )
                     )
     return issues
@@ -327,7 +327,7 @@ def _check_derived_from_form_a_refs(
                             f"declared `observations` property on {name!r}",
                             expected="the name of an observations property declared on this "
                             "same EntityType",
-                            spec_ref="henosis_spec.md § Derived state, Form A",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#derived-state",
                         )
                     )
     return issues
@@ -362,7 +362,7 @@ def _check_derived_from_form_c_refs(
                             message=f"`attribute: {inp.attribute}` does not name a declared "
                             f"{section} property on {name!r}",
                             expected=f"an {section} property declared on this same EntityType",
-                            spec_ref="henosis_spec.md § Derived state, Form C",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#derived-state",
                         )
                     )
                 elif section == "state" and getattr(target, "derived_from", None) is not None:
@@ -372,7 +372,7 @@ def _check_derived_from_form_c_refs(
                             message=f"`attribute: {inp.attribute}` references a *derived* state "
                             f"property; Form C attribute inputs must be column-sourced",
                             expected="a column-sourced (non-derived) identity/state property",
-                            spec_ref="henosis_spec.md § Derived state, Form C",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#derived-state",
                         )
                     )
     return issues
@@ -405,7 +405,7 @@ def _check_derived_from_form_b_agg(
                         f"{prop_name}/derived_from/inputs/{input_name}/agg",
                         message=message,
                         expected=f"count, or one of {sorted(_FORM_B_FIELD_AGGS)} with field",
-                        spec_ref="henosis_spec.md § Derived state, Form B",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#derived-state",
                     )
                 )
     return issues
@@ -439,7 +439,7 @@ def _check_field_path_references(
                             f"declared in this EntityType's identity/spatial/state sections",
                             expected="a field path of the form 'identity.<prop>', "
                             "'spatial.geometry', or 'state.<prop>' naming a declared property",
-                            spec_ref="henosis_spec.md § EntityType, 'Binding' columns",
+                            spec_ref="https://henos.io/docs/ontology-and-data-sources#binding-an-entitytype-to-its-source",
                         )
                     )
     return issues
@@ -464,7 +464,7 @@ def _check_derived_vs_sourced_exclusivity(
                         f"data_source.columns mapping — these are mutually exclusive",
                         expected="either `derived_from` (computed) or a columns mapping "
                         "(sourced), never both",
-                        spec_ref="henosis_spec.md § EntityType, 'state'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#state",
                     )
                 )
     return issues
@@ -482,7 +482,7 @@ def _check_entity_type_references(
                     path=f"{doc.source_path}#/Entity[{entity.id}]/type",
                     message=f"type {entity.type!r} is not a declared EntityType",
                     expected=f"one of {sorted(entity_types)}",
-                    spec_ref="henosis_spec.md § Entity",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#hand-authored-instances",
                 )
             )
         elif et.abstract:
@@ -492,7 +492,7 @@ def _check_entity_type_references(
                     message=f"type {entity.type!r} is declared `abstract: true` and cannot be "
                     f"instantiated",
                     expected="a concrete (non-abstract) EntityType",
-                    spec_ref="henosis_spec.md § EntityType, 'abstract'",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#anatomy-of-an-entitytype",
                 )
             )
     return issues
@@ -527,7 +527,7 @@ def _check_no_literal_credentials(
                     f"a literal credential",
                     expected="a ${VAR} template referencing an environment variable, "
                     "not a literal value",
-                    spec_ref="CONNECTOR_INTERFACE.md § Secrets backend, 'Credential warning'",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#connections--the-systems-you-read-from",
                     severity="warning",
                 )
             )
@@ -556,7 +556,7 @@ def _check_unique_id_prefixes(
                         message=f"id_prefix {prefix!r} is also used by EntityType "
                         f"{seen[prefix]!r} — id_prefix must be unique across EntityTypes",
                         expected="a unique id_prefix per EntityType",
-                        spec_ref="henosis_spec.md § EntityType, 'Binding'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#binding-an-entitytype-to-its-source",
                     )
                 )
             else:
@@ -581,7 +581,7 @@ def _check_entity_temporal_relationship_fields(
                         message=f"relationship {rel_name!r} is not declared on EntityType "
                         f"{entity.type!r}",
                         expected=f"one of {sorted(et.relationships)}",
-                        spec_ref="henosis_spec.md § Entity, 'relationships'",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#relationships",
                     )
                 )
                 continue
@@ -595,7 +595,7 @@ def _check_entity_temporal_relationship_fields(
                                 message=f"relationship {rel_name!r} is temporal and requires "
                                 f"`valid_from` on every instance",
                                 expected="an ISO datetime",
-                                spec_ref="henosis_spec.md § Entity, 'relationships'",
+                                spec_ref="https://henos.io/docs/ontology-and-data-sources#relationships",
                             )
                         )
     return issues
@@ -642,7 +642,7 @@ def _check_actions(
                     message=f"action name {a_name!r} is already declared at {seen[a_name]} "
                     f"— action names must be unique across the project",
                     expected="a project-unique action name",
-                    spec_ref="henosis_spec.md § Actions",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#lifecycle--actions",
                 )
             )
             continue
@@ -658,7 +658,7 @@ def _check_actions(
                         message=f"action {a_name!r} subject target {t!r} is not a declared "
                         f"EntityType",
                         expected=f"one of {sorted(entity_types)}",
-                        spec_ref="henosis_spec.md § Actions",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#lifecycle--actions",
                     )
                 )
             elif target_et.abstract:
@@ -668,7 +668,7 @@ def _check_actions(
                         message=f"action {a_name!r} subject target {t!r} is abstract — a "
                         f"subject must be a concrete EntityType",
                         expected="a concrete (non-abstract) EntityType",
-                        spec_ref="henosis_spec.md § Actions",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#lifecycle--actions",
                     )
                 )
 
@@ -681,7 +681,7 @@ def _check_actions(
                     f"single known type (target={target}) — engine-resolved inputs anchor on "
                     f"one subject type to read its observations/relationships",
                     expected="subject.target naming exactly one EntityType",
-                    spec_ref="henosis_spec.md § Actions",
+                    spec_ref="https://henos.io/docs/ontology-and-data-sources#lifecycle--actions",
                 )
             )
         if isinstance(decl.data_source, ActionExecuteSource):
@@ -694,7 +694,7 @@ def _check_actions(
                         f"(subject_raw_id/entity_raw_id) but its subject is not a single known "
                         f"type — the id-prefix strip needs one primary binding",
                         expected="subject.target naming exactly one EntityType",
-                        spec_ref="henosis_spec.md § Actions",
+                        spec_ref="https://henos.io/docs/ontology-and-data-sources#lifecycle--actions",
                     )
                 )
     return issues

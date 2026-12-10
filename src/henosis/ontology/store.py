@@ -124,8 +124,7 @@ CREATE TABLE entity_documents (
     name            TEXT NOT NULL,
     media_type      TEXT NOT NULL,
     cardinality     TEXT NOT NULL DEFAULT 'one',
-    data_source     JSON,                   -- file/table document binding
-                                            --   (henosis_spec.md § documents);
+    data_source     JSON,                   -- file/table document binding;
                                             --   NULL = declared, not retrievable
     PRIMARY KEY (entity_type_name, name)
 )
@@ -182,10 +181,9 @@ CREATE TABLE entity_data_sources (
     join_on         TEXT,
     column_mapping  JSON NOT NULL DEFAULT '{}',
     relationship_mapping JSON NOT NULL DEFAULT '{}',
-    -- REST source binding (henosis_spec.md § REST source binding): the
-    -- `data_source.rest` sub-block (collection / item / root / pagination).
-    -- NULL for ATTACH-catalog (`table`) sources; source_table holds the
-    -- collection path for a rest source.
+    -- REST source binding: the `data_source.rest` sub-block
+    -- (collection / item / root / pagination). NULL for ATTACH-catalog (`table`)
+    -- sources; source_table holds the collection path for a rest source.
     rest            JSON,
     -- Primary-section only: declares this table SCD2-versioned, enabling
     -- point-in-time (`at`) resolution. See models.py's EntityDataSource.
