@@ -752,7 +752,7 @@ def test_window_stats_pushes_the_whole_aggregate_to_a_pushdown_source() -> None:
         'SELECT "well_id", avg("v"), min("v"), max("v"), sum("v"), count("v") '
         'FROM "TPCH_SF1"."obs" WHERE "well_id" IN (\'1\', \'2\') '
         "AND \"t\" >= CAST('2026-01-01 00:00:00' AS TIMESTAMP) "
-        "AND \"t\" <= CAST('2026-01-31 00:00:00' AS TIMESTAMP) GROUP BY \"well_id\""
+        'AND "t" <= CAST(\'2026-01-31 00:00:00\' AS TIMESTAMP) GROUP BY "well_id"'
     )
 
 
