@@ -33,7 +33,7 @@ class SnowflakeSecretsBackend(SecretsBackend):
             var = match.group(1)
             path = self._base / var
             try:
-                return path.read_text().strip()
+                return path.read_text(encoding="utf-8").strip()
             except OSError as e:
                 raise CredentialError(
                     f"Secret '{var}' not readable at {str(path)!r}. "
