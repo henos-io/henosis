@@ -274,7 +274,7 @@ class SnowflakeConnector(DuckDBAttachConnector):
         `attach`), so every not-in-SPCS / misconfigured case raises it directly."""
         token_path = config.get("token_path", cls._SPCS_TOKEN_PATH)
         try:
-            token = Path(token_path).read_text().strip()
+            token = Path(token_path).read_text(encoding="utf-8").strip()
         except OSError as e:
             raise OSError(
                 f"Snowpark session token not readable at {token_path!r}; "
