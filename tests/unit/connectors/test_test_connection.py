@@ -50,9 +50,7 @@ def test_test_connection_no_registered_connector_returns_not_ok(tmp_path: Path, 
 def test_test_connection_missing_credential_returns_not_ok(tmp_path: Path, con) -> None:
     store.insert_connection(
         con,
-        store.ConnectionRow(
-            "db", "sqlite", {"path": "${HENOSIS_TEST_MISSING_CONNTEST_VAR}"}
-        ),
+        store.ConnectionRow("db", "sqlite", {"path": "${HENOSIS_TEST_MISSING_CONNTEST_VAR}"}),
     )
 
     result = registry.test_connection(con, tmp_path, "db")

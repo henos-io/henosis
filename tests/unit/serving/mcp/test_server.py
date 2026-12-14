@@ -54,7 +54,7 @@ async def test_error_case_returns_structured_dict_not_crash(project_dir: Path) -
     server = create_server(project_dir)
     async with Client(server) as session:
         result = await session.call_tool("get_type", {"name": "NoSuchType"})
-        assert result.is_error is False  # accepted tradeoff — see Phase 4 plan
+        assert result.is_error is False  # MCP reports errors in the payload, not as tool errors
         assert json.loads(result.content[0].text)["error"] == "TypeNotFound"
         missing = await session.call_tool("find", {"names": ["No Such Well"]})
         assert json.loads(missing.content[0].text)["error"] == "EntityNotFound"

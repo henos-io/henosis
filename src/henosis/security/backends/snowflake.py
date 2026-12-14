@@ -38,7 +38,7 @@ class SnowflakeSecretsBackend(SecretsBackend):
                 raise CredentialError(
                     f"Secret '{var}' not readable at {str(path)!r}. "
                     f"Required by connection config: {template!r}. Ensure the SPCS service "
-                    "spec mounts the granted SECRET reference at this directory (feature 012)."
+                    "spec mounts the granted SECRET reference at this directory."
                 ) from e
 
         return _TEMPLATE_RE.sub(replacer, template)

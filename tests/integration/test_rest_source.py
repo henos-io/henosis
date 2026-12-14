@@ -1,5 +1,5 @@
 """T009 [US1]: list_entities fetches + materializes mapped fields from a REST
-source, shape-identical to any other source (FR-003, AS-1.2, SC-001)."""
+source, shape-identical to any other source."""
 
 from __future__ import annotations
 

@@ -66,9 +66,7 @@ def _safe(
 
 
 def _drop_null_computed(items: list[tuple[str, Any]]) -> dict[str, Any]:
-    return {
-        k: v for k, v in items if not (k in ("computed", "derived_from") and v is None)
-    }
+    return {k: v for k, v in items if not (k in ("computed", "derived_from") and v is None)}
 
 
 def _asdict(obj: Any) -> dict[str, Any]:
@@ -170,9 +168,7 @@ def count_entities(
         count = engine.count_entities(type, filters=_parse_filters(filters), at=_parse_at(at))
         return {"count": count}
 
-    return _safe(
-        _call, tool="count_entities", args={"type": type, "filters": filters, "at": at}
-    )
+    return _safe(_call, tool="count_entities", args={"type": type, "filters": filters, "at": at})
 
 
 def select(
@@ -604,13 +600,9 @@ def test_connection(engine: HenosisEngine, name: str) -> dict[str, Any]:
     return _safe(_call, tool="test_connection", args={"name": name})
 
 
-def list_actions(
-    engine: HenosisEngine, subject_type: str | None = None
-) -> dict[str, Any]:
+def list_actions(engine: HenosisEngine, subject_type: str | None = None) -> dict[str, Any]:
     def _call() -> dict[str, Any]:
-        return {
-            "actions": [_asdict(a) for a in engine.list_actions(subject_type)]
-        }
+        return {"actions": [_asdict(a) for a in engine.list_actions(subject_type)]}
 
     return _safe(_call, tool="list_actions", args={"subject_type": subject_type})
 

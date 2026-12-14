@@ -120,9 +120,7 @@ def _serialize_relationship_mapping(
     }
 
 
-def _compile_entity_types(
-    con, entity_types: dict[str, EntityType]
-) -> tuple[int, int, int, int]:
+def _compile_entity_types(con, entity_types: dict[str, EntityType]) -> tuple[int, int, int, int]:
     n_prop = 0
     n_rel = 0
     n_ds = 0

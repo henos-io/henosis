@@ -1,6 +1,6 @@
 """T010 [US1]: pagination bounded by max_pages across all four styles, and
 get_entity uses the item endpoint when present else a bounded-collection filter
-by id (FR-002a/FR-007)."""
+by id."""
 
 from __future__ import annotations
 

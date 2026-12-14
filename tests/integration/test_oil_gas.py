@@ -96,7 +96,7 @@ def test_oil_gas_compiled_constraint_ratio_uses_attribute_and_latest(
     oil_gas_dir: Path,
 ) -> None:
     """Pipeline.state.constraint_ratio exercises the Form C attribute input +
-    Form A `agg: latest` (spec/henosis_spec.md § Derived state): a live observation
+    Form A `agg: latest`: a live observation
     over a static identity limit, which no earlier grammar could express."""
     _, ontology_path = _compile(oil_gas_dir)
     con = store.open_store(ontology_path, read_only=True)
@@ -126,7 +126,7 @@ def test_oil_gas_compiled_resolves_every_relationship(oil_gas_dir: Path) -> None
         con.close()
 
 
-# --- Phase 5: get_observations / get_latest_observation / derived_from --------
+# --- get_observations / get_latest_observation / derived_from --------
 # Against the real seeded parquet data under data/observations/ (120 daily
 # points per producing/injecting well, per seed_demo.py's OBSERVATION_DAYS),
 # not a synthetic fixture — the same "prove it against the real example"
@@ -156,14 +156,12 @@ def test_oil_gas_get_latest_observation_water_cut(oil_gas_dir: Path) -> None:
 
 
 def test_oil_gas_health_index_computes_from_real_data(oil_gas_dir: Path) -> None:
-    """The Phase 4 milestone was answering a question through generated
-    tools alone; this is the Phase 5 equivalent for derived_from — the
+    """Answering a question through generated tools alone, for derived_from: the
     real Well.health_index formula (two Form A observation aggregates +
     one Form B reverse-relationship count, per well.yaml) evaluated
     end-to-end against real seeded parquet + sqlite data, not a
     hand-picked expected literal (the seeded series and "now"-relative
-    windows make an exact expected value brittle — see IMPLEMENTATION_PLAN.md
-    Phase 5's test-strategy note)."""
+    windows make an exact expected value brittle)."""
     _compile(oil_gas_dir)
     with HenosisEngine(oil_gas_dir) as engine:
         entity = engine.get_entity("Well", ANCHOR_WELL, fields=["state.health_index"])

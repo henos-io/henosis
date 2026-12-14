@@ -38,9 +38,7 @@ def _safe_view_suffix(source_key: str) -> str:
     return re.sub(r"\W+", "_", source_key).strip("_") or "table"
 
 
-def render_snowflake_scan_sql(
-    schema: str | None, table: str, pushdown: ScanPushdown | None
-) -> str:
+def render_snowflake_scan_sql(schema: str | None, table: str, pushdown: ScanPushdown | None) -> str:
     """The native Snowflake SQL for a (schema-qualified) table read, optionally
     pushing a ScanPushdown's predicate/roll-up/limit into the warehouse. Every
     fragment is already native SQL with literals inlined (planner._native_*), so
@@ -53,8 +51,8 @@ def render_snowflake_scan_sql(
     `select='*'` too (only the predicate/limit push — projection pushdown is a
     later optimisation), while count/facet builders set `select` to the
     server-side aggregate."""
-    native_table = _quote_ident(table) if schema is None else (
-        f"{_quote_ident(schema)}.{_quote_ident(table)}"
+    native_table = (
+        _quote_ident(table) if schema is None else (f"{_quote_ident(schema)}.{_quote_ident(table)}")
     )
     if pushdown is None:
         return f"SELECT * FROM {native_table}"
@@ -130,9 +128,7 @@ class SnowflakeAttachedConnection(AttachedConnection):
     def scan(self, table: str, pushdown: ScanPushdown | None = None) -> str:
         if pushdown is None:
             return self.from_clause(table)
-        view = self._materialize(
-            render_snowflake_scan_sql(self.schema, table, pushdown), table
-        )
+        view = self._materialize(render_snowflake_scan_sql(self.schema, table, pushdown), table)
         self._pushed_views.append(view)
         while len(self._pushed_views) > _PUSHED_VIEW_CAP:
             self._unregister(self._pushed_views.pop(0))

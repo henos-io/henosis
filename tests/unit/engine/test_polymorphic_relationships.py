@@ -1,5 +1,5 @@
 """Polymorphic (multi-target) relationships — a `feeds` link whose instances
-point at *different* EntityTypes row-by-row (henosis_spec.md § relationships).
+point at *different* EntityTypes row-by-row.
 
 Models a minimal gas-gathering-shaped flow: a flowline feeds a trunkline
 (Pipeline → Pipeline) and the trunkline terminates at the plant
@@ -88,9 +88,9 @@ def project_dir(tmp_path: Path) -> Path:
     con.executemany(
         "INSERT INTO pipelines VALUES (?, ?, ?)",
         [
-            (1, "Glass Lake 3 Flowline", "pipeline:2"),        # flowline → trunkline
+            (1, "Glass Lake 3 Flowline", "pipeline:2"),  # flowline → trunkline
             (2, "Glass Lake to Arlen Trunkline", "plant:arlen"),  # trunkline → PLANT
-            (3, "Arlen to Coast", None),                 # export line — feeds nothing
+            (3, "Arlen to Coast", None),  # export line — feeds nothing
         ],
     )
     con.commit()
@@ -117,14 +117,10 @@ def test_outbound_relationship_resolves_each_target_type(project_dir: Path) -> N
     with HenosisEngine(project_dir) as eng:
         # Pipeline → Plant hop: the qualified id names its own type.
         to_plant = eng.get_relationships("pipeline:2", relationship="feeds")
-        assert [(i.target.type, i.target.id) for i in to_plant.items] == [
-            ("Plant", "plant:arlen")
-        ]
+        assert [(i.target.type, i.target.id) for i in to_plant.items] == [("Plant", "plant:arlen")]
         # Pipeline → Pipeline hop under the SAME relationship.
         to_pipe = eng.get_relationships("pipeline:1", relationship="feeds")
-        assert [(i.target.type, i.target.id) for i in to_pipe.items] == [
-            ("Pipeline", "pipeline:2")
-        ]
+        assert [(i.target.type, i.target.id) for i in to_pipe.items] == [("Pipeline", "pipeline:2")]
 
 
 def test_target_type_filter_uses_resolved_type(project_dir: Path) -> None:

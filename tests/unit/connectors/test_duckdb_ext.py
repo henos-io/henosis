@@ -168,8 +168,12 @@ def test_attach_connection_snowflake_spcs_bad_token_raises_oserror(tmp_path: Pat
                 con,
                 "sf",
                 "snowflake",
-                {"use_spcs_session": True, "token_path": str(tmp_path / "absent"),
-                 "host": "h", "account": "a"},
+                {
+                    "use_spcs_session": True,
+                    "token_path": str(tmp_path / "absent"),
+                    "host": "h",
+                    "account": "a",
+                },
                 tmp_path,
             )
     finally:

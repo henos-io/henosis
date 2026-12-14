@@ -83,8 +83,13 @@ def _open_orders(engine) -> list[dict]:
             wo = engine.get_entity(
                 "WorkOrder",
                 item.id,
-                fields=["state.status", "state.priority", "identity.work_order",
-                        "identity.name", "identity.description"],
+                fields=[
+                    "state.status",
+                    "state.priority",
+                    "identity.work_order",
+                    "identity.name",
+                    "identity.description",
+                ],
             )
         except Exception:
             continue
@@ -202,7 +207,8 @@ class MaintenanceSchedule:
         preds: dict[str, list[str]] = {}
         for b in acts:
             preds[b["aid"]] = [
-                a["aid"] for a in acts
+                a["aid"]
+                for a in acts
                 if a["aid"] != b["aid"] and a["asset_id"] in upstream[b["aid"]]
             ]
 

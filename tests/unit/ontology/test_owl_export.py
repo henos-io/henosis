@@ -127,8 +127,7 @@ def test_polymorphic_union_range(graphs: tuple[Graph, Graph]) -> None:
 def test_haskey_for_unique(graphs: tuple[Graph, Graph]) -> None:
     onto, _ = graphs
     keyed = {
-        tuple(_rdf_list_members(onto, keylist))
-        for keylist in onto.objects(NS.Well, OWL.hasKey)
+        tuple(_rdf_list_members(onto, keylist)) for keylist in onto.objects(NS.Well, OWL.hasKey)
     }
     assert (NS["Well.name"],) in keyed
     assert (NS["Well.uwi"],) in keyed

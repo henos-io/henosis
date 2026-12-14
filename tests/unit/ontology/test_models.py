@@ -323,7 +323,8 @@ def test_derived_from_window_required_unless_latest() -> None:
 def test_derived_from_form_c_bad_attribute_path() -> None:
     with pytest.raises(ValidationError, match="identity.<field>"):
         _pipeline_with_derived(
-            {"b": {"attribute": "mawp_kpa", "default": 0}}, expr="b"  # missing section
+            {"b": {"attribute": "mawp_kpa", "default": 0}},
+            expr="b",  # missing section
         )
 
 

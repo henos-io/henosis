@@ -95,9 +95,9 @@ def test_render_snowflake_scan_sql_predicate_and_limit() -> None:
     # Literals are already inlined by the planner (a native session binds no
     # DuckDB params) and the table is schema-qualified as Snowflake sees it.
     sql = render_snowflake_scan_sql(
-        "TPCH_SF1", "ORDERS", ScanPushdown(where='"O_ORDERKEY" = \'12\'', limit=1)
+        "TPCH_SF1", "ORDERS", ScanPushdown(where="\"O_ORDERKEY\" = '12'", limit=1)
     )
-    assert sql == "SELECT * FROM \"TPCH_SF1\".\"ORDERS\" WHERE \"O_ORDERKEY\" = '12' LIMIT 1"
+    assert sql == 'SELECT * FROM "TPCH_SF1"."ORDERS" WHERE "O_ORDERKEY" = \'12\' LIMIT 1'
 
 
 def test_render_snowflake_scan_sql_group_by_order_and_projection() -> None:
@@ -130,9 +130,7 @@ def test_snowflake_scan_runs_native_sql_and_registers_local_relation() -> None:
         view = attached.scan("ORDERS", ScanPushdown(where='"O_ORDERKEY" = 12', limit=1))
 
         # The pushed native SQL ran in the (fake) warehouse — never through DuckDB.
-        assert sf.executed == [
-            'SELECT * FROM "TPCH_SF1"."ORDERS" WHERE "O_ORDERKEY" = 12 LIMIT 1'
-        ]
+        assert sf.executed == ['SELECT * FROM "TPCH_SF1"."ORDERS" WHERE "O_ORDERKEY" = 12 LIMIT 1']
         # …and the planner's outer query reads the LOCAL registered relation,
         # with Snowflake's own (uppercase) column names preserved through Arrow.
         rows = con.execute(f'SELECT "O_ORDERKEY", "O_TOTALPRICE" FROM {view}').fetchall()

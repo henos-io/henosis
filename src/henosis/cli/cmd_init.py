@@ -66,12 +66,8 @@ def _print_next_steps(example: Example, project_dir: Path, *, ready: bool) -> No
 
 
 def init_command(
-    example: str = typer.Argument(
-        None, help="Example to scaffold (omit to list what's available)"
-    ),
-    destination: Path = typer.Argument(
-        None, help="Directory to create [default: ./<example>]"
-    ),
+    example: str = typer.Argument(None, help="Example to scaffold (omit to list what's available)"),
+    destination: Path = typer.Argument(None, help="Directory to create [default: ./<example>]"),
     list_examples: bool = typer.Option(
         False, "--list", "-l", help="List the examples that can be scaffolded, then exit"
     ),

@@ -155,7 +155,7 @@ def resolve_projection(
 
 
 def build_select_list(binding: PrimaryBinding, projection: list[str]) -> str:
-    cols = [f'{_quote_ident(binding.id_column)} AS {_quote_ident("__id__")}']
+    cols = [f"{_quote_ident(binding.id_column)} AS {_quote_ident('__id__')}"]
     for path in projection:
         cols.append(f"{column_sql(binding.column_mapping[path])} AS {_quote_ident(path)}")
     return ", ".join(cols)
@@ -210,9 +210,7 @@ def _in_clause(sql_col: str, values: list[Any], params: list[Any]) -> str:
     return f"{sql_col} IN ({placeholders})"
 
 
-def build_temporal_clause(
-    binding: PrimaryBinding, at: datetime | None
-) -> tuple[str, list[Any]]:
+def build_temporal_clause(binding: PrimaryBinding, at: datetime | None) -> tuple[str, list[Any]]:
     has_temporal = binding.valid_from_column is not None and binding.valid_to_column is not None
 
     if at is None:
@@ -331,9 +329,7 @@ def build_get_entity_query(
     raw_id = strip_id_prefix(binding, entity_id)
     select_list = build_select_list(binding, projection)
     id_native = f"{_quote_ident(binding.id_column)} = {_native_literal(raw_id)}"
-    pushdown = ScanPushdown(
-        where=_and_native([id_native, _native_temporal(binding, at)]), limit=1
-    )
+    pushdown = ScanPushdown(where=_and_native([id_native, _native_temporal(binding, at)]), limit=1)
     from_clause = attached.scan(binding.source_table, pushdown)
     temporal_sql, temporal_params = build_temporal_clause(binding, at)
     where_clause, params = _combine_where(
@@ -413,9 +409,7 @@ def build_search_query(
     sourced string identity columns, OR-combined — a name/label finder over
     identity columns, not a ranked search engine."""
     select_list = build_select_list(binding, projection)
-    like_sql = " OR ".join(
-        f"{column_sql(binding.column_mapping[p])} ILIKE ?" for p in search_paths
-    )
+    like_sql = " OR ".join(f"{column_sql(binding.column_mapping[p])} ILIKE ?" for p in search_paths)
     search_params: list[Any] = [f"%{query}%"] * len(search_paths)
     if all(isinstance(binding.column_mapping[p], str) for p in search_paths):
         like_native = " OR ".join(
@@ -842,7 +836,10 @@ def build_derived_form_a_per_file_query(
 
 
 def build_derived_form_a_table_batch_query(
-    data_source: dict[str, Any], attached: AttachedConnection, raw_ids: list[str], window: str,
+    data_source: dict[str, Any],
+    attached: AttachedConnection,
+    raw_ids: list[str],
+    window: str,
     agg: str,
 ) -> tuple[str, list[Any]]:
     """The Form A aggregate per entity of a table-shaped observation binding, as (raw id, value)

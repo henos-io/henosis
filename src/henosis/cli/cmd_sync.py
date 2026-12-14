@@ -34,8 +34,10 @@ def sync_command(
 
         with HenosisEngine(project, read_only=False) as engine:
             report = engine.sync(max_rows=max_rows, progress=_report)
-    typer.echo(f"synced {report.nodes} nodes, {report.edges} edges "
-               f"across {len(report.synced)} relationship binding(s)")
+    typer.echo(
+        f"synced {report.nodes} nodes, {report.edges} edges "
+        f"across {len(report.synced)} relationship binding(s)"
+    )
     for et, rel, table, n in report.skipped:
         target = f"{et} (nodes + FK edges)" if rel == "*" else f"{et}.{rel}"
         typer.echo(

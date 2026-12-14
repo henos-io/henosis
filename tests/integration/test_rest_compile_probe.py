@@ -1,5 +1,5 @@
 """T011 [US1]: `henosis compile` (validate) catches an unreachable endpoint and
-a mapped field the response never returns (SC-005)."""
+a mapped field the response never returns."""
 
 from __future__ import annotations
 

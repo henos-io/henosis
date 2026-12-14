@@ -28,6 +28,4 @@ def network_graph(
     engine: HenosisEngine = Depends(get_engine),
 ) -> dict[str, Any]:
     ids_list = ids.split(",") if ids else None
-    return unwrap(
-        handlers.network_graph(engine, relationship, type, ids_list, max_nodes)
-    )
+    return unwrap(handlers.network_graph(engine, relationship, type, ids_list, max_nodes))

@@ -1,5 +1,5 @@
 """T012 [US1]: no REST rows persisted in ontology.duckdb, and no resolved token
-in logs (SC-008, Principle I). Also confirms the bearer token is applied at call
+in logs. Also confirms the bearer token is applied at call
 time (SRC-4)."""
 
 from __future__ import annotations
@@ -17,9 +17,7 @@ from henosis.ontology import store
 _TOKEN = "s3cr3t-bearer-value-xyz"
 
 
-def test_rows_are_not_persisted_and_token_not_logged(
-    tmp_path: Path, monkeypatch, caplog
-) -> None:
+def test_rows_are_not_persisted_and_token_not_logged(tmp_path: Path, monkeypatch, caplog) -> None:
     monkeypatch.setenv("API_TOKEN", _TOKEN)
     with rest_server(style="page_number", root="data") as (base_url, cfg):
         write_project(
@@ -38,7 +36,7 @@ def test_rows_are_not_persisted_and_token_not_logged(
     # SRC-4: the bearer token reached the source as an Authorization header,
     # resolved from ${API_TOKEN} at call time.
     assert cfg.last_auth_header == f"Bearer {_TOKEN}"
-    # SC-008: the resolved secret never appears in logs.
+    # the resolved secret never appears in logs.
     assert _TOKEN not in caplog.text
 
     # Principle I: nothing was written to ontology.duckdb — reopening the file

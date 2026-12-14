@@ -22,11 +22,36 @@ uv sync
 uv run henosis canvas --example oil-gas   # check it runs
 ```
 
+## How the code is laid out
+
+A request flows from a surface (CLI, REST, MCP, Canvas) through the engine to the source
+systems. The engine never copies source data; it compiles the YAML model into a small
+DuckDB catalog and queries the sources live.
+
+| Package | What it does | Start here |
+|---|---|---|
+| `ontology/` | Loads, validates and compiles the YAML model into `.henosis/ontology.duckdb` | `models.py` (the YAML grammar), `validator.py`, `compiler.py` |
+| `engine/` | Answers every read: entities, observations, relationships, derived metrics, selection, actions | `engine.py` (`HenosisEngine`), `planner.py` (SQL per source), `selection.py` (CEL expressions) |
+| `connectors/` | Attaches each kind of source (SQLite, Postgres, Snowflake, files, REST, PI) to DuckDB | `registry.py`, then one module per source type |
+| `streaming/` | Live readings (MQTT, replay) held in a short in-memory buffer | `hub.py` |
+| `graph/` | The synced relationship index behind `traverse` and inbound lookups (`henosis sync`) | `sync.py` |
+| `serving/` | The REST API (`api/`, used by Canvas) and the MCP server (`mcp/`, used by agents) | `mcp/agent.py`, `mcp/server.py`, `api/routes/` |
+| `components/` | Project components: user code a project registers for actions and derived data | `contract.py` |
+| `cli/` | The `henosis` command | `main.py` |
+| `scaffold/` | `henosis init`: the bundled examples | `catalog.py` |
+| `security/` | Secrets backends for connection credentials | `credentials.py` |
+
+REST and MCP share `serving/mcp/handlers.py`; REST response shapes are pinned by
+`contracts/openapi.json`, which Canvas depends on. The examples in `examples/` double as
+integration fixtures, and the model grammar is documented at
+<https://henos.io/docs/ontology-and-data-sources>.
+
 ## Before you open a pull request
 
 CI runs the same checks:
 
 ```bash
+uv run ruff format --check .
 uv run ruff check .
 uv run mypy
 uv run pytest -q

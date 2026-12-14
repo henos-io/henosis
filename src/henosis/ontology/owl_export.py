@@ -134,9 +134,7 @@ def build_graphs(
 def _emit_builtins(onto: Graph, entity_types: dict[str, EntityType]) -> None:
     """Emit the built-in base classes actually referenced by the project's
     `extends` chains, so the class hierarchy is closed within the export."""
-    referenced = {
-        et.extends for et in entity_types.values() if et.extends in BUILTIN_BASE_TYPES
-    }
+    referenced = {et.extends for et in entity_types.values() if et.extends in BUILTIN_BASE_TYPES}
     for name in sorted(referenced):
         cls = HEN[name]
         onto.add((cls, RDF.type, OWL.Class))

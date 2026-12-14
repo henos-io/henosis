@@ -38,9 +38,7 @@ def _resolve_or_raise(config: dict, backend: object, name: str) -> dict:
     try:
         return resolve_connection_config(config, backend)  # type: ignore[arg-type]
     except (CredentialError, NotImplementedError) as e:
-        raise ConnectorError(
-            f"failed to resolve credentials for connection {name!r}: {e}"
-        ) from e
+        raise ConnectorError(f"failed to resolve credentials for connection {name!r}: {e}") from e
 
 
 def attach_all_connections(

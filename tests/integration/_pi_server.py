@@ -31,7 +31,7 @@ class _Config:
             "ARLEN.WELL_1.GAS_RATE": "WID_GAS_1",
             "ARLEN.WELL_1.THP": "WID_THP_1",
         }
-        self.days: int = 5           # recorded points returned per tag
+        self.days: int = 5  # recorded points returned per tag
         self.base_value: float = 400_000.0
         self.latest_good: bool = True  # False => latest value is bad-quality (NULL)
         self.request_count: int = 0
