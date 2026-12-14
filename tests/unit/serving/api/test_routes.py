@@ -227,7 +227,7 @@ def test_traverse_endpoint(project_dir) -> None:
         assert (
             c.get(
                 "/v1/entities/Well/well:1/traverse",
-                params={"relationship": "field", "max_depth": 6},
+                params={"relationship": "field", "max_depth": 51},
             ).status_code
             == 400
         )

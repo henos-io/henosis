@@ -95,6 +95,7 @@ _WINDOW_UNIT = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days", "w": 
 
 DEFAULT_LIMIT = 10000
 _SCAN_PAGE = 1000
+_RANK_PAGE = 10000  # ranking reads every match, so fewer, larger batched reads
 
 
 def _extract_pushdown_filters(expression: str) -> EntityFilters | None:
@@ -128,6 +129,16 @@ _LATEST_REF_RE = re.compile(r"\b(?:latest|has_obs)\(\s*entity\s*,\s*['\"]([^'\"]
 def _latest_props(*exprs: str | None) -> set[str]:
     """Observation properties read by `latest`/`has_obs` in these CEL expressions."""
     return {m for e in exprs if e for m in _LATEST_REF_RE.findall(e)}
+
+
+_WINDOW_REF_RE = re.compile(
+    r"\b(?:avg|min|max|sum|count)\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)"
+)
+
+
+def _window_refs(*exprs: str | None) -> set[tuple[str, str]]:
+    """(property, window) pairs read by the windowed aggregates in these CEL expressions."""
+    return {m for e in exprs if e for m in _WINDOW_REF_RE.findall(e)}
 
 
 _DERIVED_REF_RE = re.compile(r"\bderived\(\s*entity\s*,\s*['\"]([^'\"]+)['\"]\s*\)")
@@ -259,7 +270,7 @@ def _batches(items: Iterator[Entity], size: int) -> Iterator[list[Entity]]:
 
 def _build_functions(
     engine: HenosisEngine,
-) -> tuple[dict[str, Any], Callable[[list[Entity], set[str], set[str], set[str]], None]]:
+) -> tuple[dict[str, Any], Callable[..., None]]:
     """henosis's domain CEL functions. Observation aggregates reuse the engine's
     own observation path. `has_obs` guards no-data entities: a no-data aggregate
     can't return a comparable value (CEL raises on NaN/null comparison), so the
@@ -275,12 +286,22 @@ def _build_functions(
     caches are local to this call (functions are rebuilt per select), so there is
     no stale cross-call data. This cuts the per-entity query *count*; it does not
     collapse the candidate set on its own: the returned `prefetch(entities, props)`
-    warms the latest and related caches for a whole page in one engine read per
+    warms the latest, related and window caches for a whole page in one engine read per
     property or relationship (`get_latest_observations`, `get_related_ids`), so
     `latest`/`has_obs`/`related` then hit the cache."""
     _NO_DATA = object()
     _latest_cache: dict[tuple[str, str], Any] = {}
-    _points_cache: dict[tuple[str, str, str], list[float]] = {}
+    _window_cache: dict[tuple[str, str, str], dict[str, float] | None] = {}
+    _now = datetime.now(UTC)
+
+    def _window_stats(entities: list[str], prop: str, window: str) -> None:
+        start = _now - _window_to_timedelta(window)
+        try:
+            found = engine.get_window_stats(entities, prop, start, _now)
+        except HenosisError:
+            found = {}
+        for eid in entities:
+            _window_cache[(eid, prop, window)] = found.get(eid)
     _related_cache: dict[tuple[str, str, str], list[str]] = {}
     _derived_cache: dict[tuple[str, str, str], Any] = {}
 
@@ -299,8 +320,16 @@ def _build_functions(
         return result
 
     def prefetch(
-        entities: list[Entity], props: set[str], rels: set[str], derived_props: set[str]
+        entities: list[Entity],
+        props: set[str],
+        rels: set[str],
+        derived_props: set[str],
+        windows: set[tuple[str, str]] = frozenset(),  # type: ignore[assignment]
     ) -> None:
+        for prop, window in windows:
+            todo = [e.id for e in entities if (e.id, prop, window) not in _window_cache]
+            if todo:
+                _window_stats(todo, prop, window)
         by_type: dict[str, list[str]] = {}
         for e in entities:
             by_type.setdefault(e.type, []).append(e.id)
@@ -346,22 +375,10 @@ def _build_functions(
     def _windowed(agg: str) -> Any:
         def fn(entity: dict[str, Any], prop: str, window: str) -> float:
             key = (entity["id"], prop, window)
-            values = _points_cache.get(key)
-            if values is None:
-                to = datetime.now(UTC)
-                frm = to - _window_to_timedelta(window)
-                points = engine.get_observations(entity["id"], prop, frm, to).points
-                values = [float(p.value) for p in points if isinstance(p.value, (int, float, bool))]
-                _points_cache[key] = values
-            if not values:
-                return 0.0
-            return {
-                "avg": sum(values) / len(values),
-                "min": min(values),
-                "max": max(values),
-                "sum": sum(values),
-                "count": float(len(values)),
-            }[agg]
+            if key not in _window_cache:
+                _window_stats([entity["id"]], prop, window)
+            stats = _window_cache[key]
+            return stats[agg] if stats else 0.0
 
         return fn
 
@@ -651,13 +668,19 @@ def select_entities(
 
     ranking = order_by is not None
     # A fully pushed selection's rows are already the matches: one page of `limit`.
-    page = limit if not ranking and _fully_pushable(expression) else max(limit, _SCAN_PAGE)
+    if ranking:
+        page = max(limit, _RANK_PAGE)
+    elif _fully_pushable(expression):
+        page = limit
+    else:
+        page = max(limit, _SCAN_PAGE)
 
     pushdown = _extract_pushdown_filters(expression)
     functions, prefetch = _build_functions(engine)
     props = _latest_props(expression, order_by, *(project or {}).values())
     rels = _related_names(expression, order_by, *(project or {}).values())
     derived_props = _derived_props(expression, order_by, *(project or {}).values())
+    windows = _window_refs(expression, order_by, *(project or {}).values())
     fields = _scan_fields(expression, order_by, *(project or {}).values())
     _check_geo_refs(engine, expression, order_by, *(project or {}).values())
 
@@ -686,8 +709,8 @@ def select_entities(
     first_error: tuple[str, str] | None = None
     for type_name in types:
         for batch in _batches(_scan(engine, type_name, pushdown, page, fields), page):
-            if props or rels or derived_props:
-                prefetch(batch, props, rels, derived_props)
+            if props or rels or derived_props or windows:
+                prefetch(batch, props, rels, derived_props, windows)
             for entity in batch:
                 ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
                 try:
@@ -813,6 +836,7 @@ def aggregate_entities(
     props = _latest_props(expression, group_by, metric)
     rels = _related_names(expression, group_by, metric)
     derived_props = _derived_props(expression, group_by, metric)
+    windows = _window_refs(expression, group_by, metric)
     fields = _scan_fields(expression, group_by, metric)
     _check_geo_refs(engine, expression, group_by, metric)
     counts: dict[Any, int] = {}
@@ -825,8 +849,8 @@ def aggregate_entities(
             ).items
         except HenosisError:
             continue
-        if props or rels or derived_props:
-            prefetch(items, props, rels, derived_props)
+        if props or rels or derived_props or windows:
+            prefetch(items, props, rels, derived_props, windows)
         for entity in items:
             ctx = Context(variables={"entity": _activation(entity)}, functions=functions)
             try:

@@ -389,6 +389,20 @@ _FORM_B_TTL_S = 2.0
 _FAILED = object()  # a derived input that raised for one entity: its value is None
 
 
+def _window_stats(values: Iterable[Any]) -> dict[str, float] | None:
+    """avg/min/max/sum/count of the numeric values, or None when there are none."""
+    xs = [float(v) for v in values if isinstance(v, (int, float, bool))]
+    if not xs:
+        return None
+    return {
+        "avg": sum(xs) / len(xs),
+        "min": min(xs),
+        "max": max(xs),
+        "sum": sum(xs),
+        "count": float(len(xs)),
+    }
+
+
 _LEADING_ZEROS = re.compile(r"\b0+(\d)")
 
 
@@ -1604,6 +1618,92 @@ class HenosisEngine:
                     pass
         return out
 
+    def get_window_stats(
+        self, entity_ids: Sequence[str], property: str, start: datetime, end: datetime
+    ) -> dict[str, dict[str, float]]:
+        """avg/min/max/sum/count of `property` over [start, end] for many entities: one grouped
+        query per type where the binding allows it, per entity otherwise. Entities without data
+        are left out."""
+        con = self._session.con
+        by_type: dict[str, list[str]] = {}
+        bindings: dict[str, PrimaryBinding | None] = {}
+        for eid in entity_ids:
+            prefix = eid.split(":", 1)[0]
+            if prefix not in bindings:
+                bindings[prefix] = store.resolve_entity_type_by_id_prefix(con, eid)
+            if (binding := bindings[prefix]) is not None:
+                by_type.setdefault(binding.entity_type_name, []).append(eid)
+        out: dict[str, dict[str, float]] = {}
+        for type_name, ids in by_type.items():
+            try:
+                prop = self._resolve_observation_property(type_name, property)
+            except HenosisError:
+                continue
+            binding = bindings[ids[0].split(":", 1)[0]]
+            assert binding is not None
+            batched = self._window_stats_batch(ids, prop, binding, start, end)
+            if batched is not None:
+                out.update(batched)
+                continue
+            for eid in ids:
+                try:
+                    points = self.get_observations(eid, property, start, end).points
+                except HenosisError:
+                    continue
+                if stats := _window_stats([p.value for p in points]):
+                    out[eid] = stats
+        return out
+
+    def _window_stats_batch(
+        self,
+        entity_ids: list[str],
+        prop: store.PropertyInfo,
+        binding: PrimaryBinding,
+        start: datetime,
+        end: datetime,
+    ) -> dict[str, dict[str, float]] | None:
+        """One grouped read for a table or local-Parquet binding; None to go per entity."""
+        ds = prop.data_source or {}
+        attached = self._resolve_attached_by_name(ds.get("connection", ""))
+        keys: dict[str, str]
+        if "table" in ds and "entity_id_column" in ds:
+            keys = {planner.strip_id_prefix(binding, eid): eid for eid in entity_ids}
+            try:
+                sql, params = planner.build_window_stats_table_batch_query(
+                    ds, attached, list(keys), start, end
+                )
+            except HenosisError:
+                return None
+        elif (
+            "path_template" in ds
+            and isinstance(attached, FileGlobAttachedConnection)
+            and attached.reader_fn == "read_parquet"
+        ):
+            keys = {}
+            for eid in entity_ids:
+                path = Path(planner.resolve_observation_path(ds["path_template"], eid, prop.name))
+                path = path if path.is_absolute() else attached.base_path / path
+                if path.is_file():
+                    keys[str(path)] = eid
+            if not keys:
+                return {}
+            sql, params = planner.build_window_stats_per_file_query(
+                ds["timestamp_column"], ds["value_column"], list(keys), start, end
+            )
+        else:
+            return None
+        try:
+            rows = self._session.con.execute(sql, params).fetchall()
+        except (duckdb.Error, HenosisError):
+            return None
+        out: dict[str, dict[str, float]] = {}
+        for key, *values in rows:
+            owner = keys.get(str(key))
+            if owner is None or not values[-1]:
+                continue
+            out[owner] = {a: float(v) for a, v in zip(planner.WINDOW_STATS, values, strict=True)}
+        return out
+
     def _latest_from_table(
         self, entity_ids: list[str], prop: store.PropertyInfo, binding: PrimaryBinding
     ) -> dict[str, Observation] | None:
@@ -1613,7 +1713,7 @@ class HenosisEngine:
         attached = self._resolve_attached_by_name(ds["connection"])
         try:
             _from, sql = planner.resolve_observation_table_batch(ds, attached, list(raw))
-            rows = self._session.con.execute(sql, list(raw)).fetchall()
+            rows = self._session.con.execute(sql).fetchall()
         except (duckdb.Error, HenosisError):
             return None
         return {
@@ -2330,7 +2430,7 @@ class HenosisEngine:
 
         return gstore.graph_report(self._session.con)
 
-    _MAX_TRAVERSE_DEPTH = 5
+    _MAX_TRAVERSE_DEPTH = 50
 
     def traverse(
         self,
@@ -2388,34 +2488,7 @@ class HenosisEngine:
                     f"inbound traversal reads `graph_edges` (run `henosis sync`)"
                 )
 
-        if direction == "outbound":
-            trace_sql = """
-                WITH RECURSIVE trace(from_id, to_id, depth) AS (
-                    SELECT from_id, to_id, 1
-                      FROM graph_edges WHERE relationship = ? AND from_id = ?
-                    UNION
-                    SELECT e.from_id, e.to_id, t.depth + 1
-                      FROM graph_edges e JOIN trace t ON e.from_id = t.to_id
-                      WHERE e.relationship = ? AND t.depth < ?
-                )
-                SELECT from_id, to_id, min(depth) AS d FROM trace GROUP BY from_id, to_id
-                ORDER BY d, from_id, to_id
-            """
-        else:
-            trace_sql = """
-                WITH RECURSIVE trace(from_id, to_id, depth) AS (
-                    SELECT from_id, to_id, 1
-                      FROM graph_edges WHERE relationship = ? AND to_id = ?
-                    UNION
-                    SELECT e.from_id, e.to_id, t.depth + 1
-                      FROM graph_edges e JOIN trace t ON e.to_id = t.from_id
-                      WHERE e.relationship = ? AND t.depth < ?
-                )
-                SELECT from_id, to_id, min(depth) AS d FROM trace GROUP BY from_id, to_id
-                ORDER BY d, from_id, to_id
-            """
-        rows = con.execute(trace_sql, [relationship, start_id, relationship, max_depth]).fetchall()
-
+        rows = self._trace_levels(con, relationship, start_id, direction, max_depth)
         node_depth: dict[str, int] = {start_id: 0}
         depth_bound_hit = False
         for from_id, to_id, depth in rows:
@@ -2455,6 +2528,37 @@ class HenosisEngine:
             truncated=truncated,
             last_synced_at=store.get_sync_watermark(con, origin_type, section=relationship),
         )
+
+    @staticmethod
+    def _trace_levels(
+        con: duckdb.DuckDBPyConnection,
+        relationship: str,
+        start_id: str,
+        direction: str,
+        max_depth: int,
+    ) -> list[tuple[str, str, int]]:
+        """(from_id, to_id, depth) edges reached level by level, one query per level; a node is
+        expanded once, so merging networks stay linear in size."""
+        near, far = ("from_id", "to_id") if direction == "outbound" else ("to_id", "from_id")
+        seen = {start_id}
+        frontier = [start_id]
+        rows: list[tuple[str, str, int]] = []
+        for depth in range(1, max_depth + 1):
+            if not frontier:
+                break
+            ids = ", ".join(sql_literal(n) for n in frontier)
+            edges = con.execute(
+                f"SELECT from_id, to_id, {far} FROM graph_edges "
+                f"WHERE relationship = ? AND {near} IN ({ids}) ORDER BY from_id, to_id",
+                [relationship],
+            ).fetchall()
+            frontier = []
+            for from_id, to_id, nxt in edges:
+                rows.append((from_id, to_id, depth))
+                if nxt not in seen:
+                    seen.add(nxt)
+                    frontier.append(nxt)
+        return rows
 
     def impact(
         self,

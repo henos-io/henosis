@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Faster time-window aggregates**: `avg`, `min`, `max`, `sum` and `count` over a window
+  in `find` and `aggregate` read a whole page of entities in one grouped query (run by the
+  source itself on Snowflake) instead of one query per entity. Ranking 8,000 wells by
+  30-day average went from 575 s to 0.34 s.
+- **Batched reads bind no per-id parameters**: id lists are inlined, which Postgres and
+  MySQL sources can push down, and the engine no longer pays for DuckDB retrying a missing
+  pandas import on every parameter.
+- **`traverse` reaches deep networks**: it walks one level at a time, so merging networks
+  stay linear, and `max_depth` can go up to 50 (was 5).
+
 ## 0.5.0
 
 - **A smaller, more forgiving MCP surface for agents**: 9 tools instead of 19. `find`

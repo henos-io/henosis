@@ -10,6 +10,8 @@ unchanged; source tables are reached via `<connection_name>.<table>`.
 
 from __future__ import annotations
 
+import importlib.util
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +20,11 @@ import duckdb
 from henosis.connectors import registry
 from henosis.connectors.duckdb_ext import AttachedConnection
 from henosis.ontology import store
+
+# DuckDB tries `import pandas` for every bound parameter; a missing module isn't cached, so
+# mark it absent once instead of searching sys.path each time.
+if "pandas" not in sys.modules and importlib.util.find_spec("pandas") is None:
+    sys.modules["pandas"] = None  # type: ignore[assignment]
 
 
 @dataclass
