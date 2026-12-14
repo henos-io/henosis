@@ -714,3 +714,34 @@ def test_derived_form_b_grouped_query_aggregates_every_fk() -> None:
         "WHERE \"aircraft_id\" IS NOT NULL AND (\"status\" = 'at_risk') GROUP BY \"aircraft_id\""
     )
     assert params == []
+
+
+def test_window_stats_pushes_the_whole_aggregate_to_a_pushdown_source() -> None:
+    sf = _RecordingSnowflake()
+    ds = {
+        "table": "obs",
+        "entity_id_column": "well_id",
+        "timestamp_column": "t",
+        "value_column": "v",
+    }
+    start, end = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 31, tzinfo=UTC)
+    sql, params = planner.build_window_stats_table_batch_query(ds, sf, ["1", "2"], start, end)
+    assert sql == "SELECT * FROM __sf_view_1__" and params == []
+    assert sf.pushed_sql() == (
+        'SELECT "well_id", avg("v"), min("v"), max("v"), sum("v"), count("v") '
+        'FROM "TPCH_SF1"."obs" WHERE "well_id" IN (\'1\', \'2\') '
+        "AND \"t\" >= CAST('2026-01-01 00:00:00' AS TIMESTAMP) "
+        "AND \"t\" <= CAST('2026-01-31 00:00:00' AS TIMESTAMP) GROUP BY \"well_id\""
+    )
+
+
+def test_window_stats_groups_in_duckdb_for_other_sources() -> None:
+    ds = {
+        "table": "obs",
+        "entity_id_column": "well_id",
+        "timestamp_column": "t",
+        "value_column": "v",
+    }
+    start, end = datetime(2026, 1, 1, tzinfo=UTC), datetime(2026, 1, 31, tzinfo=UTC)
+    sql, params = planner.build_window_stats_table_batch_query(ds, ATTACHED, ["1"], start, end)
+    assert "\"well_id\" IN ('1')" in sql and params == [start, end]

@@ -1328,7 +1328,7 @@ def test_traverse_unknown_relationship_raises(writable_engine: HenosisEngine) ->
 
 def test_traverse_depth_cap_raises(writable_engine: HenosisEngine) -> None:
     with pytest.raises(TraversalError):
-        writable_engine.traverse("field:1", "contains", max_depth=6)
+        writable_engine.traverse("field:1", "contains", max_depth=51)
 
 
 def test_traverse_inbound_walks_edges_backward(writable_engine: HenosisEngine) -> None:
@@ -1553,6 +1553,45 @@ def test_select_reads_file_observations_in_one_batch(
     assert calls == []
 
 
+@pytest.mark.parametrize("prop", ["water_cut", "dry_gas_rate", "tubing_pressure"])
+def test_get_window_stats_matches_per_entity_and_reads_once(
+    engine: HenosisEngine, prop: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # File-backed, an empty file, and table-backed: one grouped read, same numbers.
+    from henosis.engine.engine import _window_stats
+
+    ids = ["well:1", "well:2"]
+    start, end = datetime(2000, 1, 1, tzinfo=UTC), datetime(2100, 1, 1, tzinfo=UTC)
+    expected = {}
+    for eid in ids:
+        try:
+            points = engine.get_observations(eid, prop, start, end).points
+        except HenosisError:
+            continue
+        if stats := _window_stats(p.value for p in points):
+            expected[eid] = stats
+    calls: list[str] = []
+    monkeypatch.setattr(engine, "get_observations", lambda e, *a, **k: calls.append(e))
+    got = engine.get_window_stats(ids, prop, start, end)
+    assert calls == []
+    assert got.keys() == expected.keys()
+    for eid, stats in expected.items():
+        assert got[eid] == pytest.approx(stats)
+
+
+def test_select_window_aggregates_read_in_one_batch(
+    engine: HenosisEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(engine, "get_observations", lambda e, *a, **k: calls.append(e))
+    r = engine.select(
+        "entity.type == 'Well' && count(entity,'water_cut','36500d') > 0",
+        project={"w": "max(entity,'water_cut','36500d')"},
+    )
+    assert [i.id for i in r.items] == ["well:1"] and r.items[0].computed["w"] == 999.0
+    assert calls == []
+
+
 def test_get_related_ids_matches_get_relationships(engine: HenosisEngine) -> None:
     ids = ["well:1", "well:2"]
     for rel in [r.name for r in engine.get_type("Well").relationships]:
@@ -1575,3 +1614,18 @@ def test_source_fields_keeps_only_names_never_config() -> None:
         {"connection": "scada", "table": "t", "password": "x", "dsn": "postgres://u:p@h/db", "n": 3}
     ) == {"connection": "scada", "table": "t"}
     assert _source_fields(None) == {}
+
+
+def test_trace_levels_is_linear_on_a_deep_merging_network() -> None:
+    # 30 layers of 4 nodes, each linked to every node of the next: 4**30 paths, 120 nodes.
+    con = duckdb.connect()
+    con.execute("CREATE TABLE graph_edges (from_id VARCHAR, to_id VARCHAR, relationship VARCHAR)")
+    con.executemany(
+        "INSERT INTO graph_edges VALUES (?, ?, 'feeds')",
+        [(f"n{d}_{i}", f"n{d + 1}_{j}") for d in range(30) for i in range(4) for j in range(4)],
+    )
+    rows = HenosisEngine._trace_levels(con, "feeds", "n0_0", "outbound", 50)
+    reached = {t for _, t, _ in rows}
+    assert len(reached) == 120 and max(d for *_, d in rows) == 30
+    up = HenosisEngine._trace_levels(con, "feeds", "n30_0", "inbound", 50)
+    assert {f for f, _, _ in up} >= {"n0_0", "n0_3"}

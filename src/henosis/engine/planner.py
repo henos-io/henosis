@@ -357,10 +357,7 @@ def build_get_entities_query(
     pushdown = ScanPushdown(where=_and_native([native, _native_temporal(binding, None)]))
     from_clause = attached.scan(binding.source_table, pushdown)
     temporal_sql, temporal_params = build_temporal_clause(binding, None)
-    marks = ", ".join("?" for _ in raw_ids)
-    where_clause, params = _combine_where(
-        f"{id_col} IN ({marks})", temporal_sql, raw_ids, temporal_params
-    )
+    where_clause, params = _combine_where(native, temporal_sql, [], temporal_params)
     return f"SELECT {select_list} FROM {from_clause}{where_clause}", params
 
 
@@ -582,7 +579,6 @@ def build_link_batch_query(
     """(source raw id, target raw id) rows for many entities' outbound relationship: the
     batched build_fk_lookup_query / build_via_table_query."""
     pushed = ", ".join(_native_literal(r) for r in raw_ids)
-    marks = ", ".join("?" for _ in raw_ids)
     if "column" in rel_binding:
         key, target, table = binding.id_column, rel_binding["column"], binding.source_table
     else:
@@ -590,7 +586,7 @@ def build_link_batch_query(
         table = rel_binding["via_table"]
     k, t = _quote_ident(key), _quote_ident(target)
     from_clause = attached.scan(table, ScanPushdown(where=f"{k} IN ({pushed})"))
-    return f"SELECT {k}, {t} FROM {from_clause} WHERE {k} IN ({marks})", list(raw_ids)
+    return f"SELECT {k}, {t} FROM {from_clause} WHERE {k} IN ({pushed})", []
 
 
 def build_node_scan_query(binding: PrimaryBinding, attached: AttachedConnection) -> str:
@@ -774,16 +770,16 @@ def resolve_observation_table_batch(
     data_source: dict[str, Any], attached: AttachedConnection, raw_ids: list[str]
 ) -> tuple[str, str]:
     """(from_clause, sql) for the newest row per entity of a table-shaped observation binding,
-    filtered to `raw_ids` in the source and again in DuckDB; params are `raw_ids`."""
+    filtered to `raw_ids` in the source and again in DuckDB. Ids are inlined: a bound
+    parameter per id is slow in DuckDB's Python API."""
     col = _quote_ident(data_source["entity_id_column"])
     pushed = ", ".join(_native_literal(r) for r in raw_ids)
     from_clause = attached.scan(data_source["table"], ScanPushdown(where=f"{col} IN ({pushed})"))
     ts = f"CAST({_quote_ident(data_source['timestamp_column'])} AS TIMESTAMP)"
     val = _quote_ident(data_source["value_column"])
-    marks = ", ".join("?" for _ in raw_ids)
     sql = (
         f"SELECT {col}, max({ts}) AS at, arg_max({val}, {ts}) AS value "
-        f"FROM {from_clause} WHERE {col} IN ({marks}) GROUP BY {col}"
+        f"FROM {from_clause} WHERE {_native_in(col, raw_ids)} GROUP BY {col}"
     )
     return from_clause, sql
 
@@ -855,12 +851,61 @@ def build_derived_form_a_table_batch_query(
     agg_expr, params = _form_a_aggregate(
         ts, _quote_ident(data_source["value_column"]), agg, window_start
     )
-    marks = ", ".join("?" for _ in raw_ids)
     sql = (
         f"SELECT {col}, {agg_expr} AS value FROM {from_clause} "
-        f"WHERE {col} IN ({marks}) AND {ts} >= ? GROUP BY {col}"
+        f"WHERE {_native_in(col, raw_ids)} AND {ts} >= ? GROUP BY {col}"
     )
-    return sql, [*params, *raw_ids, window_start]
+    return sql, [*params, window_start]
+
+
+WINDOW_STATS = ("avg", "min", "max", "sum", "count")
+
+
+def _window_stats_select(key: str, val: str) -> str:
+    return f"{key}, " + ", ".join(f"{a}({val})" for a in WINDOW_STATS)
+
+
+def build_window_stats_table_batch_query(
+    data_source: dict[str, Any],
+    attached: AttachedConnection,
+    raw_ids: list[str],
+    start: datetime,
+    end: datetime,
+) -> tuple[str, list[Any]]:
+    """(raw id, avg, min, max, sum, count) per entity of a table-shaped observation binding over
+    [start, end]. A pushdown source runs the whole GROUP BY itself; others in one DuckDB query."""
+    col = _quote_ident(data_source["entity_id_column"])
+    ts_col = _quote_ident(data_source["timestamp_column"])
+    val = _quote_ident(data_source["value_column"])
+    native_where = (
+        f"{_native_in(col, raw_ids)} AND {ts_col} >= {_native_literal(start)} "
+        f"AND {ts_col} <= {_native_literal(end)}"
+    )
+    if attached.pushes_down:
+        pushed = ScanPushdown(
+            select=_window_stats_select(col, val), where=native_where, group_by=col
+        )
+        return f"SELECT * FROM {attached.scan(data_source['table'], pushed)}", []
+    from_clause = attached.scan(data_source["table"], ScanPushdown(where=native_where))
+    ts = f"CAST({ts_col} AS TIMESTAMP)"
+    sql = (
+        f"SELECT {_window_stats_select(col, val)} FROM {from_clause} "
+        f"WHERE {_native_in(col, raw_ids)} AND {ts} >= ? AND {ts} <= ? GROUP BY {col}"
+    )
+    return sql, [start, end]
+
+
+def build_window_stats_per_file_query(
+    timestamp_col: str, value_col: str, files: list[str], start: datetime, end: datetime
+) -> tuple[str, list[Any]]:
+    """(filename, avg, min, max, sum, count) per Parquet file over [start, end]."""
+    ts = f"CAST({_quote_ident(timestamp_col)} AS TIMESTAMP)"
+    sql = (
+        f"SELECT {_window_stats_select('filename', _quote_ident(value_col))} "
+        f"FROM read_parquet(?, filename = true, union_by_name = true) "
+        f"WHERE {ts} >= ? AND {ts} <= ? GROUP BY filename"
+    )
+    return sql, [files, start, end]
 
 
 def build_derived_form_b_query(
