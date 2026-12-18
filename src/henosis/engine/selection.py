@@ -302,6 +302,7 @@ def _build_functions(
             found = {}
         for eid in entities:
             _window_cache[(eid, prop, window)] = found.get(eid)
+
     _related_cache: dict[tuple[str, str, str], list[str]] = {}
     _derived_cache: dict[tuple[str, str, str], Any] = {}
 

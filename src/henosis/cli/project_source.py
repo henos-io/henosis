@@ -85,11 +85,11 @@ def example_project(slug: str) -> Path:
     log = dest.parent / f".{slug}.log"
     pidfile = dest.parent / f".{slug}.pid"
     child: subprocess.Popen[bytes] | None = None
-    pid = int(pidfile.read_text()) if pidfile.exists() else None
+    pid = int(pidfile.read_text(encoding="utf-8")) if pidfile.exists() else None
     if pid is not None and _alive(pid):
         typer.echo(f"waiting for the {slug} example to finish building (log: {log})", err=True)
     else:
-        with log.open("w") as out:
+        with log.open("w", encoding="utf-8") as out:
             child = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
                 [sys.executable, "-m", "henosis.cli.project_source", slug, str(dest)],
                 stdin=subprocess.DEVNULL,
@@ -111,7 +111,7 @@ def example_project(slug: str) -> Path:
         if not running():
             if _ready(dest):
                 break
-            tail = log.read_text()[-1500:] if log.exists() else ""
+            tail = log.read_text(encoding="utf-8")[-1500:] if log.exists() else ""
             typer.secho(
                 f"building the {slug} example failed:\n{tail}", fg=typer.colors.RED, err=True
             )
