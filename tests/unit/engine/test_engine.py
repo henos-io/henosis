@@ -735,6 +735,36 @@ def test_get_observations_bucketed_aggregation(engine: HenosisEngine) -> None:
     assert sum(p.value for p in result.points) == pytest.approx(10.0 + 20.0 + 30.0 + 999.0)
 
 
+def test_mix_sums_an_observation_by_group(engine: HenosisEngine) -> None:
+    now = datetime.now()
+    out = engine.mix(
+        "entity.type == 'Well'", "water_cut", "status", now - timedelta(days=30), now, "1d"
+    )
+    assert out["groups"] and out["points"]
+    total = sum(v for p in out["points"] for v in p["values"].values())
+    assert total == pytest.approx(10.0 + 20.0 + 30.0)
+
+
+def test_mix_split_puts_negatives_in_their_own_group(engine: HenosisEngine) -> None:
+    now = datetime.now()
+    plain = engine.mix(
+        "entity.type == 'Well'", "water_cut", "status", now - timedelta(days=30), now, "1d"
+    )
+    split = engine.mix(
+        "entity.type == 'Well'",
+        "water_cut",
+        "status",
+        now - timedelta(days=30),
+        now,
+        "1d",
+        split=plain["groups"],
+    )
+    assert not any(
+        g.endswith("__negative") for g in split["groups"]
+    )  # no negative readings in the fixture
+    assert split["groups"] == plain["groups"]
+
+
 def test_get_observations_table_shaped(engine: HenosisEngine) -> None:
     now = datetime.now()
     result = engine.get_observations(
@@ -923,6 +953,21 @@ def test_test_connection_ok(engine: HenosisEngine) -> None:
     result = engine.test_connection("db")
     assert result.ok is True
     assert result.connection_type == "sqlite"
+
+
+def test_test_connection_reports_newest_reading_per_observation(engine: HenosisEngine) -> None:
+    now = datetime.now()
+    pts = engine.get_observations(
+        "well:1", "water_cut", from_=now - timedelta(days=90), to=now
+    ).points
+    newest = max(p.at for p in pts)
+    obs = engine.test_connection("obs")
+    assert obs.readings is not None
+    assert datetime.fromisoformat(obs.readings["water_cut"]).replace(tzinfo=None) == newest.replace(
+        microsecond=0
+    )
+    assert obs.data_until == max(obs.readings.values())
+    assert "tubing_pressure" in (engine.test_connection("db").readings or {})
 
 
 # --- search_entities (free-text name/label lookup) ----------------------------

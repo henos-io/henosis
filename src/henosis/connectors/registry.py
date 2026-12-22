@@ -12,8 +12,10 @@ Sources tab, kept separate from `attach_all_connections`'s long-lived session.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -118,7 +120,45 @@ def open_writer(
     return writer
 
 
+FRESHNESS_SCAN_LIMIT = 50_000
+
+
+def file_freshness(config: dict, project_dir: Path) -> tuple[str | None, str | None]:
+    """A file-based source's declared path and the newest modification time under it (UTC ISO)."""
+    raw = config.get("path")
+    if not isinstance(raw, str) or not raw or "${" in raw or "://" in raw:
+        return None, None
+    base = Path(raw) if Path(raw).is_absolute() else project_dir / raw
+    try:
+        if base.is_file():
+            newest = base.stat().st_mtime
+        elif base.is_dir():
+            newest = None
+            for i, f in enumerate(base.rglob("*")):
+                if i >= FRESHNESS_SCAN_LIMIT:
+                    break
+                if f.is_file():
+                    m = f.stat().st_mtime
+                    newest = m if newest is None or m > newest else newest
+        else:
+            return raw, None
+    except OSError:
+        return raw, None
+    if newest is None:
+        return raw, None
+    return raw, datetime.fromtimestamp(newest, UTC).isoformat(timespec="seconds")
+
+
 def test_connection(
+    con: duckdb.DuckDBPyConnection, project_dir: Path, name: str
+) -> ConnectionTestResult:
+    result = _test_connection(con, project_dir, name)
+    info = store.get_connection(con, name)
+    location, updated = file_freshness(info.config if info else {}, project_dir)
+    return dataclasses.replace(result, location=location, updated_at=updated)
+
+
+def _test_connection(
     con: duckdb.DuckDBPyConnection, project_dir: Path, name: str
 ) -> ConnectionTestResult:
     info = store.get_connection(con, name)

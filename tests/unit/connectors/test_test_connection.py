@@ -108,3 +108,25 @@ def test_test_connection_never_touches_a_second_call(tmp_path: Path, con) -> Non
 
     assert registry.test_connection(con, tmp_path, "db").ok is True
     assert registry.test_connection(con, tmp_path, "db").ok is True
+
+
+def test_file_freshness_reports_newest_file_under_a_directory(tmp_path):
+    import os
+
+    from henosis.connectors.registry import file_freshness
+
+    (tmp_path / "obs" / "a").mkdir(parents=True)
+    old, new = tmp_path / "obs" / "a" / "x.parquet", tmp_path / "obs" / "y.parquet"
+    old.write_bytes(b"1")
+    new.write_bytes(b"2")
+    os.utime(old, (1_700_000_000, 1_700_000_000))
+    os.utime(new, (1_800_000_000, 1_800_000_000))
+    assert file_freshness({"path": "obs/"}, tmp_path) == ("obs/", "2027-01-15T08:00:00+00:00")
+
+
+def test_file_freshness_skips_non_file_sources(tmp_path):
+    from henosis.connectors.registry import file_freshness
+
+    assert file_freshness({"host": "db"}, tmp_path) == (None, None)
+    assert file_freshness({"path": "s3://bucket/x"}, tmp_path) == (None, None)
+    assert file_freshness({"path": "missing.db"}, tmp_path) == ("missing.db", None)
