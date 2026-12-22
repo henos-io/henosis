@@ -165,6 +165,15 @@ _GEO_ID_RE = re.compile(r"\b(?:distance_km|near|within)\(\s*entity\s*,\s*['\"]([
 
 _RESERVED = {"type", "id", "identity", "state", "spatial", "computed"}
 _ENTITY_DOT = re.compile(r"\bentity\.(\w+)\b(?!\s*\()")
+_SECTION_DOT = re.compile(r"\bentity\.(identity|state)\.(\w+)\b")
+
+
+def _fold_case(name: str, known: set[str]) -> str:
+    """The declared spelling of `name` when it differs only by case and is unambiguous."""
+    if name in known:
+        return name
+    hits = [k for k in known if k.lower() == name.lower()]
+    return hits[0] if len(hits) == 1 else name
 
 
 _RELATED_CMP = re.compile(r"related\(entity,\s*'(\w+)'\)((?:\.\w+)*)\s*(==|!=)\s*(['\"])(.+?)\4")
@@ -209,10 +218,14 @@ def normalise_expression(engine: HenosisEngine, expr: str | None) -> str | None:
     sections, rels = engine.cel_names()
     expr = re.sub(r"\bentity\.relationships\.(\w+)", r"related(entity,'\1')", expr)
 
+    known = set(sections) | rels
+    expr = _SECTION_DOT.sub(lambda m: f"entity.{m.group(1)}.{_fold_case(m.group(2), known)}", expr)
+
     def sub(m: re.Match[str]) -> str:
         name = m.group(1)
         if name in _RESERVED:
             return m.group(0)
+        name = _fold_case(name, known)
         if sections.get(name):
             return f"entity.{sections[name]}.{name}"
         if name in rels and name not in sections:
