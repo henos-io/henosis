@@ -171,6 +171,16 @@ class StreamBinding:
         return f"{self.id_prefix}{found['raw_id']}" if found.get("raw_id") else None
 
 
+class FileWatch(NamedTuple):
+    """One file-backed observation of a type: each entity's Parquet file, and its columns."""
+
+    property: str
+    value_type: str
+    ts_col: str
+    val_col: str
+    files: dict[str, str]  # path -> entity id
+
+
 class _ObsSource(NamedTuple):
     """A resolved observation binding as the SQL query builders consume it: a
     from-clause (table/view), an optional entity-scoping WHERE, and the
@@ -384,6 +394,7 @@ def _entity_matches_filters(entity: Entity, filters: EntityFilters | None) -> bo
 
 
 _FORM_B_TTL_S = 2.0
+_UNTIL_TTL_S = 60.0
 
 
 _FAILED = object()  # a derived input that raised for one entity: its value is None
@@ -423,6 +434,7 @@ class HenosisEngine:
         self._session = session.open_session(project_dir, read_only=read_only)
         self._log: action_log.ActionLog | None = None
         self._form_b_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
+        self._until_cache: dict[str, tuple[float, dict[str, str]]] = {}
 
     def close(self) -> None:
         self._session.close()
@@ -1518,6 +1530,34 @@ class HenosisEngine:
             )
         return out
 
+    def file_watches(self, type: str, properties: list[str] | None = None) -> list[FileWatch]:
+        """A type's observations read from local Parquet files, one file per entity:
+        what `/v1/stream` watches so new rows are pushed as they land."""
+        con = self._session.con
+        props = [p for p in store.list_properties(con, type) if p.section == "observations"]
+        if properties:
+            props = [p for p in props if p.name in properties]
+        props = [p for p in props if "path_template" in (p.data_source or {})]
+        if not props:
+            return []
+        ids = [e.id for e in self.list_entities(type, fields=[], limit=100_000).items]
+        out: list[FileWatch] = []
+        for p in props:
+            ds = p.data_source or {}
+            attached = self._resolve_attached_by_name(ds.get("connection", ""))
+            if not isinstance(attached, FileGlobAttachedConnection):
+                continue
+            if attached.reader_fn != "read_parquet":
+                continue
+            files: dict[str, str] = {}
+            for eid in ids:
+                path = Path(planner.resolve_observation_path(ds["path_template"], eid, p.name))
+                files[str(path if path.is_absolute() else attached.base_path / path)] = eid
+            out.append(
+                FileWatch(p.name, p.value_type, ds["timestamp_column"], ds["value_column"], files)
+            )
+        return out
+
     def get_observations(
         self,
         entity_id: str,
@@ -1553,6 +1593,47 @@ class HenosisEngine:
             points=points,
             crs=prop.crs,
         )
+
+    def mix(
+        self,
+        expression: str,
+        property: str,
+        by: str,
+        from_: datetime,
+        to: datetime,
+        resolution: str = "1h",
+        split: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """One observation summed across the selected entities per time bucket,
+        split by the value of field `by` (e.g. output_mw by fuel). Groups named in
+        `split` put negative values in a separate `<group>__negative` group."""
+        ref = by if by.startswith("entity.") else f"entity.{by}"
+        items = self.select(expression, project={"group": ref}, limit=100_000).items
+        totals: dict[str, dict[datetime, float]] = {}
+        for item in items:
+            group = str((item.computed or {}).get("group") or "unknown")
+            try:
+                points = self.get_observations(item.id, property, from_, to, resolution).points
+            except HenosisError:
+                continue
+            for p in points:
+                if isinstance(p.value, (int, float)):
+                    key = (
+                        f"{group}__negative" if split and group in split and p.value < 0 else group
+                    )
+                    series = totals.setdefault(key, {})
+                    series[p.at] = series.get(p.at, 0.0) + float(p.value)
+        groups = sorted(totals, key=lambda g: -sum(totals[g].values()))
+        times = sorted({t for s in totals.values() for t in s})
+        return {
+            "property": property,
+            "by": by,
+            "resolution": resolution,
+            "groups": groups,
+            "points": [
+                {"at": t, "values": {g: totals[g].get(t, 0.0) for g in groups}} for t in times
+            ],
+        }
 
     def get_latest_observation(self, entity_id: str, property: str) -> Observation:
         _type, prop, raw_id = self._resolve_obs_prop(entity_id, property)
@@ -2187,7 +2268,55 @@ class HenosisEngine:
         ]
 
     def test_connection(self, name: str) -> ConnectionTestResult:
-        return registry.test_connection(self._session.con, self._project_dir, name)
+        result = registry.test_connection(self._session.con, self._project_dir, name)
+        if not result.ok:
+            return result
+        readings = self._readings_until(name)
+        return dataclasses.replace(
+            result,
+            data_until=max(readings.values()) if readings else None,
+            readings=readings or None,
+        )
+
+    def _readings_until(self, connection: str) -> dict[str, str]:
+        """The newest reading time of each observation bound to `connection`, from
+        one max() per binding (every entity's file at once for a path template)."""
+        cached = self._until_cache.get(connection)
+        if cached and time.monotonic() - cached[0] < _UNTIL_TTL_S:
+            return cached[1]
+        con = self._session.con
+        queries: dict[tuple[str, str], str] = {}
+        for et in store.list_entity_types(con):
+            for p in store.list_properties(con, et.name):
+                ds = p.data_source
+                if p.section != "observations" or not ds or ds.get("connection") != connection:
+                    continue
+                if "path_template" in ds:
+                    where = ds["path_template"].format(entity_id="*", property=p.name)
+                elif "table" in ds:
+                    where = ds["table"]
+                else:
+                    continue  # historian and stream readings have no cheap newest-time query
+                queries.setdefault((where, ds["timestamp_column"]), p.name)
+        out: dict[str, str] = {}
+        try:
+            attached = self._resolve_attached_by_name(connection) if queries else None
+        except HenosisError:
+            attached = None
+        for (where, ts), prop in queries.items():
+            if attached is None:
+                break
+            try:
+                src = attached.from_clause(where)
+                row = con.execute(f"SELECT max({planner._quote_ident(ts)}) FROM {src}").fetchone()
+            except duckdb.Error:
+                continue
+            at = row[0] if row else None
+            if isinstance(at, datetime):
+                at = (at if at.tzinfo else at.replace(tzinfo=UTC)).isoformat(timespec="seconds")
+                out[prop] = max(out.get(prop, at), at)
+        self._until_cache[connection] = (time.monotonic(), out)
+        return out
 
     def get_relationships(
         self,

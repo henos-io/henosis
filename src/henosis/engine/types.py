@@ -214,6 +214,12 @@ class ConnectionTestResult:
     ok: bool
     message: str
     latency_ms: float
+    # File-based sources only: the declared path and when anything under it last changed.
+    location: str | None = None
+    updated_at: str | None = None
+    # Sources holding readings: the newest reading overall, and per reading name.
+    data_until: str | None = None
+    readings: dict[str, str] | None = None
 
 
 class HenosisError(Exception):

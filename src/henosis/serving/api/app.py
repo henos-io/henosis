@@ -29,6 +29,7 @@ from henosis.serving.api.routes import (
     entities,
     graph,
     health,
+    mix,
     observations,
     ontology,
     project,
@@ -114,6 +115,7 @@ def create_app(project_dir: Path, *, with_mcp: bool = False) -> FastAPI:
     app.include_router(graph.router, prefix="/v1")
     app.include_router(documents.router, prefix="/v1")
     app.include_router(observations.router, prefix="/v1")
+    app.include_router(mix.router, prefix="/v1")
     app.include_router(connections.router, prefix="/v1")
     app.include_router(project.router, prefix="/v1")
     app.include_router(stream.router, prefix="/v1")
