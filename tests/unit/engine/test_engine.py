@@ -1033,6 +1033,24 @@ def test_name_in_location_function_does_not_rewrite_other_literals(
     assert out == "near(entity,'well:1',1) && entity.identity.name != 'Well A'"
 
 
+def test_field_names_match_case_insensitively(engine: HenosisEngine) -> None:
+    from henosis.engine.selection import normalise_expression
+
+    assert (
+        normalise_expression(engine, "entity.NAME == 'Well A'")
+        == "entity.identity.name == 'Well A'"
+    )
+    assert (
+        normalise_expression(engine, "entity.state.Status == 'x'") == "entity.state.status == 'x'"
+    )
+    assert (
+        normalise_expression(engine, "'field:1' in entity.Field")
+        == "'field:1' in related(entity,'field')"
+    )
+    bare = engine.select("entity.type == 'Well' && entity.STATUS == 'active'")
+    assert {i.id for i in bare.items} == {"well:2"}
+
+
 def test_relationship_compared_to_a_name_becomes_membership(engine: HenosisEngine) -> None:
     from henosis.engine.selection import normalise_expression
 
