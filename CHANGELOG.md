@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.6.0
+
+- **Live readings from files**: `/v1/stream` watches observations backed by per-entity
+  Parquet files and pushes new rows as they land, so a project fed by a poller stays live
+  in Canvas without refetching.
+- **`/v1/mix`**: one observation summed across a selection per time bucket and split by a
+  field (output by fuel), with negatives in their own group where asked (battery charging).
+- **How fresh a source is**: connection tests report a file source's path and last change,
+  and the newest reading per observation.
+- **Project views**: pages in `canvas/views/<name>/` are served at `/views/<name>/` and
+  listed at `/api/views`; Canvas hosts them in its navigation.
+- **Field names match regardless of case** when unambiguous (`entity.NAME`,
+  `entity.state.Status`).
+- **Canvas**: mix and over-time pages, live readings, project views, documents.
 - **Faster time-window aggregates**: `avg`, `min`, `max`, `sum` and `count` over a window
   in `find` and `aggregate` read a whole page of entities in one grouped query (run by the
   source itself on Snowflake) instead of one query per entity. Ranking 8,000 wells by
